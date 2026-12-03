@@ -53,6 +53,7 @@ call into plain Java under `gg.hcfrevival.revival`, where the logic is unit test
 | Player obfuscator | A sneaking or invisible player that another player could not see through blocks is not sent to that client at all, so ESP and x-ray cheats have nothing to draw. The tab list is untouched, and everyone else keeps vanilla tracking (nametags through walls included). Off by default. | `1011-Player-obfuscator` and paper `1002-Player-obfuscator` |
 | Jump knockback | Optional, off by default: a hit on a player who is in the air because they jumped has its push multiplied by the profile's `jump-horizontal`, so jumping into a fight no longer carries the jumper out of combo range. Players who were knocked up, are falling or are standing get the same knock as before. | `1012-Jump-knockback` |
 | Quiet equipment updates | With Paper's item obfuscation on (`anticheat.obfuscation.items.enable-item-obfuscation`), a player's equipment change that other players would receive as the exact bytes they already have (lost durability, a smaller stack) is no longer sent to them, so its timing doesn't give away what obfuscation hides. Real changes, including elytra durability that Paper's default keeps visible, are sent as before. On by default; no effect while item obfuscation is off. | `1013-Quiet-equipment-updates` |
+| Perception gate | Optional, off by default: a totem pop, eating and drinking, a thrown or splashing potion and a potion pickup are shown only to players who could see the player (or the splash) at that moment, by the same line-of-sight test as the player obfuscator. Everyone else who would hear it still hears the sound, from a point 2 to 6 blocks away, so it can't be traced to a player. Anyone who can see it gets exactly the packets they got before. | `1014-Perception-gate` |
 
 Paper-side hooks are in `leaf-server/paper-patches/features/1000-RevivalPaper-config.patch` (the
 `--revival-settings` startup option, `/reload` support, branding that still passes Leaf brand checks) and
@@ -176,6 +177,43 @@ points can be missed until the eye itself gains line of sight.
 |---|---|---|
 | `skip-identical-obfuscated-updates` | `true` | With Paper's item obfuscation on, leave out a player's equipment update when it would reach other players as the same bytes they already have. The change is still applied on the server and seen by the player themselves. |
 
+### `perception-gate`
+
+One-off events about a player reach every client nearby, through any number of blocks: the totem pop, eating and
+drinking sounds and burps, a potion's throw sound and splash, and the pickup animation. With the gate on, a viewer gets
+them exactly as before when it is the player, is in creative or spectator mode or has `revival.obfuscator.bypass`,
+is within `near-radius`, or could see the player (for a splash, the particle cloud) by the player obfuscator's
+line-of-sight test (eyes, predicted eye and third-person camera, using `player-obfuscator.lead-ticks` and
+`camera-distance`; the obfuscator itself doesn't need to be on). Otherwise:
+
+- the totem pop and the splash particles aren't sent; the totem sound plays from a blurred point, and a splash is heard
+  as just the glass breaking at the splash point;
+- every eating and drinking sound and burp (not only some foods, which would give the food away) plays from a blurred
+  point;
+- the pickup animation isn't shown; the item just disappears, as it would for a pickup out of view.
+
+A blurred sound is the same sound, volume and pitch, moved 2 to `sound-blur-radius` blocks sideways in a direction that
+stays the same for that player and listener for 10 seconds and differs between listeners. It is sent only to listeners
+in range of the real sound, and always to a point they can hear.
+
+Answers are cached per pair for the tick, so one event costs at most one test per viewer. `/revival status` shows the
+load.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `false` | Turn the gate on. Off, every event is sent exactly as before. |
+| `near-radius` | `8.0` | Viewers this close always get the real event, without a test. |
+| `block-checks-per-tick` | `24000` | Block lookups the gate may spend per tick (per world thread). Past it, viewers beyond `near-radius` are treated as not seeing. `0` is no limit. |
+| `totem-pop` | `true` | Gate the totem-of-undying pop. |
+| `consume-sounds` | `true` | Gate every eating and drinking sound and burp. |
+| `thrown-potions` | `true` | Gate the throw sound and splash of splash and lingering potions. |
+| `unseen-sounds` | `blurred` | `blurred`: listeners who can't see the player hear a blurred sound. `none`: they hear nothing. |
+| `sound-blur-radius` | `6.0` | The farthest a blurred sound is moved; at least `2.0`. |
+| `unseen-splash` | `sound` | `sound`: listeners who can't see a splash hear the glass break at the splash point. `none`: nothing. |
+| `max-event-distance` | `32.0` | The totem pop and splash particles go no farther than this (clients draw no particles past 32 blocks). `0` is no cap. |
+| `dropped-items.enabled` | `true` | Gate the pickup animation of the items below. |
+| `dropped-items.items` | `[minecraft:potion, minecraft:splash_potion, minecraft:lingering_potion]` | Items whose pickup is shown only to players who can see the picker. |
+
 ### Knockback profiles
 
 A world picks a profile with `legacy-combat.knockback-profile`. These presets are built in:
@@ -216,6 +254,7 @@ Everything is under `/revival`, op-only by default.
 |---|---|---|
 | `/revival reload` | `revival.command.reload` | Re-read `revival.yml`. |
 | `/revival version` | `revival.command.version` | Show the build and `revival.yml` config version. |
+| `/revival status` | `revival.command.version` | Perception gate load: line-of-sight tests and block lookups last tick, and how often its block budget ran out. |
 | `/revival kb list` | `revival.command.knockback` | List profiles, whether presets were edited, and which worlds use them. |
 | `/revival kb show <profile>` | | Every value of a profile. |
 | `/revival kb set <profile> <key> <value>` | | Change one value, live. |
@@ -227,7 +266,7 @@ Everything is under `/revival`, op-only by default.
 | `/revival kb debug` | | Toggle a chat line for every legacy knock you deal or take. |
 
 `revival.command` grants all three. `revival.obfuscator.bypass` (op by default) lets a player see everyone the player
-obfuscator would withhold.
+obfuscator would withhold, and every event the perception gate would withhold.
 
 ## Plugin API
 

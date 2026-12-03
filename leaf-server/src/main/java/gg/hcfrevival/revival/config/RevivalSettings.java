@@ -18,6 +18,7 @@ import org.jspecify.annotations.Nullable;
  * @param swordBlocking the global {@code sword-blocking} section
  * @param playerObfuscator the global {@code player-obfuscator} section
  * @param equipment the global {@code equipment} section
+ * @param perceptionGate the global {@code perception-gate} section
  */
 public record RevivalSettings(
     int configVersion,
@@ -27,7 +28,8 @@ public record RevivalSettings(
     boolean knockbackAutosave,
     SwordBlockingSettings swordBlocking,
     PlayerObfuscatorSettings playerObfuscator,
-    EquipmentSettings equipment
+    EquipmentSettings equipment,
+    PerceptionGateSettings perceptionGate
 ) {
 
     public static final RevivalSettings DEFAULTS = RevivalConfig.read(new ConfigReader(new org.bukkit.configuration.file.YamlConfiguration()));
@@ -51,7 +53,7 @@ public record RevivalSettings(
         }
         final Map<String, LegacyCombatSettings> worlds = new HashMap<>();
         this.worldLegacyCombat.forEach((world, settings) -> worlds.put(world, follow(settings, name, profile)));
-        return new RevivalSettings(this.configVersion, follow(this.legacyCombat, name, profile), Map.copyOf(worlds), java.util.Collections.unmodifiableMap(profiles), this.knockbackAutosave, this.swordBlocking, this.playerObfuscator, this.equipment);
+        return new RevivalSettings(this.configVersion, follow(this.legacyCombat, name, profile), Map.copyOf(worlds), java.util.Collections.unmodifiableMap(profiles), this.knockbackAutosave, this.swordBlocking, this.playerObfuscator, this.equipment, this.perceptionGate);
     }
 
     /** A copy where a world, or {@code default}, uses the named profile, which must exist. */
@@ -61,11 +63,11 @@ public record RevivalSettings(
             throw new IllegalArgumentException("no knockback profile named " + name);
         }
         if (ConfigReader.DEFAULT_WORLD.equals(world)) {
-            return new RevivalSettings(this.configVersion, this.legacyCombat.withKnockback(name, profile), this.worldLegacyCombat, this.knockbackProfiles, this.knockbackAutosave, this.swordBlocking, this.playerObfuscator, this.equipment);
+            return new RevivalSettings(this.configVersion, this.legacyCombat.withKnockback(name, profile), this.worldLegacyCombat, this.knockbackProfiles, this.knockbackAutosave, this.swordBlocking, this.playerObfuscator, this.equipment, this.perceptionGate);
         }
         final Map<String, LegacyCombatSettings> worlds = new HashMap<>(this.worldLegacyCombat);
         worlds.put(world, this.legacyCombat(world).withKnockback(name, profile));
-        return new RevivalSettings(this.configVersion, this.legacyCombat, Map.copyOf(worlds), this.knockbackProfiles, this.knockbackAutosave, this.swordBlocking, this.playerObfuscator, this.equipment);
+        return new RevivalSettings(this.configVersion, this.legacyCombat, Map.copyOf(worlds), this.knockbackProfiles, this.knockbackAutosave, this.swordBlocking, this.playerObfuscator, this.equipment, this.perceptionGate);
     }
 
     private static LegacyCombatSettings follow(final LegacyCombatSettings settings, final String name, final @Nullable KnockbackProfile profile) {

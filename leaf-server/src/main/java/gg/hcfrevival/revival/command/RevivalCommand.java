@@ -29,11 +29,12 @@ public final class RevivalCommand extends Command {
 
     private static final String RELOAD = "reload";
     private static final String VERSION = "version";
+    private static final String STATUS = "status";
 
     public RevivalCommand() {
         super(LABEL);
         this.description = "RevivalPaper commands";
-        this.usageMessage = "/" + LABEL + " [" + RELOAD + " | " + VERSION + " | " + KnockbackCommand.LABEL + "]";
+        this.usageMessage = "/" + LABEL + " [" + RELOAD + " | " + VERSION + " | " + STATUS + " | " + KnockbackCommand.LABEL + "]";
         this.setPermission(PERMISSION);
     }
 
@@ -62,6 +63,7 @@ public final class RevivalCommand extends Command {
         switch (subcommand) {
             case RELOAD -> this.reload(sender);
             case VERSION, "ver" -> this.version(sender);
+            case STATUS -> this.status(sender);
             case KnockbackCommand.LABEL, "knockback" -> {
                 if (sender.hasPermission(KNOCKBACK_PERMISSION)) {
                     KnockbackCommand.execute(sender, args);
@@ -82,12 +84,13 @@ public final class RevivalCommand extends Command {
         if (args.length > 1) {
             return args[0].equalsIgnoreCase(KnockbackCommand.LABEL) && sender.hasPermission(KNOCKBACK_PERMISSION) ? KnockbackCommand.tabComplete(args) : List.of();
         }
-        final List<String> options = new ArrayList<>(3);
+        final List<String> options = new ArrayList<>(4);
         if (sender.hasPermission(RELOAD_PERMISSION)) {
             options.add(RELOAD);
         }
         if (sender.hasPermission(VERSION_PERMISSION)) {
             options.add(VERSION);
+            options.add(STATUS);
         }
         if (sender.hasPermission(KNOCKBACK_PERMISSION)) {
             options.add(KnockbackCommand.LABEL);
@@ -125,5 +128,13 @@ public final class RevivalCommand extends Command {
                 + " (revival.yml config-version " + RevivalConfig.settings().configVersion() + ")",
             NamedTextColor.GRAY
         ));
+    }
+
+    private void status(final CommandSender sender) {
+        if (!sender.hasPermission(VERSION_PERMISSION)) {
+            sender.sendMessage(Bukkit.permissionMessage());
+            return;
+        }
+        sender.sendMessage(Component.text(gg.hcfrevival.revival.obfuscator.PerceptionGate.status(), NamedTextColor.GRAY));
     }
 }

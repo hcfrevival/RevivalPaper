@@ -63,13 +63,14 @@ public final class PlayerObfuscator {
         state.velocityZ = vz;
         final boolean sameLevel = level == state.lastLevel;
         state.lastLevel = level;
-        if (!settings.enabled()) {
-            state.clear();
-            return;
-        }
+        // Refreshed even while the obfuscator is off: the perception gate reads it too
         if (tick - state.bypassTick >= BYPASS_REFRESH_TICKS) {
             state.bypass = player.getBukkitEntity().hasPermission(BYPASS_PERMISSION);
             state.bypassTick = tick;
+        }
+        if (!settings.enabled()) {
+            state.clear();
+            return;
         }
         if (!sameLevel || !candidate(player)) {
             state.clear();
@@ -106,7 +107,7 @@ public final class PlayerObfuscator {
                 state.record(viewerId, false, tick); // out of budget: shown until a test can run, never left hidden on an old answer
                 continue;
             }
-            state.record(viewerId, !visible(state, occluder, player, viewer, settings, tick), tick);
+            state.record(viewerId, !visible(occluder, player, viewer, settings, tick, state.ends), tick);
         }
         state.retestAll = false;
         // A viewer the tracker can no longer pair is not in the list above, so nothing else would forget it
@@ -152,7 +153,9 @@ public final class PlayerObfuscator {
         return occluded ? byDistance : Math.max(byDistance, CLEAR_RETEST_TICKS);
     }
 
-    private static boolean visible(final ObfuscatorState state, final LineOfSight.LevelOccluder occluder, final ServerPlayer target, final ServerPlayer viewer, final PlayerObfuscatorSettings settings, final int tick) {
+    /** Whether the viewer could see any part of the target, with the target's box stretched by its movement over {@code lead-ticks}. */
+    static boolean visible(final LineOfSight.LevelOccluder occluder, final ServerPlayer target, final ServerPlayer viewer, final PlayerObfuscatorSettings settings, final int tick, final double[] ends) {
+        final ObfuscatorState state = target.revivalObfuscator;
         final int lead = settings.leadTicks();
         final var box = target.getBoundingBox();
         double minX = box.minX;
@@ -168,8 +171,16 @@ public final class PlayerObfuscator {
         if (lx < 0.0) minX += lx; else maxX += lx;
         if (ly < 0.0) minY += ly; else maxY += ly;
         if (lz < 0.0) minZ += lz; else maxZ += lz;
+        return visible(occluder, minX, minY, minZ, maxX, maxY, maxZ, viewer, settings, tick, ends);
+    }
 
-        final double[] ends = state.ends;
+    /**
+     * Whether the viewer could see any part of the box: from its eye, its eye predicted {@code lead-ticks} ahead, and its
+     * third-person camera points. {@code ends} is scratch space for 4 points.
+     */
+    static boolean visible(final LineOfSight.LevelOccluder occluder, final double minX, final double minY, final double minZ, final double maxX, final double maxY, final double maxZ,
+                           final ServerPlayer viewer, final PlayerObfuscatorSettings settings, final int tick, final double[] ends) {
+        final int lead = settings.leadTicks();
         final double eyeX = viewer.getX();
         final double eyeY = viewer.getEyeY();
         final double eyeZ = viewer.getZ();
