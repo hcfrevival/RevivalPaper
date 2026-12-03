@@ -1,11 +1,12 @@
 package gg.hcfrevival.revival.obfuscator;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import gg.hcfrevival.revival.RevivalTest;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 @RevivalTest
@@ -78,58 +79,67 @@ class PerceptionGateTest {
     private static final long SALT = 0x5EEDL;
     private static final double RADIUS = 6.0;
 
-    private static double[] blur(final int source, final int listener, final int tick, final double lx, final double lz) {
-        final double[] out = new double[2];
-        PerceptionGate.blur(SALT, source, listener, tick, RADIUS, 100.0, 64.0, 100.0, lx, 64.0, lz, 16.0, out);
+    private static double[] blur(final int source, final int listener, final int tick, final double x, final double y, final double z) {
+        final double[] out = new double[3];
+        PerceptionGate.blur(SALT, source, listener, tick, RADIUS, x, y, z, out);
         return out;
     }
 
-    private static double offset(final double[] point) {
-        return Math.hypot(point[0] - 100.0, point[1] - 100.0);
+    private static double[] blur(final int source, final int listener, final int tick) {
+        return blur(source, listener, tick, 100.0, 64.0, 100.0);
     }
 
     @Test
-    void blurMovesBetweenTwoBlocksAndTheRadius() {
-        for (int listener = 0; listener < 500; listener++) {
-            final double d = offset(blur(1, listener, 0, 100.0, 108.0));
-            assertTrue(d >= 2.0 - 1.0E-9 && d <= RADIUS + 1.0E-9, "offset " + d);
+    void blurStaysWithinOneCellOfTheSource() {
+        for (int listener = 0; listener < 2000; listener++) {
+            final double x = 100.0 + listener * 0.37;
+            final double y = 64.0 + listener % 7 * 0.29;
+            final double z = -50.0 - listener * 0.13;
+            final double[] point = blur(1, listener, listener * 7, x, y, z);
+            assertTrue(Math.abs(point[0] - x) < RADIUS && Math.abs(point[2] - z) < RADIUS, "horizontal offset " + (point[0] - x) + ", " + (point[2] - z));
+            assertTrue(Math.abs(point[1] - y) < PerceptionGate.BLUR_CELL_HEIGHT, "vertical offset " + (point[1] - y));
         }
+    }
+
+    @Test
+    void blurDoesNotFollowTheSourceWithinACell() {
+        // A source that moves half a block mostly stays in its cell; while it does, the point is identical
+        int same = 0;
+        for (int listener = 0; listener < 200; listener++) {
+            final double[] a = blur(1, listener, 0, 100.0, 64.0, 100.0);
+            final double[] b = blur(1, listener, 0, 100.5, 64.0, 100.0);
+            if (Arrays.equals(a, b)) {
+                same++;
+            } else {
+                assertFalse(b[0] - a[0] == 0.5 && b[1] == a[1] && b[2] == a[2], "a new cell is a new point, not the old one shifted");
+            }
+        }
+        assertTrue(same >= 160, "0.5 blocks of 6 crosses a cell edge about 1 time in 12 (" + same + " of 200 unchanged)");
     }
 
     @Test
     void blurIsStableWithinABucketAndChangesAcrossThem() {
-        final double[] a = blur(1, 2, 200, 100.0, 108.0);
-        final double[] b = blur(1, 2, 399, 100.0, 108.0);
-        assertEquals(a[0], b[0]);
-        assertEquals(a[1], b[1]);
+        assertArrayEquals(blur(1, 2, 200), blur(1, 2, 399));
         int changed = 0;
         for (int bucket = 1; bucket <= 20; bucket++) {
-            final double[] next = blur(1, 2, bucket * PerceptionGate.BLUR_BUCKET_TICKS, 100.0, 108.0);
-            final double[] previous = blur(1, 2, (bucket - 1) * PerceptionGate.BLUR_BUCKET_TICKS, 100.0, 108.0);
-            if (next[0] != previous[0] || next[1] != previous[1]) {
+            if (!Arrays.equals(blur(1, 2, bucket * PerceptionGate.BLUR_BUCKET_TICKS), blur(1, 2, (bucket - 1) * PerceptionGate.BLUR_BUCKET_TICKS))) {
                 changed++;
             }
         }
-        assertTrue(changed >= 19, "a new bucket moves the point (" + changed + " of 20)");
+        assertEquals(20, changed, "a new bucket moves the point");
     }
 
     @Test
     void blurDiffersBetweenListenersAndSources() {
-        assertNotEquals(blur(1, 2, 0, 100.0, 108.0)[0], blur(1, 3, 0, 100.0, 108.0)[0]);
-        assertNotEquals(blur(1, 2, 0, 100.0, 108.0)[0], blur(4, 2, 0, 100.0, 108.0)[0]);
+        assertFalse(Arrays.equals(blur(1, 2, 0), blur(1, 3, 0)));
+        assertFalse(Arrays.equals(blur(1, 2, 0), blur(4, 2, 0)));
     }
 
     @Test
-    void blurStaysAudible() {
-        // Listeners just inside the 16-block range, all around the source
-        for (int listener = 0; listener < 360; listener++) {
-            final double angle = Math.toRadians(listener);
-            final double lx = 100.0 + Math.cos(angle) * 15.9;
-            final double lz = 100.0 + Math.sin(angle) * 15.9;
-            final double[] point = blur(7, listener, 0, lx, lz);
-            final double heard = Math.hypot(point[0] - lx, point[1] - lz);
-            assertTrue(heard < 16.0, "listener " + listener + " hears it from " + heard);
-            assertTrue(offset(point) >= 2.0 - 1.0E-9, "still moved at least 2 blocks: " + offset(point));
-        }
+    void blurOutOfEarshotIsNotSent() {
+        final double[] point = {110.0, 64.0, 100.0};
+        assertTrue(PerceptionGate.audible(point, 100.0, 64.0, 100.0, 16.0));
+        assertFalse(PerceptionGate.audible(point, 94.0, 64.0, 100.0, 16.0), "exactly at the range");
+        assertFalse(PerceptionGate.audible(point, 100.0, 64.0, 87.0, 16.0));
     }
 }

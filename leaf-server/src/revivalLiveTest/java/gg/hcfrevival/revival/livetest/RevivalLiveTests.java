@@ -864,8 +864,10 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     private ItemEntity perceptionItem;
 
     private void perceptionScenarios() {
-        // The victim 12 blocks away, past near-radius; the bystander 2 blocks beside the attacker; the wall between them
+        // The victim 6 blocks away, past a 2-block near-radius and close enough that every blurred point is in earshot
+        // (6.3 + a 6x6x3 cell < 16); the bystander 2 blocks beside the attacker; the wall between them
         this.perceptionCase("perception: gate off, behind a wall, sends today's packets", () -> {
+            this.revivalYml("perception-gate.near-radius", 2.0);
             this.revivalYml("perception-gate.enabled", false);
             this.wall(true);
         }, () -> {
@@ -895,6 +897,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.attacker.setGameMode(GameType.SURVIVAL);
             this.wall(false);
             this.revivalYml("perception-gate.enabled", false);
+            this.revivalYml("perception-gate.near-radius", 8.0);
         });
     }
 
@@ -902,10 +905,10 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     private void perceptionCase(final String name, final Runnable setup, final Runnable checks) {
         this.after(25, name + " (setup)", () -> {
             this.reset(Items.DIAMOND_SWORD, 20);
-            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 12.0, 180.0F, 0.0F);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
             this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
             setup.run();
-            this.perceptionItem = new ItemEntity(this.level, this.spawn.getX() + 3.0, this.spawn.getY(), this.spawn.getZ() + 12.0, new ItemStack(Items.POTION));
+            this.perceptionItem = new ItemEntity(this.level, this.spawn.getX() + 3.0, this.spawn.getY(), this.spawn.getZ() + 6.0, new ItemStack(Items.POTION));
             this.perceptionItem.setPickUpDelay(200);
             this.level.addFreshEntity(this.perceptionItem);
         });
@@ -955,9 +958,12 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     private void expectBlurred(final RecordingConnection connection, final String who) {
         final List<ClientboundSoundPacket> totem = this.sounds(connection, SoundEvents.TOTEM_USE);
         this.check(this.totemEvents(connection) == 0, who + " gets no totem pop event");
-        this.check(totem.size() == 1 && this.blurredOffset(totem.getFirst()), who + " hears the totem from 2 to 6 blocks off the victim (" + this.describe(totem) + ")");
+        this.check(totem.size() == 1 && this.blurredOffset(totem.getFirst()), who + " hears the totem from within one 6x6x3 cell of the victim (" + this.describe(totem) + ")");
         final List<ClientboundSoundPacket> eating = this.sounds(connection, SoundEvents.GENERIC_EAT.value());
         this.check(eating.size() == 4 && eating.stream().allMatch(this::blurredOffset), who + " hears all 4 eating sounds, golden apple and bread alike, blurred (" + this.describe(eating) + ")");
+        // The victim stands still, so every blurred sound this listener hears comes from the one point of its cell
+        this.check(totem.size() == 1 && eating.stream().allMatch(sound -> sound.getX() == totem.getFirst().getX() && sound.getY() == totem.getFirst().getY() && sound.getZ() == totem.getFirst().getZ()),
+            who + " hears every blurred sound from the same point");
         final List<ClientboundSoundPacket> breaks = this.sounds(connection, SoundEvents.SPLASH_POTION_BREAK);
         this.check(this.levelEvents(connection) == 0, who + " gets no splash level event");
         this.check(breaks.size() == 1 && Math.abs(breaks.getFirst().getX() - (this.victim.getBlockX() + 0.5)) < 0.2 && Math.abs(breaks.getFirst().getZ() - (this.victim.getBlockZ() + 0.5)) < 0.2,
@@ -1011,9 +1017,10 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         return Math.abs(sound.getX() - this.victim.getX()) < 0.2 && Math.abs(sound.getZ() - this.victim.getZ()) < 0.2;
     }
 
+    // Within one cell (6 wide, 3 high) of the victim on each axis; y is blurred too, so it need not match
     private boolean blurredOffset(final ClientboundSoundPacket sound) {
-        final double offset = Math.hypot(sound.getX() - this.victim.getX(), sound.getZ() - this.victim.getZ());
-        return offset >= 2.0 - 0.2 && offset <= 6.0 + 0.2 && Math.abs(sound.getY() - this.victim.getY()) < 0.2;
+        return Math.abs(sound.getX() - this.victim.getX()) < 6.0 + 0.2 && Math.abs(sound.getZ() - this.victim.getZ()) < 6.0 + 0.2
+            && Math.abs(sound.getY() - this.victim.getY()) < 3.0 + 0.2;
     }
 
     private String describe(final List<ClientboundSoundPacket> sounds) {

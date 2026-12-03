@@ -192,9 +192,9 @@ line-of-sight test (eyes, predicted eye and third-person camera, using `player-o
   point;
 - the pickup animation isn't shown; the item just disappears, as it would for a pickup out of view.
 
-A blurred sound is the same sound, volume and pitch, moved 2 to `sound-blur-radius` blocks sideways in a direction that
-stays the same for that player and listener for 10 seconds and differs between listeners. It is sent only to listeners
-in range of the real sound, and always to a point they can hear.
+A blurred sound is the same sound, volume and pitch, from a point up to `sound-blur-radius` blocks away on each axis,
+and up to 3 blocks up or down. The point stays put while the player stays in the same small area, changes every 10
+seconds, and differs between listeners. A listener for whom that point is out of earshot hears nothing.
 
 Answers are cached per pair for the tick, so one event costs at most one test per viewer. `/revival status` shows the
 load.
@@ -208,7 +208,7 @@ load.
 | `consume-sounds` | `true` | Gate every eating and drinking sound and burp. |
 | `thrown-potions` | `true` | Gate the throw sound and splash of splash and lingering potions. |
 | `unseen-sounds` | `blurred` | `blurred`: listeners who can't see the player hear a blurred sound. `none`: they hear nothing. |
-| `sound-blur-radius` | `6.0` | The farthest a blurred sound is moved; at least `2.0`. |
+| `sound-blur-radius` | `6.0` | How far a blurred sound can be from the player on each horizontal axis; at least `2.0`. |
 | `unseen-splash` | `sound` | `sound`: listeners who can't see a splash hear the glass break at the splash point. `none`: nothing. |
 | `max-event-distance` | `32.0` | The totem pop and splash particles go no farther than this (clients draw no particles past 32 blocks). `0` is no cap. |
 | `dropped-items.enabled` | `true` | Gate the pickup animation of the items below. |

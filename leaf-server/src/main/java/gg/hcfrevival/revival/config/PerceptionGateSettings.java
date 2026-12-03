@@ -20,7 +20,8 @@ import net.minecraft.resources.Identifier;
  * @param thrownPotions gate the throw sound and the splash of splash and lingering potions
  * @param blurUnseenSounds listeners who don't perceive the source hear the sound from a nearby point ({@code blurred});
  *     otherwise they hear nothing ({@code none})
- * @param soundBlurRadius the farthest a blurred sound is moved, horizontally; it always moves at least 2 blocks
+ * @param soundBlurRadius a blurred sound is heard from up to this far from the source on each horizontal axis (and up
+ *     to 3 blocks up or down); at least 2
  * @param unseenSplashSound listeners who don't perceive a splash hear only the glass break at the splash point
  *     ({@code sound}); otherwise nothing ({@code none})
  * @param maxEventDistance the totem pop and the splash particles are sent no farther than this; 0 is no cap
