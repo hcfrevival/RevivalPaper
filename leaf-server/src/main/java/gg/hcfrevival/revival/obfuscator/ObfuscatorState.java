@@ -19,6 +19,8 @@ public final class ObfuscatorState {
     private static final int[] NONE = new int[0];
 
     private volatile int[] hidden = NONE;
+    /** As a viewer, the sorted entity ids of players whose real state it is always shown; set through the plugin API. */
+    private volatile int[] allies = NONE;
     /** Viewer id to the tick it was first found occluded at. */
     final Int2IntOpenHashMap occludedSince = new Int2IntOpenHashMap();
     private int[] scratch = NONE;
@@ -47,6 +49,31 @@ public final class ObfuscatorState {
 
     int[] hidden() {
         return this.hidden;
+    }
+
+    /** Whether the other player is one of this viewer's allies. Any thread. */
+    public boolean isAlly(final int otherId) {
+        final int[] allies = this.allies;
+        return allies.length != 0 && Arrays.binarySearch(allies, otherId) >= 0;
+    }
+
+    int[] allies() {
+        return this.allies;
+    }
+
+    /** Replaces this viewer's allies; the array is kept when the ids are unchanged. Takes ownership of {@code ids}. */
+    public void setAllies(final int[] ids) {
+        Arrays.sort(ids);
+        int n = 0;
+        for (int i = 0; i < ids.length; i++) {
+            if (i == 0 || ids[i] != ids[i - 1]) {
+                ids[n++] = ids[i];
+            }
+        }
+        final int[] current = this.allies;
+        if (!Arrays.equals(current, 0, current.length, ids, 0, n)) {
+            this.allies = n == 0 ? NONE : Arrays.copyOf(ids, n);
+        }
     }
 
     /** Whether the viewer had no line of sight at its last test. */

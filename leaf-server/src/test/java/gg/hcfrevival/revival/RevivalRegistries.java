@@ -34,9 +34,28 @@ public @interface RevivalRegistries {
                 }
                 // Same setup as Paper's AllFeaturesExtension
                 RegistryHelper.setup(FeatureFlags.REGISTRY.allFlags());
-                Bukkit.setServer(DummyServerHelper.setup());
+                withServer(() -> Bukkit.setServer(DummyServerHelper.setup()));
                 CraftRegistry.setMinecraftRegistry(RegistryHelper.registryAccess());
                 ready = true;
+            }
+        }
+
+        // Paper's item sanitizer, loaded while the global config is bound, reads the server's registries; lend it a stand-in
+        private static void withServer(final Runnable setup) {
+            try {
+                final java.lang.reflect.Field field = net.minecraft.server.MinecraftServer.class.getDeclaredField("SERVER");
+                field.setAccessible(true);
+                final Object previous = field.get(null);
+                final net.minecraft.server.MinecraftServer server = org.mockito.Mockito.mock(net.minecraft.server.MinecraftServer.class, org.mockito.Mockito.withSettings().stubOnly());
+                org.mockito.Mockito.when(server.registryAccess()).thenReturn((net.minecraft.core.RegistryAccess.Frozen) RegistryHelper.registryAccess());
+                field.set(null, server);
+                try {
+                    setup.run();
+                } finally {
+                    field.set(null, previous);
+                }
+            } catch (final ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
             }
         }
     }

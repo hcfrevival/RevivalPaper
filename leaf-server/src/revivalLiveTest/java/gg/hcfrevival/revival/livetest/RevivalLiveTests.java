@@ -21,6 +21,7 @@ import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
@@ -42,6 +43,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import gg.hcfrevival.revival.obfuscator.LineOfSight;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.projectile.FishingHook;
@@ -65,7 +67,7 @@ import org.bukkit.event.player.PlayerVelocityEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * Live-server tests for RevivalPaper's combat layer and player obfuscator. Two fake players on recording connections fight through the
+ * Live-server tests for RevivalPaper's combat layer, player obfuscator and equipment updates. Two fake players on recording connections fight through the
  * server's real packet handlers (attack, sprint, use item), on real ticks, with the real event pipeline.
  * <p>
  * Nonce-gated: it only runs when {@code scripts/revival/live-tests.py} starts the server with
@@ -192,6 +194,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.after(1, "damage windows on", () -> this.damageWindows(true));
         this.damageWindowScenarios();
         this.obfuscatorScenarios();
+        this.equipmentScenarios();
         this.next();
     }
 
@@ -760,6 +763,87 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             throw new IllegalStateException(failure);
         }
         gg.hcfrevival.revival.config.RevivalConfig.reload();
+    }
+
+    // Quiet equipment updates (equipment.skip-identical-obfuscated-updates) under Paper's item obfuscation --------
+
+    private int armorDamage;
+
+    private void equipmentScenarios() {
+        this.after(25, "equipment: armor hits with item obfuscation off are broadcast", () -> {
+            this.itemObfuscation(false);
+            this.wearChestplate(Items.DIAMOND_CHESTPLATE);
+        });
+        this.armorHits("equipment: armor hits with item obfuscation off are broadcast");
+        this.after(2, "equipment: armor hits with item obfuscation off are broadcast (check)", () ->
+            this.check(this.victim.getItemBySlot(EquipmentSlot.CHEST).getDamageValue() > this.armorDamage
+                && equipmentPackets(this.attackerConnection, this.victim, EquipmentSlot.CHEST) > 0,
+                "without obfuscation each durability loss reaches the attacker (packets " + equipmentPackets(this.attackerConnection, this.victim, EquipmentSlot.CHEST) + ")"));
+        this.after(1, "equipment: armor hits with item obfuscation on send nothing", () -> {
+            this.itemObfuscation(true);
+            this.wearChestplate(Items.DIAMOND_CHESTPLATE);
+        });
+        this.armorHits("equipment: armor hits with item obfuscation on send nothing");
+        this.after(2, "equipment: armor hits with item obfuscation on send nothing (check)", () -> {
+            final int damage = this.victim.getItemBySlot(EquipmentSlot.CHEST).getDamageValue();
+            this.check(damage >= this.armorDamage + 3, "three hits wore the chestplate (damage " + this.armorDamage + " -> " + damage + ")");
+            this.check(equipmentPackets(this.attackerConnection, this.victim, EquipmentSlot.CHEST) == 0,
+                "no equipment packet for the chestplate reached the attacker (got " + equipmentPackets(this.attackerConnection, this.victim, EquipmentSlot.CHEST) + ")");
+            this.victim.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        });
+        this.after(2, "equipment: a real armor swap is still broadcast", () -> {
+            this.check(equipmentPackets(this.attackerConnection, this.victim, EquipmentSlot.CHEST) == 1, "the swap to iron reached the attacker once (got "
+                + equipmentPackets(this.attackerConnection, this.victim, EquipmentSlot.CHEST) + ")");
+            this.victim.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            this.itemObfuscation(false);
+        });
+    }
+
+    // Three sword hits on the chestplate, a few ticks apart so the tick after each one runs the equipment check
+    private void armorHits(final String name) {
+        for (int i = 1; i <= 3; i++) {
+            this.after(3, name + " (hit " + i + ")", () -> {
+                this.victim.invulnerableTime = 0;
+                this.victim.setHealth(20.0F);
+                this.hit();
+            });
+        }
+    }
+
+    private void wearChestplate(final Item chestplate) {
+        this.reset(Items.DIAMOND_SWORD, 20);
+        this.victim.setItemSlot(EquipmentSlot.CHEST, new ItemStack(chestplate));
+        this.victim.detectEquipmentUpdates();
+        this.armorDamage = this.victim.getItemBySlot(EquipmentSlot.CHEST).getDamageValue();
+        this.attackerConnection.sent.clear();
+    }
+
+    // Paper reads anticheat.obfuscation.items at startup; set it and rebind as a restart would
+    private void itemObfuscation(final boolean enabled) {
+        final io.papermc.paper.configuration.GlobalConfiguration.Anticheat.Obfuscation.Items items = io.papermc.paper.configuration.GlobalConfiguration.get().anticheat.obfuscation.items;
+        items.enableItemObfuscation = enabled;
+        items.bindDataSanitizer();
+    }
+
+    private static int equipmentPackets(final RecordingConnection connection, final ServerPlayer player, final EquipmentSlot slot) {
+        int count = 0;
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundBundlePacket bundle) {
+                for (final Packet<?> sub : bundle.subPackets()) {
+                    count += equipmentSlots(sub, player, slot);
+                }
+            } else {
+                count += equipmentSlots(packet, player, slot);
+            }
+        }
+        return count;
+    }
+
+    private static int equipmentSlots(final Packet<?> packet, final ServerPlayer player, final EquipmentSlot slot) {
+        if (packet instanceof final ClientboundSetEquipmentPacket equipment && equipment.getEntity() == player.getId()) {
+            return (int) equipment.getSlots().stream().filter(pair -> pair.getFirst() == slot).count();
+        }
+        return 0;
     }
 
     private boolean hurt(final DamageSource source, final float damage) {
