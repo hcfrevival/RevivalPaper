@@ -38,6 +38,10 @@ public final class ObfuscatorState {
     double velocityZ;
     boolean bypass;
     int bypassTick = Integer.MIN_VALUE / 2; // far enough back to refresh at once, without tick - bypassTick overflowing
+    // As a target, its last obfuscator pass for /revival status: written by its tick thread, read racily for display
+    int statTick = Integer.MIN_VALUE;
+    int statTests;
+    int statLookups;
     /** As a target, its frozen-view state while frozen view is on. */
     FrozenView.@Nullable Target frozen;
 

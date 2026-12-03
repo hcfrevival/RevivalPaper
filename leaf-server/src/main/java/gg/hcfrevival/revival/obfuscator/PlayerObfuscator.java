@@ -32,6 +32,8 @@ public final class PlayerObfuscator {
     /** Any faster is a teleport, not a prediction. */
     private static final double MAX_SPEED = 1.0;
     private static final int BYPASS_REFRESH_TICKS = 20;
+    /** Target ticks in which the block budget cut tests short, since start; for /revival status. */
+    private static final java.util.concurrent.atomic.AtomicLong BUDGET_RUNOUTS = new java.util.concurrent.atomic.AtomicLong();
 
     private PlayerObfuscator() {
     }
@@ -93,6 +95,8 @@ public final class PlayerObfuscator {
         final boolean crouching = player.isCrouching();
         final int n = viewers == null ? 0 : viewers.size();
         final int start = n == 0 ? 0 : tick % n; // rotate, so a budget cut never starves the same pairs
+        int tests = 0;
+        boolean ranOut = false;
         for (int k = 0; k < n; k++) {
             final ServerPlayer viewer = viewers.getUnchecked((start + k) % n);
             if (viewer == player) {
@@ -112,11 +116,19 @@ public final class PlayerObfuscator {
             }
             if (budget > 0 && occluder.lookups >= budget) {
                 state.record(viewerId, false, tick); // out of budget: shown until a test can run, never left hidden on an old answer
+                ranOut = true;
                 continue;
             }
             state.record(viewerId, !visible(occluder, player, viewer, settings, tick, state.ends), tick);
+            tests++;
         }
         state.retestAll = false;
+        if (ranOut) {
+            BUDGET_RUNOUTS.incrementAndGet(); // once per target tick, and only when the budget was hit
+        }
+        state.statTick = tick;
+        state.statTests = tests;
+        state.statLookups = occluder.lookups;
         // A viewer the tracker can no longer pair is not in the list above, so nothing else would forget it
         for (final IntIterator it = state.occludedSince.keySet().intIterator(); it.hasNext(); ) {
             if (!pairable(level.getEntity(it.nextInt()), player, chunkMap, rangeSq)) {
@@ -124,6 +136,48 @@ public final class PlayerObfuscator {
             }
         }
         state.publish(tick, settings.hideDelayTicks());
+    }
+
+    /**
+     * The obfuscator's load for {@code /revival status}, summed over {@code players} from what each one's last pass
+     * left behind. Command thread, any time: it reads published arrays and plain counters, and runs no test.
+     */
+    public static Stats stats(final Iterable<ServerPlayer> players) {
+        final int recent = MinecraftServer.currentTick - 1;
+        int tested = 0;
+        int tests = 0;
+        int lookups = 0;
+        int withheld = 0;
+        int pairs = 0;
+        for (final ServerPlayer player : players) {
+            final ObfuscatorState state = player.revivalObfuscator;
+            if (state.statTick >= recent) { // its pass this tick or last, whichever ran most recently
+                tested++;
+                tests += state.statTests;
+                lookups += state.statLookups;
+            }
+            final int hidden = state.hidden().length;
+            if (hidden > 0) {
+                withheld++;
+                pairs += hidden;
+            }
+        }
+        return new Stats(tested, tests, lookups, withheld, pairs, BUDGET_RUNOUTS.get());
+    }
+
+    /**
+     * @param tested sneaking or invisible players the obfuscator ran for in their latest tick
+     * @param tests line-of-sight tests those passes ran
+     * @param lookups block lookups those passes spent, third-person camera clipping included
+     * @param withheldPlayers players currently withheld from at least one viewer
+     * @param withheldPairs (player, viewer) pairs currently withheld
+     * @param budgetRunouts player ticks since start in which {@code block-checks-per-tick} ran out
+     */
+    public record Stats(int tested, int tests, int lookups, int withheldPlayers, int withheldPairs, long budgetRunouts) {
+    }
+
+    static long budgetRunouts() {
+        return BUDGET_RUNOUTS.get();
     }
 
     /**

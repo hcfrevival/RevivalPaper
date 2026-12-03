@@ -47,6 +47,27 @@ class PerceptionGateTest {
     }
 
     @Test
+    void eventDecisionsAreCountedSinceStart() {
+        final PerceptionGate.State state = fresh(1);
+        assertTrue(state.decided(true));
+        assertFalse(state.decided(false));
+        state.events[PerceptionGate.EVENT_TOTEM]++;
+        state.at(2);
+        assertEquals(2, state.decisions, "not reset with the tick");
+        assertEquals(1, state.hidden);
+        assertEquals(1, state.events[PerceptionGate.EVENT_TOTEM]);
+    }
+
+    @Test
+    void gatedEntityCountRollsOverWithTheTick() {
+        final PerceptionGate.State state = fresh(1);
+        state.gatedEntities += 5;
+        state.at(2);
+        assertEquals(5, state.lastGatedEntities);
+        assertEquals(0, state.gatedEntities);
+    }
+
+    @Test
     void aSplashDoesNotShareTheFlyingPotionsAnswer() {
         final PerceptionGate.State state = fresh(1);
         state.count(state.seen, PerceptionGate.key(7, 3), false, PerceptionGate.POOL_ENTITIES, 5); // the potion's box, hidden

@@ -1,6 +1,7 @@
 package gg.hcfrevival.revival.command;
 
 import gg.hcfrevival.revival.config.RevivalConfig;
+import gg.hcfrevival.revival.config.RevivalSettings;
 import io.papermc.paper.ServerBuildInfo;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,7 +19,7 @@ import org.bukkit.plugin.PluginManager;
 import org.bukkit.util.StringUtil;
 import org.jspecify.annotations.Nullable;
 
-/** {@code /revival reload | version | kb ...}. */
+/** {@code /revival reload | version | status [section] | kb ...}. */
 public final class RevivalCommand extends Command {
 
     public static final String LABEL = "revival";
@@ -63,7 +64,7 @@ public final class RevivalCommand extends Command {
         switch (subcommand) {
             case RELOAD -> this.reload(sender);
             case VERSION, "ver" -> this.version(sender);
-            case STATUS -> this.status(sender);
+            case STATUS -> this.status(sender, args);
             case KnockbackCommand.LABEL, "knockback" -> {
                 if (sender.hasPermission(KNOCKBACK_PERMISSION)) {
                     KnockbackCommand.execute(sender, args);
@@ -82,6 +83,9 @@ public final class RevivalCommand extends Command {
             return List.of();
         }
         if (args.length > 1) {
+            if (args.length == 2 && args[0].equalsIgnoreCase(STATUS) && sender.hasPermission(VERSION_PERMISSION)) {
+                return StringUtil.copyPartialMatches(args[1], StatusReport.SECTION_KEYS, new ArrayList<>(StatusReport.SECTION_KEYS.size()));
+            }
             return args[0].equalsIgnoreCase(KnockbackCommand.LABEL) && sender.hasPermission(KNOCKBACK_PERMISSION) ? KnockbackCommand.tabComplete(args) : List.of();
         }
         final List<String> options = new ArrayList<>(4);
@@ -130,11 +134,60 @@ public final class RevivalCommand extends Command {
         ));
     }
 
-    private void status(final CommandSender sender) {
+    /**
+     * {@code /revival status [server | combat | obfuscator | gate]}: everything RevivalPaper is running with and its
+     * counters. Gathering it reads settings, plain counters and published arrays, once per online player at most; it
+     * runs no line-of-sight test and changes nothing.
+     */
+    private void status(final CommandSender sender, final String[] args) {
         if (!sender.hasPermission(VERSION_PERMISSION)) {
             sender.sendMessage(Bukkit.permissionMessage());
             return;
         }
-        sender.sendMessage(Component.text(gg.hcfrevival.revival.obfuscator.PerceptionGate.status(), NamedTextColor.GRAY));
+        final java.util.Set<StatusReport.Section> sections = java.util.EnumSet.allOf(StatusReport.Section.class);
+        if (args.length > 1) {
+            final String wanted = args[1].toLowerCase(Locale.ROOT);
+            sections.removeIf(section -> !section.key().equals(wanted));
+            if (sections.isEmpty()) {
+                sender.sendMessage(Component.text("Usage: /" + LABEL + " " + STATUS + " [" + String.join(" | ", StatusReport.SECTION_KEYS) + "]", NamedTextColor.RED));
+                return;
+            }
+        }
+        final RevivalSettings settings = RevivalConfig.settings();
+        final List<net.minecraft.server.level.ServerPlayer> players = net.minecraft.server.MinecraftServer.getServer().getPlayerList().getPlayers();
+        int ownKnockback = 0;
+        for (final net.minecraft.server.level.ServerPlayer player : players) {
+            if (player.revivalKnockbackProfile != null) {
+                ownKnockback++;
+            }
+        }
+        final java.util.Set<String> worlds = new java.util.HashSet<>();
+        for (final org.bukkit.World world : Bukkit.getWorlds()) {
+            worlds.add(world.getName());
+        }
+        final ServerBuildInfo build = ServerBuildInfo.buildInfo();
+        final StatusReport.Runtime runtime = new StatusReport.Runtime(
+            build.brandName() + " " + build.asString(ServerBuildInfo.StringRepresentation.VERSION_FULL),
+            java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime(),
+            System.currentTimeMillis(),
+            RevivalConfig.loadInfo(),
+            ownKnockback,
+            gg.hcfrevival.revival.combat.LegacyKnockback.DEBUG.size(),
+            worlds,
+            String.valueOf(io.papermc.paper.configuration.GlobalConfiguration.get().anticheat.obfuscation.items.binding.level),
+            gg.hcfrevival.revival.obfuscator.EquipmentUpdates.compared(),
+            gg.hcfrevival.revival.obfuscator.EquipmentUpdates.skipped(),
+            gg.hcfrevival.revival.obfuscator.PlayerObfuscator.stats(players),
+            gg.hcfrevival.revival.obfuscator.PerceptionGate.stats()
+        );
+        final List<Component> lines = new ArrayList<>();
+        lines.add(Component.text("RevivalPaper status", NamedTextColor.GOLD));
+        for (final StatusReport.Line line : StatusReport.lines(settings, runtime, sections)) {
+            lines.add(line.heading()
+                ? Component.text(line.text(), NamedTextColor.YELLOW)
+                : Component.text("  " + line.text(), NamedTextColor.GRAY));
+        }
+        // One message, so the console logs it as one entry
+        sender.sendMessage(Component.join(net.kyori.adventure.text.JoinConfiguration.newlines(), lines));
     }
 }

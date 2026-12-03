@@ -310,7 +310,7 @@ Everything is under `/revival`, op-only by default.
 |---|---|---|
 | `/revival reload` | `revival.command.reload` | Re-read `revival.yml`. |
 | `/revival version` | `revival.command.version` | Show the build and `revival.yml` config version. |
-| `/revival status` | `revival.command.version` | Perception gate load: line-of-sight tests and block lookups last tick, and how often its block budget ran out; the same for gated entities and frozen view, and how many viewers frozen view holds back. |
+| `/revival status [server \| combat \| obfuscator \| gate]` | `revival.command.version` | Everything RevivalPaper is running with, and what it has been doing. See below. |
 | `/revival kb list` | `revival.command.knockback` | List profiles, whether presets were edited, and which worlds use them. |
 | `/revival kb show <profile>` | | Every value of a profile. |
 | `/revival kb set <profile> <key> <value>` | | Change one value, live. |
@@ -321,7 +321,23 @@ Everything is under `/revival`, op-only by default.
 | `/revival kb save` | | Write the live profiles to `revival.yml`. |
 | `/revival kb debug` | | Toggle a chat line for every legacy knock you deal or take. |
 
-`revival.command` grants all three. `revival.obfuscator.bypass` (op by default) lets a player see everyone the player
+`revival.command` grants all three.
+
+`/revival status` shows every section; name one to see only that:
+
+- `server`: the build, uptime (every "since start" count covers it), when `revival.yml` was loaded or reloaded, how
+  many values fell back to defaults, whether the last reload was refused, and whether `/revival kb` edits are unsaved.
+- `combat`: the default `legacy-combat` section (legacy weapons, weapon damage with the 1.7.10 value next to any that
+  differ, the knockback profile and whether it is an edited preset, damage, defence, damage windows, projectiles),
+  sword blocking, how many online players have their own knockback profile, and what each world section changes.
+- `obfuscator`: the player obfuscator's settings, its tests and block lookups in each player's latest tick, who it
+  withholds now and how often its budget ran out; quiet equipment updates and how many updates it left out.
+- `gate`: the perception gate's settings, the events it handled and how many viewers got the hidden version, its
+  tests and block lookups last tick and how often its budget ran out; the same for gated entities and frozen view.
+
+Collecting it is cheap: the counters are plain increments on paths that already run (per gated event, per viewer
+decision, per same-item equipment comparison, once per sneaking or invisible player per tick), and the page itself is
+built only when the command runs, from those counters and the live settings. It runs no line-of-sight test. `revival.obfuscator.bypass` (op by default) lets a player see everyone the player
 obfuscator would withhold, and every event the perception gate would withhold.
 
 ## Plugin API
