@@ -43,8 +43,8 @@ import org.jspecify.annotations.Nullable;
  *       bypass permission), is within {@code near-radius}, or has a line of sight sampled exactly as the player
  *       obfuscator samples it. Past the per-tick block budget, a viewer beyond {@code near-radius} does not.</li>
  *   <li>A viewer who perceives the source gets exactly the packets it always did.</li>
- *   <li>A listener who doesn't still hears the sound, from a point 2 to {@code sound-blur-radius} blocks away that
- *       stays the same for that source and listener for 10 seconds, so the sound can't be traced to a player.</li>
+ *   <li>A listener who doesn't still hears the sound, from a point in the same cell of a grid that is different for
+ *       every source, listener and 10 seconds, so the point doesn't follow the player and can't be traced to one.</li>
  * </ul>
  * Everything runs on the source's world thread; answers are cached per (source, viewer) for the tick.
  */
@@ -59,6 +59,8 @@ public final class PerceptionGate {
     static final byte HIDDEN = 2;
 
     static final int BLUR_BUCKET_TICKS = 200;
+    /** Height of a blur cell; its width is {@code sound-blur-radius}. */
+    static final double BLUR_CELL_HEIGHT = 3.0;
     /** The splash particle cloud: about 2 blocks out from the splash block's centre and 2.5 up. */
     private static final double SPLASH_HALF_WIDTH = 2.0;
     private static final double SPLASH_HEIGHT = 2.5;
@@ -304,53 +306,44 @@ public final class PerceptionGate {
                                     final Holder<SoundEvent> sound, final SoundSource category, final float volume, final float pitch, final long seed, final PerceptionGateSettings gate) {
         final int tick = MinecraftServer.currentTick;
         final double[] point = state(tick).blurred;
-        blur(SALT, sourceId, listener.getId(), tick, gate.soundBlurRadius(), x, y, z, listener.getX(), listener.getY(), listener.getZ(), range, point);
-        listener.connection.send(new ClientboundSoundPacket(sound, category, point[0], y, point[1], volume, pitch, seed));
+        blur(SALT, sourceId, listener.getId(), tick, gate.soundBlurRadius(), x, y, z, point);
+        if (audible(point, listener.getX(), listener.getY(), listener.getZ(), range)) { // if not, the real sound was at the edge of earshot anyway
+            listener.connection.send(new ClientboundSoundPacket(sound, category, point[0], point[1], point[2], volume, pitch, seed));
+        }
+    }
+
+    static boolean audible(final double[] point, final double listenerX, final double listenerY, final double listenerZ, final double range) {
+        final double dx = point[0] - listenerX;
+        final double dy = point[1] - listenerY;
+        final double dz = point[2] - listenerZ;
+        return dx * dx + dy * dy + dz * dz < range * range;
     }
 
     /**
-     * Where a listener hears a blurred sound: (x, z) moved 2 to {@code radius} blocks in a direction fixed for this
-     * source, listener and 200-tick bucket, written to {@code out} as x, z. Tries the opposite direction, then half the
-     * distance, so the point stays within {@code range} of the listener; failing that, 2 blocks toward the listener.
+     * Where a listener hears a blurred sound, written to {@code out} as x, y, z: a fixed random point in the cell of
+     * the source's position, on a grid of {@code radius}-wide, {@link #BLUR_CELL_HEIGHT}-high cells whose origin is
+     * random per source, listener and 200-tick bucket. The point is within one cell of the source on each axis, says
+     * nothing about where in the cell the source is, and stays put while the source stays in that cell.
      */
     static void blur(final long salt, final int sourceId, final int listenerId, final int tick, final double radius,
-                     final double x, final double y, final double z, final double listenerX, final double listenerY, final double listenerZ, final double range, final double[] out) {
-        long hash = mix(salt + sourceId);
-        hash = mix(hash + listenerId);
-        hash = mix(hash + Math.floorDiv(tick, BLUR_BUCKET_TICKS));
-        final double angle = (hash >>> 40) * (Math.PI * 2.0 / (1 << 24));
-        final double reach = Math.max(PerceptionGateSettings.MIN_BLUR, radius);
-        final double distance = PerceptionGateSettings.MIN_BLUR + ((hash >>> 16) & 0xFFFFFF) / (double) (1 << 24) * (reach - PerceptionGateSettings.MIN_BLUR);
-        final double dx = Math.cos(angle);
-        final double dz = Math.sin(angle);
-        final double rangeSq = range * range;
-        for (double d = distance; d >= PerceptionGateSettings.MIN_BLUR; d *= 0.5) {
-            if (place(out, x + dx * d, y, z + dz * d, listenerX, listenerY, listenerZ, rangeSq) || place(out, x - dx * d, y, z - dz * d, listenerX, listenerY, listenerZ, rangeSq)) {
-                return;
-            }
-        }
-        final double hx = listenerX - x;
-        final double hz = listenerZ - z;
-        final double horizontal = Math.sqrt(hx * hx + hz * hz);
-        if (horizontal > 1.0E-6) {
-            out[0] = x + hx / horizontal * PerceptionGateSettings.MIN_BLUR;
-            out[1] = z + hz / horizontal * PerceptionGateSettings.MIN_BLUR;
-        } else {
-            out[0] = x + dx * PerceptionGateSettings.MIN_BLUR;
-            out[1] = z + dz * PerceptionGateSettings.MIN_BLUR;
-        }
+                     final double x, final double y, final double z, final double[] out) {
+        final long hash = mix(mix(mix(salt + sourceId) + listenerId) + Math.floorDiv(tick, BLUR_BUCKET_TICKS));
+        final double width = Math.max(PerceptionGateSettings.MIN_BLUR, radius);
+        final double originX = unit(mix(hash + 1)) * width;
+        final double originY = unit(mix(hash + 2)) * BLUR_CELL_HEIGHT;
+        final double originZ = unit(mix(hash + 3)) * width;
+        final long cellX = (long) Math.floor((x - originX) / width);
+        final long cellY = (long) Math.floor((y - originY) / BLUR_CELL_HEIGHT);
+        final long cellZ = (long) Math.floor((z - originZ) / width);
+        final long cell = mix(mix(mix(hash + cellX) + cellY) + cellZ);
+        out[0] = originX + (cellX + unit(cell)) * width;
+        out[1] = originY + (cellY + unit(mix(cell + 1))) * BLUR_CELL_HEIGHT;
+        out[2] = originZ + (cellZ + unit(mix(cell + 2))) * width;
     }
 
-    private static boolean place(final double[] out, final double px, final double py, final double pz, final double lx, final double ly, final double lz, final double rangeSq) {
-        final double dx = px - lx;
-        final double dy = py - ly;
-        final double dz = pz - lz;
-        if (dx * dx + dy * dy + dz * dz >= rangeSq) {
-            return false;
-        }
-        out[0] = px;
-        out[1] = pz;
-        return true;
+    /** A uniform value in [0, 1) from a hash's top 53 bits. */
+    private static double unit(final long hash) {
+        return (hash >>> 11) * 0x1.0p-53;
     }
 
     /** SplitMix64's finaliser. */
@@ -399,7 +392,7 @@ public final class PerceptionGate {
         final Long2ByteOpenHashMap seen = new Long2ByteOpenHashMap();
         final LineOfSight.LevelOccluder occluder = new LineOfSight.LevelOccluder();
         final double[] ends = new double[12];
-        final double[] blurred = new double[2];
+        final double[] blurred = new double[3];
 
         State at(final int tick) {
             if (tick != this.tick) {
