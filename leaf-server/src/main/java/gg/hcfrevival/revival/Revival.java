@@ -29,10 +29,8 @@ public final class Revival {
         return settings().legacyCombat(world.getName()).enabled();
     }
 
-    /** Connects {@link gg.hcfrevival.revival.api.RevivalCombat} and {@link gg.hcfrevival.revival.api.RevivalPerception} to this server; called once at startup. */
+    /** Connects {@link gg.hcfrevival.revival.api.RevivalCombat} to this server; called once at startup. */
     public static void startApi() {
-        final RevivalApi api = new RevivalApi();
-        gg.hcfrevival.revival.api.RevivalCombat.setProvider(api);
-        gg.hcfrevival.revival.api.RevivalPerception.setProvider(api);
+        gg.hcfrevival.revival.api.RevivalCombat.setProvider(new RevivalApi());
     }
 }

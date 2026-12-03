@@ -80,23 +80,4 @@ class ObfuscatorStateTest {
         assertEquals(0, state.hidden().length);
         assertFalse(state.occluded(7));
     }
-
-    @Test
-    void alliesAreSetReplacedAndKeptWhenUnchanged() {
-        final ObfuscatorState state = new ObfuscatorState();
-        assertFalse(state.isAlly(7), "nobody is an ally before the first call");
-        state.setAllies(new int[] {9, 7, 9});
-        assertTrue(state.isAlly(7) && state.isAlly(9));
-        assertFalse(state.isAlly(8));
-        final int[] allies = state.allies();
-        assertEquals(2, allies.length, "duplicates are dropped");
-        state.setAllies(new int[] {7, 9});
-        assertSame(allies, state.allies(), "an unchanged set keeps the published array");
-        state.setAllies(new int[] {8});
-        assertTrue(state.isAlly(8));
-        assertFalse(state.isAlly(7));
-        state.setAllies(new int[0]);
-        assertFalse(state.isAlly(8));
-        assertEquals(0, state.allies().length);
-    }
 }

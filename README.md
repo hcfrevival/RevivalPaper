@@ -241,9 +241,6 @@ The API ships in `leaf-api` under `gg.hcfrevival.revival.api`. Check for the for
 - `RevivalKnockbackEvent`: after a legacy hit knocked its victim, with the motion they were given. Paper's
   `EntityKnockbackEvent` fires first and can still change or cancel the knock.
 - `SprintArmEvent` / `SprintConsumeEvent`: a sprint start armed the next sprint knock / a hit used it up.
-- `RevivalPerception.setAllies(Player viewer, Collection<Player>)` / `isAlly(Player, Player)`: the players whose real
-  state a viewer is always shown, for example their faction or party; each call replaces the set, offline players are
-  ignored, and nobody is an ally until it is called. Not saved. Safe from any thread.
 
 The API isn't published to a Maven repository. Build it with `./gradlew :leaf-api:jar` and depend on the jar,
 or compile against Paper's API and reach the fork through reflection.
