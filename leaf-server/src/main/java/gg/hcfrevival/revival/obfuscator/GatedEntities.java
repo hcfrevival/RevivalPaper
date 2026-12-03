@@ -50,6 +50,8 @@ public final class GatedEntities {
     static final int ITEM_FAR_RETEST_TICKS = 10;
     static final int ITEM_PAIRED_RETEST_TICKS = 10;
     static final double ITEM_NEAR_DISTANCE = 16.0;
+    /** An item on the ground, or anywhere, moving slower than this (0.1 blocks a tick) is tested as its whole block. */
+    private static final double AT_REST_SQ = 0.1 * 0.1;
 
     private GatedEntities() {
     }
@@ -90,20 +92,39 @@ public final class GatedEntities {
         if (gated.isEmpty()) {
             return;
         }
-        final RevivalSettings settings = Revival.settings();
-        final int tick = MinecraftServer.currentTick;
         for (int i = gated.size() - 1; i >= 0; i--) {
             final Entity entity = gated.get(i);
-            final GatedEntity state = entity.revivalGate;
-            if (state == null || entity.isRemoved() || entity.moonrise$getTrackedEntity() == null) {
+            if (entity.revivalGate == null || entity.isRemoved() || entity.moonrise$getTrackedEntity() == null) {
                 entity.revivalGate = null;
                 final int last = gated.size() - 1;
                 gated.set(i, gated.get(last));
                 gated.remove(last);
-                continue;
             }
-            update(entity, state, settings, tick, false);
         }
+        final RevivalSettings settings = Revival.settings();
+        final int tick = MinecraftServer.currentTick;
+        // Thrown potions first: they are in the air for a second or two, items wait. Each pass starts at a rotating
+        // offset, so when the budget runs out it is never the same entities that go without
+        final int n = gated.size();
+        if (n == 0) {
+            return;
+        }
+        final int start = Math.floorMod(tick, n);
+        for (int kind = GatedEntity.THROWN_POTION; kind <= GatedEntity.DROPPED_ITEM; kind++) {
+            for (int k = 0; k < n; k++) {
+                final Entity entity = gated.get(rotated(start, k, n));
+                final GatedEntity state = entity.revivalGate;
+                if (state.kind == kind) {
+                    update(entity, state, settings, tick, false);
+                }
+            }
+        }
+    }
+
+    /** The k-th index of a walk over {@code n} entries that starts at {@code start}. */
+    static int rotated(final int start, final int k, final int n) {
+        final int index = start + k;
+        return index >= n ? index - n : index;
     }
 
     /** The spawn packet for a viewer: a gated thrown potion names its thrower only to viewers who may see it. Any thread. */
@@ -144,6 +165,10 @@ public final class GatedEntities {
         final double maxX = box.maxX + Math.max(lx, 0.0);
         final double maxY = box.maxY + Math.max(ly, 0.0);
         final double maxZ = box.maxZ + Math.max(lz, 0.0);
+        // An item at rest is tested as its whole block, an answer shared by everything in that block: a pile costs
+        // one test per viewer, and the larger box only errs toward sending
+        final boolean wholeBlock = state.kind == GatedEntity.DROPPED_ITEM && motion.horizontalDistanceSqr() < AT_REST_SQ && (entity.onGround() || motion.lengthSqr() < AT_REST_SQ);
+        final int cap = gate.entityBlockChecksPerTick();
         for (int i = 0, n = viewers == null ? 0 : viewers.size(); i < n; i++) {
             final ServerPlayer viewer = viewers.getUnchecked(i);
             final int id = viewer.getId();
@@ -163,7 +188,9 @@ public final class GatedEntities {
             }
             final byte answer = first && state.thrower != null && PerceptionGate.perceives(viewer, state.thrower)
                 ? PerceptionGate.PERCEIVED
-                : PerceptionGate.testBox(viewer, entity, minX, minY, minZ, maxX, maxY, maxZ, settings);
+                : wholeBlock
+                    ? PerceptionGate.testBlock(viewer, level, entity.blockPosition(), settings, PerceptionGate.POOL_ENTITIES, cap)
+                    : PerceptionGate.testBox(viewer, entity, minX, minY, minZ, maxX, maxY, maxZ, settings, PerceptionGate.POOL_ENTITIES, cap);
             final byte next = afterTest(state.kind, flags, answer);
             state.set(id, flags, (next & GatedEntity.PAIRED) != 0 && !isPaired(flags) ? paired(flags, state, viewer) : next);
         }
@@ -190,7 +217,7 @@ public final class GatedEntities {
     /** The viewer's flags once paired: a thrown potion keeps whether it may name the thrower, decided now. */
     private static byte paired(final byte flags, final GatedEntity state, final ServerPlayer viewer) {
         if (isPaired(flags)) {
-            return (byte) (flags & ~GatedEntity.FAILED);
+            return (byte) (flags & ~(GatedEntity.FAILED | GatedEntity.PENDING));
         }
         final boolean owner = state.kind == GatedEntity.THROWN_POTION && (state.thrower == null || PerceptionGate.perceives(viewer, state.thrower));
         return (byte) (GatedEntity.PAIRED | (owner ? GatedEntity.OWNER : 0));
@@ -211,13 +238,13 @@ public final class GatedEntities {
     }
 
     /**
-     * Whether a viewer that needs a test gets one this tick: a new viewer at once; a thrown potion's unpaired viewers
+     * Whether a viewer that needs a test gets one this tick: a new or pending viewer at once; a thrown potion's unpaired viewers
      * every {@link #POTION_RETEST_TICKS} and its paired ones never; an item's unpaired viewers every
      * {@link #ITEM_NEAR_RETEST_TICKS} within {@link #ITEM_NEAR_DISTANCE} and {@link #ITEM_FAR_RETEST_TICKS} beyond, and
      * its paired ones every {@link #ITEM_PAIRED_RETEST_TICKS}.
      */
     static boolean due(final int kind, final byte flags, final int tick, final int viewerId, final double distanceSq) {
-        if (flags == GatedEntity.ABSENT) {
+        if (flags == GatedEntity.ABSENT || (flags & GatedEntity.PENDING) != 0) {
             return true;
         }
         final boolean paired = (flags & GatedEntity.PAIRED) != 0;
@@ -236,14 +263,18 @@ public final class GatedEntities {
     /**
      * A viewer's flags after a test: a line of sight pairs it; a failed test leaves an unpaired viewer unpaired and
      * unpairs a paired item only on the second failure in a row (a thrown potion stays paired); no answer (out of
-     * budget) changes nothing. The {@link GatedEntity#OWNER} flag is the caller's.
+     * budget) changes nothing but marks the viewer {@link GatedEntity#PENDING}, so it is tested on the next tick
+     * whatever its interval. The {@link GatedEntity#OWNER} flag is the caller's.
      */
     static byte afterTest(final int kind, final byte flags, final byte answer) {
-        final byte base = flags == GatedEntity.ABSENT ? 0 : flags;
+        if (answer == PerceptionGate.TEST) {
+            return (byte) ((flags == GatedEntity.ABSENT ? 0 : flags) | GatedEntity.PENDING);
+        }
+        final byte base = (byte) (flags == GatedEntity.ABSENT ? 0 : flags & ~GatedEntity.PENDING);
         if (answer == PerceptionGate.PERCEIVED) {
             return (byte) ((base | GatedEntity.PAIRED) & ~GatedEntity.FAILED);
         }
-        if (answer != PerceptionGate.HIDDEN || (base & GatedEntity.PAIRED) == 0 || kind == GatedEntity.THROWN_POTION) {
+        if ((base & GatedEntity.PAIRED) == 0 || kind == GatedEntity.THROWN_POTION) {
             return base;
         }
         return (base & GatedEntity.FAILED) != 0 ? 0 : (byte) (base | GatedEntity.FAILED);

@@ -24,6 +24,8 @@ public final class GatedEntity {
     static final byte OWNER = 2;
     /** A paired item's last test found no line of sight. */
     static final byte FAILED = 4;
+    /** A test was due but the budget had run out: tested on the next tick whatever the interval. */
+    static final byte PENDING = 8;
 
     private static final int[] NONE = new int[0];
 

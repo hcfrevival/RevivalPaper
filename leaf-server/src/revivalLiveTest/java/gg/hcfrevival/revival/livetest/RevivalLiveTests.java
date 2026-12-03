@@ -225,6 +225,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.equipmentScenarios();
         this.perceptionScenarios();
         this.gatedEntityScenarios();
+        this.gateBudgetScenarios();
         this.next();
     }
 
@@ -1017,6 +1018,63 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.revivalYml("perception-gate.near-radius", 8.0);
             this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
         });
+    }
+
+    // A death pile: 30 potions in one block behind the wall cost a test per viewer, not one per potion, and leave the events their budget
+    private final java.util.List<ItemEntity> pile = new java.util.ArrayList<>();
+    private int pileMaxTests;
+
+    private void gateBudgetScenarios() {
+        this.after(25, "gate budget: setup", () -> {
+            this.reset(Items.DIAMOND_SWORD, 20);
+            this.revivalYml("perception-gate.near-radius", 2.0);
+            this.revivalYml("perception-gate.enabled", true);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+            this.bystander.snapTo(this.spawn.getX() + 6.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 90.0F, 0.0F);
+            this.wall(true);
+        });
+        this.after(1, "gate budget: 30 potions dropped in one spot behind the wall, and a totem pop in the open", () -> {
+            this.clearConnections();
+            this.pileMaxTests = 0;
+            for (int i = 0; i < 30; i++) {
+                final ItemEntity item = new ItemEntity(this.level, this.victim.getX(), this.victim.getY(), this.victim.getZ(), new ItemStack(Items.POTION));
+                item.setPickUpDelay(32767);
+                item.setDeltaMovement(Vec3.ZERO);
+                this.level.addFreshEntity(item);
+                this.pile.add(item);
+            }
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+            this.victim.setHealth(1.0F);
+            this.victim.invulnerableTime = 0;
+            this.hurt(this.level.damageSources().magic(), 5.0F);
+            this.check(this.victim.isAlive() && this.victim.getOffhandItem().isEmpty(), "the totem saved the victim");
+            this.check(this.totemEvents(this.bystanderConnection) == 1, "the bystander in the open gets the totem pop in the same tick as the pile");
+            this.check(this.totemEvents(this.attackerConnection) == 0 && this.sounds(this.attackerConnection, SoundEvents.TOTEM_USE).size() == 1,
+                "the attacker behind the wall gets only the blurred totem sound");
+            this.check(this.pile.stream().noneMatch(item -> addPacket(this.attackerConnection, item.getId()) != null), "no potion of the pile reaches the attacker behind the wall");
+            this.check(this.pile.stream().allMatch(item -> addPacket(this.bystanderConnection, item.getId()) != null), "every potion of the pile reaches the bystander in the open at once");
+        });
+        for (int tick = 1; tick <= 12; tick++) {
+            this.after(1, "gate budget: pile tests (tick " + tick + ")", () -> this.pileMaxTests = Math.max(this.pileMaxTests, this.entityTestsLastTick()));
+        }
+        this.after(1, "gate budget: pile tests (result)", () -> {
+            this.check(this.pileMaxTests >= 1 && this.pileMaxTests <= 6, "at most " + this.pileMaxTests + " gated-entity tests a tick for 30 potions and 2 viewers (one per potion would be 60)");
+            this.check(this.pile.stream().noneMatch(item -> addPacket(this.attackerConnection, item.getId()) != null), "still none reaches the attacker");
+            this.pile.forEach(net.minecraft.world.entity.Entity::discard);
+            this.pile.clear();
+            this.victim.setHealth(20.0F);
+            this.wall(false);
+            this.revivalYml("perception-gate.enabled", false);
+            this.revivalYml("perception-gate.near-radius", 8.0);
+            this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+        });
+    }
+
+    // The gated-entity tests of the last tick, from /revival status
+    private int entityTestsLastTick() {
+        final java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("gated entities: last tick (\\d+) tests").matcher(gg.hcfrevival.revival.obfuscator.PerceptionGate.status());
+        this.check(matcher.find(), "/revival status reports the gated-entity tests");
+        return Integer.parseInt(matcher.group(1));
     }
 
     // The victim throws a splash potion almost straight up from behind the wall; records, tick by tick, who gets it when

@@ -30,6 +30,8 @@ import net.minecraft.resources.Identifier;
  * @param entityThrownPotions send a thrown splash or lingering potion only to players who saw it thrown or could see it
  * @param entityHideUnseenThrower a thrown potion's spawn names its thrower only to players who could see the thrower
  * @param entityDroppedItems send a dropped item in {@code droppedItems} only to players who could see it
+ * @param entityBlockChecksPerTick block lookups the gated-entity tests may spend per tick on each world thread, inside
+ *     {@code blockChecksPerTick}, so the events keep the rest. 0 is no separate cap
  */
 public record PerceptionGateSettings(
     boolean enabled,
@@ -46,7 +48,8 @@ public record PerceptionGateSettings(
     Set<Identifier> droppedItems,
     boolean entityThrownPotions,
     boolean entityHideUnseenThrower,
-    boolean entityDroppedItems
+    boolean entityDroppedItems,
+    int entityBlockChecksPerTick
 ) {
 
     static final String PATH = "perception-gate.";
@@ -83,7 +86,8 @@ public record PerceptionGateSettings(
             Set.copyOf(items),
             reader.getBoolean(PATH + "entities.thrown-potions", true),
             reader.getBoolean(PATH + "entities.hide-unseen-thrower", true),
-            reader.getBoolean(PATH + "entities.dropped-items", true)
+            reader.getBoolean(PATH + "entities.dropped-items", true),
+            nonNegative(reader, "entities.block-checks-per-tick", 8000)
         );
     }
 
