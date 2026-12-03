@@ -912,7 +912,9 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.expectBlurred(this.bystanderConnection, "bystander");
         });
         this.after(1, "perception: cleanup", () -> {
-            this.check(gg.hcfrevival.revival.obfuscator.PerceptionGate.status().startsWith("Perception gate: on"), "/revival status reports the gate: " + gg.hcfrevival.revival.obfuscator.PerceptionGate.status());
+            final gg.hcfrevival.revival.obfuscator.PerceptionGate.Stats stats = gg.hcfrevival.revival.obfuscator.PerceptionGate.stats();
+            this.check(gg.hcfrevival.revival.Revival.settings().perceptionGate().enabled() && stats.decisions() > 0 && stats.hidden() > 0 && stats.hidden() <= stats.decisions(),
+                "/revival status counts the gate's viewer decisions: " + stats);
             this.attacker.setGameMode(GameType.SURVIVAL);
             this.wall(false);
             this.revivalYml("perception-gate.enabled", false);
@@ -1014,7 +1016,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             potion.discard();
         });
         this.after(1, "gated entities: cleanup", () -> {
-            this.check(gg.hcfrevival.revival.obfuscator.PerceptionGate.status().startsWith("Perception gate: off"), "/revival status: " + gg.hcfrevival.revival.obfuscator.PerceptionGate.status());
+            this.check(!gg.hcfrevival.revival.Revival.settings().perceptionGate().enabled(), "/revival status: the gate is off");
             this.wall(false);
             this.revivalYml("perception-gate.near-radius", 8.0);
             this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
@@ -1462,11 +1464,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
 
     // Frozen view's tests of the last tick, from /revival status
     private int frozenTestsLastTick() {
-        final java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("frozen pairs, last tick (\\d+) tests").matcher(gg.hcfrevival.revival.obfuscator.PerceptionGate.status());
-        if (!matcher.find()) {
-            throw new AssertionError("/revival status doesn't report frozen view's tests: " + gg.hcfrevival.revival.obfuscator.PerceptionGate.status());
-        }
-        return Integer.parseInt(matcher.group(1));
+        return gg.hcfrevival.revival.obfuscator.PerceptionGate.stats().frozenTests();
     }
 
     // The victim's equipment slots in what a connection got, in order, as "slot=item"
@@ -1540,16 +1538,12 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
 
     // The frozen pairs of the last tick, from /revival status
     private int frozenPairs() {
-        final java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("frozen view: (\\d+) frozen pairs").matcher(gg.hcfrevival.revival.obfuscator.PerceptionGate.status());
-        this.check(matcher.find(), "/revival status reports the frozen pairs");
-        return Integer.parseInt(matcher.group(1));
+        return gg.hcfrevival.revival.obfuscator.PerceptionGate.stats().frozenPairs();
     }
 
     // The gated-entity tests of the last tick, from /revival status
     private int entityTestsLastTick() {
-        final java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("gated entities: last tick (\\d+) tests").matcher(gg.hcfrevival.revival.obfuscator.PerceptionGate.status());
-        this.check(matcher.find(), "/revival status reports the gated-entity tests");
-        return Integer.parseInt(matcher.group(1));
+        return gg.hcfrevival.revival.obfuscator.PerceptionGate.stats().entityTests();
     }
 
     // The victim throws a splash potion almost straight up from behind the wall; records, tick by tick, who gets it when
