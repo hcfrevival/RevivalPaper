@@ -52,6 +52,7 @@ call into plain Java under `gg.hcfrevival.revival`, where the logic is unit test
 | Damage windows | Melee, projectile, mob and other damage each get their own damage window, so a sword combo no longer swallows fire, poison, arrows or mob hits. | `1010-Damage-windows` |
 | Player obfuscator | A sneaking or invisible player that another player could not see through blocks is not sent to that client at all, so ESP and x-ray cheats have nothing to draw. The tab list is untouched, and everyone else keeps vanilla tracking (nametags through walls included). Off by default. | `1011-Player-obfuscator` and paper `1002-Player-obfuscator` |
 | Jump knockback | Optional, off by default: a hit on a player who is in the air because they jumped has its push multiplied by the profile's `jump-horizontal`, so jumping into a fight no longer carries the jumper out of combo range. Players who were knocked up, are falling or are standing get the same knock as before. | `1012-Jump-knockback` |
+| Quiet equipment updates | With Paper's item obfuscation on (`anticheat.obfuscation.items.enable-item-obfuscation`), a player's equipment change that other players would receive as the exact bytes they already have (lost durability, a smaller stack) is no longer sent to them, so its timing doesn't give away what obfuscation hides. Real changes, including elytra durability that Paper's default keeps visible, are sent as before. On by default; no effect while item obfuscation is off. | `1013-Quiet-equipment-updates` |
 
 Paper-side hooks are in `leaf-server/paper-patches/features/1000-RevivalPaper-config.patch` (the
 `--revival-settings` startup option, `/reload` support, branding that still passes Leaf brand checks) and
@@ -168,6 +169,12 @@ points can be missed until the eye itself gains line of sight.
 | `lead-ticks` | `6` | Ticks of movement both players are extrapolated by before testing. Keep it at 4 or more, the near re-test interval. |
 | `camera-distance` | `4.0` | How far the third-person camera is assumed to reach behind and in front of a viewer, clipped once per tick for viewers someone is hiding from; `0` tests the eye only. |
 | `block-checks-per-tick` | `8000` | Block lookups each sneaking or invisible player may spend per tick (about 0.1 ms); viewers past it are sent the player until a test can run, so nobody stays hidden on an old answer. `0` is no limit. |
+
+### `equipment`
+
+| Key | Default | What it does |
+|---|---|---|
+| `skip-identical-obfuscated-updates` | `true` | With Paper's item obfuscation on, leave out a player's equipment update when it would reach other players as the same bytes they already have. The change is still applied on the server and seen by the player themselves. |
 
 ### Knockback profiles
 

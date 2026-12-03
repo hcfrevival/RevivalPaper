@@ -193,7 +193,8 @@ public final class RevivalConfig {
             profiles,
             reader.getBoolean("knockback-autosave", false),
             SwordBlockingSettings.read(reader),
-            PlayerObfuscatorSettings.read(reader)
+            PlayerObfuscatorSettings.read(reader),
+            EquipmentSettings.read(reader)
         );
     }
 
