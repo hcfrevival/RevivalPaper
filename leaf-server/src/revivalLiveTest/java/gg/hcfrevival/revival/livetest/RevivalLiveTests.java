@@ -1140,6 +1140,11 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         });
         this.walkIntoView();
         this.pairing();
+        this.scrollRun("in the open", false);
+        this.scrollRun("behind the wall", true);
+        this.frozenScroll();
+        this.damagedSword(true);
+        this.damagedSword(false);
         this.after(1, "frozen view: teardown", () -> {
             this.victim.stopUsingItem();
             this.victim.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
@@ -1278,6 +1283,112 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.check(hands.contains("offhand=minecraft:splash_potion") && hands.contains("mainhand=minecraft:golden_apple"), "caught up on the hands " + hands);
             this.check(this.frozenPairs() == 0, "nothing stays frozen");
         });
+    }
+
+    private int scrollTests;
+
+    // Hands set in the open, then the wall (or not), so nothing is frozen when the scrolling starts
+    private void handsThenWall(final String name, final boolean wall, final Runnable then) {
+        this.after(1, name + " (hands)", () -> {
+            this.victim.stopUsingItem();
+            this.victim.removeAllEffects();
+            this.wall(false);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        });
+        this.after(8, name + " (wall)", () -> this.wall(wall));
+        this.after(4, name + " (start)", () -> {
+            this.check(this.frozenPairs() == 0, name + ": nothing frozen to start with");
+            this.clearConnections();
+            this.scrollTests = 0;
+            then.run();
+        });
+    }
+
+    // Scrolling between two unlisted items: every change is sent, and frozen view runs no test
+    private void scrollRun(final String where, final boolean wall) {
+        final String name = "frozen view: scrolling unlisted items " + where;
+        this.handsThenWall(name, wall, () -> { });
+        for (int i = 1; i <= 20; i++) {
+            final boolean axe = i % 2 == 1;
+            this.after(1, name + " (scroll " + i + ")", () -> {
+                this.scrollTests += this.frozenTestsLastTick();
+                this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(axe ? Items.STONE_AXE : Items.DIAMOND_SWORD));
+            });
+        }
+        this.after(2, name + " (check)", () -> {
+            this.scrollTests += this.frozenTestsLastTick();
+            final long sent = this.equipment(this.attackerConnection).stream().filter(slot -> slot.startsWith("mainhand=")).count();
+            this.check(sent == 20, name + ": the attacker gets all 20 changes (got " + sent + ")");
+            this.check(this.scrollTests == 0, name + ": frozen view ran no test (ran " + this.scrollTests + ")");
+        });
+    }
+
+    // Once a hand is frozen, more changes to it cost no test beyond the cadence retests (every 2 ticks at this distance)
+    private void frozenScroll() {
+        final String name = "frozen view: scrolling a frozen hand";
+        this.handsThenWall(name, true, () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING)));
+        this.after(2, name + " (frozen)", () -> {
+            this.check(this.frozenPairs() >= 1, name + ": the potion froze the hand");
+            this.scrollTests = 0;
+        });
+        for (int i = 1; i <= 20; i++) {
+            final boolean axe = i % 2 == 1;
+            final boolean first = i == 1;
+            this.after(1, name + " (scroll " + i + ")", () -> {
+                if (!first) {
+                    this.scrollTests += this.frozenTestsLastTick();
+                }
+                // Neither is the sword the attacker has, which would unfreeze the hand silently
+                this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(axe ? Items.STONE_AXE : Items.BOW));
+            });
+        }
+        this.after(1, name + " (check)", () -> {
+            this.scrollTests += this.frozenTestsLastTick();
+            this.check(this.equipment(this.attackerConnection).stream().noneMatch(slot -> slot.startsWith("mainhand=")),
+                name + ": nothing reaches the attacker " + this.equipment(this.attackerConnection));
+            this.check(this.scrollTests >= 5 && this.scrollTests <= 12, name + ": " + this.scrollTests + " tests over 20 changes in 20 ticks, only the cadence retests (every 2 ticks), not one per change");
+            this.check(this.frozenPairs() >= 1, name + ": still frozen behind the wall");
+        });
+    }
+
+    // Sword, potion, then the same sword damaged: with item obfuscation the viewer can't tell, so the hand unfreezes silently
+    private void damagedSword(final boolean obfuscation) {
+        final String name = "frozen view: sword, potion, damaged sword, item obfuscation " + (obfuscation ? "on" : "off");
+        this.handsThenWall(name, true, () -> {
+            this.itemObfuscation(obfuscation);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+        });
+        this.after(2, name + " (damaged sword)", () -> {
+            final ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+            sword.setDamageValue(100);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, sword);
+        });
+        this.after(2, name + " (check)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty(), name + ": nothing reaches the attacker " + this.equipment(this.attackerConnection));
+            if (obfuscation) {
+                this.check(this.frozenPairs() == 0, name + ": back to what the attacker has, unfrozen");
+            } else {
+                this.check(this.frozenPairs() >= 1, name + ": the durability shows, so it stays frozen");
+            }
+            this.clearConnections();
+            this.wall(false);
+        });
+        this.after(8, name + " (open)", () -> {
+            final List<String> hands = this.equipment(this.attackerConnection);
+            this.check(obfuscation ? hands.isEmpty() : hands.equals(List.of("mainhand=minecraft:diamond_sword")), name + ": in the open, " + (obfuscation ? "nothing to catch up " : "caught up ") + hands);
+            this.check(this.frozenPairs() == 0, name + ": nothing stays frozen");
+            this.itemObfuscation(false);
+        });
+    }
+
+    // Frozen view's tests of the last tick, from /revival status
+    private int frozenTestsLastTick() {
+        final java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("frozen pairs, last tick (\\d+) tests").matcher(gg.hcfrevival.revival.obfuscator.PerceptionGate.status());
+        if (!matcher.find()) {
+            throw new AssertionError("/revival status doesn't report frozen view's tests: " + gg.hcfrevival.revival.obfuscator.PerceptionGate.status());
+        }
+        return Integer.parseInt(matcher.group(1));
     }
 
     // The victim's equipment slots in what a connection got, in order, as "slot=item"

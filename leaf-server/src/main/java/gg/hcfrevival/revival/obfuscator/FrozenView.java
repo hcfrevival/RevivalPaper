@@ -68,6 +68,11 @@ public final class FrozenView {
     static final int HOLD = 2;
     static final int UNFREEZE = 3;
 
+    /** {@link #route} answers. */
+    static final int AS_IS = 0;
+    static final int HELD = 1;
+    static final int TESTED = 2;
+
     /** LivingEntity's using-item and off-hand flag bits. */
     static final byte USING_BITS = 1 | 2;
     static final double NEAR_TIER = 16.0;
@@ -239,12 +244,30 @@ public final class FrozenView {
         if (tracked == null) {
             return false;
         }
+        // The hand slots whose change would freeze for a viewer who can't see the player, worked out once
+        final Identifier oldMainKey = key(oldMain);
+        final Identifier oldOffKey = key(oldOff);
+        final Identifier mainKey = key(target.main);
+        final Identifier offKey = key(target.off);
+        int candidates = 0;
+        if ((changed & MAIN) != 0 && slot(false, false, oldMainKey, mainKey, view.handItems(), view.handItemsOnRemoval()) == FREEZE) {
+            candidates |= MAIN;
+        }
+        if ((changed & OFF) != 0 && slot(false, false, oldOffKey, offKey, view.handItems(), view.handItemsOnRemoval()) == FREEZE) {
+            candidates |= OFF;
+        }
         final ClientboundSetEquipmentPacket[] packets = SCRATCH.get().equipment;
         packets[0] = new ClientboundSetEquipmentPacket(player.getId(), items, true); // Paper - data sanitization
+        final double nearSq = settings.perceptionGate().nearRadius() * settings.perceptionGate().nearRadius();
         for (final ServerPlayerConnection connection : tracked.seenBy()) {
             final ServerPlayer viewer = connection.getPlayer();
-            final byte answer = decide(viewer, player, view, settings);
             Viewer pair = target.pairs.get(viewer.getId());
+            final int route = route(pair != null, candidates);
+            if (route == AS_IS) {
+                connection.send(packets[0]);
+                continue;
+            }
+            final byte answer = route == TESTED ? decide(viewer, player, view, settings) : exits(viewer, player, nearSq);
             if (answer == PerceptionGate.PERCEIVED) {
                 if (pair != null) {
                     catchUp(target, pair, pair.mask);
@@ -261,7 +284,8 @@ public final class FrozenView {
                 final boolean frozen = pair != null && (pair.mask & slotBit) != 0;
                 final ItemStack now = slotBit == MAIN ? target.main : target.off;
                 final ItemStack old = slotBit == MAIN ? oldMain : oldOff;
-                final int rule = slot(frozen, frozen && ItemStack.matches(now, pair.hand(slotBit)), key(old), key(now), view.handItems(), view.handItemsOnRemoval());
+                final int rule = slot(frozen, frozen && sameToViewer(player, pair.hand(slotBit), now), slotBit == MAIN ? oldMainKey : oldOffKey,
+                    slotBit == MAIN ? mainKey : offKey, view.handItems(), view.handItemsOnRemoval());
                 if (rule == SEND) {
                     continue;
                 }
@@ -387,6 +411,20 @@ public final class FrozenView {
         return handItems.contains(old) || handItems.contains(now) || handItemsOnRemoval.contains(old) ? FREEZE : SEND;
     }
 
+    /**
+     * How a viewer is handled for an equipment change: {@link #AS_IS} (nothing frozen and nothing that could freeze:
+     * sent whole, no test), {@link #HELD} (already frozen: treated as not seeing unless it sees everyone or is within
+     * {@code near-radius}, left to its cadence retest) or {@link #TESTED} (nothing frozen, but a slot could freeze).
+     */
+    static int route(final boolean frozen, final int candidates) {
+        return frozen ? HELD : candidates == 0 ? AS_IS : TESTED;
+    }
+
+    /** Whether a frozen hand is back to what the viewer has: the same stack, or one other players get the same bytes for. */
+    private static boolean sameToViewer(final ServerPlayer player, final ItemStack snapshot, final ItemStack now) {
+        return ItemStack.matches(now, snapshot) || EquipmentUpdates.sameToOthers(player, snapshot, now);
+    }
+
     /** The retest interval in ticks for a frozen viewer at {@code distanceSq}, doubled when only particles are frozen. */
     static int interval(final double distanceSq, final boolean particlesOnly) {
         final int tier = tier(distanceSq);
@@ -426,6 +464,11 @@ public final class FrozenView {
             return PerceptionGate.HIDDEN;
         }
         return PerceptionGate.testPlayer(viewer, player, settings, PerceptionGate.POOL_FROZEN, view.blockChecksPerTick());
+    }
+
+    /** {@link #decide}'s exits that need no test: {@link PerceptionGate#PERCEIVED}, else {@link PerceptionGate#HIDDEN}. */
+    private static byte exits(final ServerPlayer viewer, final ServerPlayer player, final double nearSq) {
+        return PerceptionGate.seesEveryone(viewer) || viewer.distanceToSqr(player) <= nearSq ? PerceptionGate.PERCEIVED : PerceptionGate.HIDDEN;
     }
 
     // State -------------------------------------------------------------------------------------------------------
@@ -504,10 +547,12 @@ public final class FrozenView {
         player.connection.send(truth);
         final ChunkMap.TrackedEntity tracked = player.moonrise$getTrackedEntity();
         if (tracked != null) {
+            final double nearSq = settings.perceptionGate().nearRadius() * settings.perceptionGate().nearRadius();
             for (final ServerPlayerConnection connection : tracked.seenBy()) {
                 final ServerPlayer viewer = connection.getPlayer();
-                final byte answer = decide(viewer, player, view, settings);
                 Viewer pair = target.pairs.get(viewer.getId());
+                // A viewer already frozen is left to its cadence retest; only one with nothing frozen is tested here
+                final byte answer = pair == null ? decide(viewer, player, view, settings) : exits(viewer, player, nearSq);
                 if (answer == PerceptionGate.PERCEIVED) {
                     if (pair != null) {
                         catchUp(target, pair, pair.mask);
