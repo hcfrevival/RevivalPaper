@@ -70,10 +70,11 @@ public final class PerceptionGate {
     /** Per boot, so clients can't predict where a blurred sound lands. */
     private static final long SALT = new java.security.SecureRandom().nextLong();
     private static final AtomicLong BUDGET_RUNOUTS = new AtomicLong();
-    /** Budget pools inside the shared budget, each with its own cap: gated entities. */
+    /** Budget pools inside the shared budget, each with its own cap: gated entities and frozen-view retests. */
     static final int POOL_ENTITIES = 0;
-    static final int POOLS = 1;
-    private static final AtomicLong[] POOL_RUNOUTS = {new AtomicLong()};
+    static final int POOL_FROZEN = 1;
+    static final int POOLS = 2;
+    private static final AtomicLong[] POOL_RUNOUTS = {new AtomicLong(), new AtomicLong()};
     // shortcut: every thread that ever used the gate keeps its State listed for /revival status; world threads are fixed, so this stays small
     private static final Queue<State> STATES = new ConcurrentLinkedQueue<>();
     private static final ThreadLocal<State> STATE = ThreadLocal.withInitial(() -> {
@@ -158,13 +159,26 @@ public final class PerceptionGate {
         }
         final LineOfSight.LevelOccluder occluder = state.occluder.reset(level);
         final boolean visible = PlayerObfuscator.visible(occluder, minX, minY, minZ, maxX, maxY, maxZ, viewer, settings.playerObfuscator(), state.tick, state.ends);
-        state.tests++;
-        state.lookups += occluder.lookups;
-        state.poolTests[pool]++;
-        state.poolLookups[pool] += occluder.lookups;
-        final byte answer = visible ? PERCEIVED : HIDDEN;
-        cache.put(key, answer);
-        return answer;
+        return state.count(cache, key, visible, pool, occluder.lookups);
+    }
+
+    /**
+     * {@link #perceives}'s line-of-sight test (cached with it for the tick), on a pool's cap: {@link #PERCEIVED},
+     * {@link #HIDDEN}, or {@link #TEST} when the budget or the cap has run out. The caller handles the viewers who need no test.
+     */
+    static byte testPlayer(final ServerPlayer viewer, final ServerPlayer target, final RevivalSettings settings, final int pool, final int cap) {
+        final State state = state(MinecraftServer.currentTick);
+        final long key = key(target.getId(), viewer.getId());
+        final byte cached = state.seen.get(key);
+        if (cached != TEST) {
+            return cached;
+        }
+        if (state.outOfBudget(settings.perceptionGate().blockChecksPerTick(), pool, cap)) {
+            return TEST;
+        }
+        final LineOfSight.LevelOccluder occluder = state.occluder.reset(target.level());
+        final boolean visible = PlayerObfuscator.visible(occluder, target, viewer, settings.playerObfuscator(), state.tick, state.ends);
+        return state.count(state.seen, key, visible, pool, occluder.lookups);
     }
 
     static boolean seesEveryone(final ServerPlayer viewer) {
@@ -415,9 +429,11 @@ public final class PerceptionGate {
         long lookups = 0;
         final long[] poolTests = new long[POOLS];
         final long[] poolLookups = new long[POOLS];
+        long frozenPairs = 0;
         for (final State state : STATES) {
             final boolean current = state.tick == last;
             if (current || state.lastTick == last) {
+                frozenPairs += current ? state.frozenPairs : state.lastFrozenPairs;
                 tests += current ? state.tests : state.lastTests;
                 lookups += current ? state.lookups : state.lastLookups;
                 for (int pool = 0; pool < POOLS; pool++) {
@@ -428,7 +444,9 @@ public final class PerceptionGate {
         }
         return "Perception gate: " + (Revival.settings().perceptionGate().enabled() ? "on" : "off") + "; last tick " + tests + " line-of-sight tests, "
             + lookups + " block lookups; block budget ran out " + BUDGET_RUNOUTS.get() + " times since start; gated entities: last tick "
-            + poolTests[POOL_ENTITIES] + " tests, " + poolLookups[POOL_ENTITIES] + " block lookups, their cap ran out " + POOL_RUNOUTS[POOL_ENTITIES].get() + " times";
+            + poolTests[POOL_ENTITIES] + " tests, " + poolLookups[POOL_ENTITIES] + " block lookups, their cap ran out " + POOL_RUNOUTS[POOL_ENTITIES].get() + " times"
+            + "; frozen view: " + frozenPairs + " frozen pairs, last tick " + poolTests[POOL_FROZEN] + " tests, " + poolLookups[POOL_FROZEN]
+            + " block lookups, its cap ran out " + POOL_RUNOUTS[POOL_FROZEN].get() + " times";
     }
 
     /** One world thread's cache, budget and scratch space for the current tick. */
@@ -445,6 +463,8 @@ public final class PerceptionGate {
         final int[] poolLookups = new int[POOLS];
         final int[] lastPoolTests = new int[POOLS];
         final int[] lastPoolLookups = new int[POOLS];
+        int frozenPairs;
+        int lastFrozenPairs;
         /** (source, viewer) to {@link #PERCEIVED} or {@link #HIDDEN}, this tick. */
         final Long2ByteOpenHashMap seen = new Long2ByteOpenHashMap();
         /** Hashed (block, viewer) to {@link #PERCEIVED} or {@link #HIDDEN}, this tick. */
@@ -464,6 +484,8 @@ public final class PerceptionGate {
                 System.arraycopy(this.poolLookups, 0, this.lastPoolLookups, 0, POOLS);
                 java.util.Arrays.fill(this.poolTests, 0);
                 java.util.Arrays.fill(this.poolLookups, 0);
+                this.lastFrozenPairs = this.frozenPairs;
+                this.frozenPairs = 0;
                 if (!this.seen.isEmpty()) {
                     this.seen.clear();
                 }
@@ -506,6 +528,17 @@ public final class PerceptionGate {
                 return true;
             }
             return false;
+        }
+
+        /** Counts a pool's line-of-sight test that cost {@code lookups} block lookups, caches its answer and returns it. */
+        byte count(final Long2ByteOpenHashMap cache, final long key, final boolean visible, final int pool, final int lookups) {
+            this.tests++;
+            this.lookups += lookups;
+            this.poolTests[pool]++;
+            this.poolLookups[pool] += lookups;
+            final byte answer = visible ? PERCEIVED : HIDDEN;
+            cache.put(key, answer);
+            return answer;
         }
 
         /** Records a line-of-sight test that cost {@code lookups} block lookups, and returns its answer. */

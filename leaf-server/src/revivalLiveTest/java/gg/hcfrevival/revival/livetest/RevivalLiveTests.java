@@ -226,6 +226,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.perceptionScenarios();
         this.gatedEntityScenarios();
         this.gateBudgetScenarios();
+        this.frozenViewScenarios();
         this.next();
     }
 
@@ -1068,6 +1069,291 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.revivalYml("perception-gate.near-radius", 8.0);
             this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
         });
+    }
+
+    // Frozen view (perception-gate.frozen-view.*): what a viewer who can't see a player stops being sent ------------
+
+    private final java.util.Map<String, List<String>> handRuns = new java.util.HashMap<>();
+    private int walkCatchUp;
+    private int walkClear;
+
+    private void frozenViewScenarios() {
+        this.after(25, "frozen view: setup", () -> {
+            this.reset(Items.DIAMOND_SWORD, 20);
+            this.revivalYml("perception-gate.near-radius", 2.0);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+            this.bystander.snapTo(this.spawn.getX() + 6.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 90.0F, 0.0F);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+            this.victim.removeAllEffects(); // the last totem pop's
+            this.victim.setAbsorptionAmount(0.0F);
+        });
+        // Select a potion, throw it, back to the sword: the same sequence under each setting
+        this.handRun("gate off, open", false, false, false);
+        this.handRun("gate off, wall", false, false, true);
+        this.handRun("frozen view off, wall", true, false, true);
+        this.handRun("frozen view, open", true, true, false);
+        this.handRun("frozen view, wall", true, true, true);
+        this.after(1, "frozen view: hand items", () -> {
+            final List<String> today = this.handRuns.get("gate off, open");
+            this.check(today.size() == 3, "today the attacker gets all three hand changes " + today);
+            this.check(this.handRuns.get("frozen view, open").equals(today), "in the open with frozen view on, identical to gate off " + this.handRuns.get("frozen view, open"));
+            this.check(this.handRuns.get("frozen view off, wall").equals(this.handRuns.get("gate off, wall")), "frozen view off: identical to today behind the wall");
+            this.check(this.handRuns.get("frozen view, wall").isEmpty(), "behind the wall the attacker gets no equipment packet " + this.handRuns.get("frozen view, wall"));
+            this.check(this.handRuns.get("frozen view, wall bystander").equals(today), "the bystander in the open still gets all three " + this.handRuns.get("frozen view, wall bystander"));
+        });
+        // Totem: equipping is sent, losing it on a pop is not
+        this.after(1, "frozen view: totem equip", () -> {
+            this.clearConnections();
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+        });
+        this.after(2, "frozen view: totem pop", () -> {
+            this.check(this.equipment(this.attackerConnection).equals(List.of("offhand=minecraft:totem_of_undying")), "the totem equip reaches the attacker behind the wall " + this.equipment(this.attackerConnection));
+            this.clearConnections();
+            this.victim.setHealth(1.0F);
+            this.victim.invulnerableTime = 0;
+            this.victim.lastHurt = 0.0F;
+            this.victim.revivalDamageWindows = null;
+            final boolean hurt = this.hurt(this.level.damageSources().magic(), 5.0F);
+            this.check(this.victim.isAlive() && this.victim.getOffhandItem().isEmpty(), "the totem saved the victim (hurt " + hurt + ", health " + this.victim.getHealth()
+                + ", off hand " + this.victim.getOffhandItem() + ", alive " + this.victim.isAlive() + ", absorption " + this.victim.getAbsorptionAmount()
+                + ", effects " + this.victim.getActiveEffects() + ", mode " + this.victim.gameMode() + ", invulnerable " + this.victim.isInvulnerable() + ")");
+        });
+        this.after(2, "frozen view: totem pop (check)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty(), "its loss doesn't reach the attacker behind the wall " + this.equipment(this.attackerConnection));
+            this.check(this.equipment(this.bystanderConnection).equals(List.of("offhand=minecraft:air")), "the bystander sees it go " + this.equipment(this.bystanderConnection));
+            this.check(this.particleValues(this.attackerConnection) == 0 && this.particleValues(this.bystanderConnection) > 0, "the pop's effect particles reach only the bystander");
+            this.check(this.frozenPairs() >= 1, "/revival status counts the frozen pair");
+        });
+        // Eating behind the wall: no using flag, no particles
+        this.eat("golden apple", Items.GOLDEN_APPLE, true);
+        this.eat("bread", Items.BREAD, false);
+        this.after(1, "frozen view: catch-up once the wall goes", () -> {
+            this.victim.removeAllEffects();
+            this.victim.setHealth(20.0F);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+            this.clearConnections();
+            this.wall(false);
+        });
+        this.after(12, "frozen view: catch-up once the wall goes (check)", () -> {
+            this.check(this.equipment(this.attackerConnection).contains("offhand=minecraft:air"), "the attacker is caught up on the popped totem " + this.equipment(this.attackerConnection));
+            this.check(this.frozenPairs() == 0, "nothing stays frozen in the open");
+        });
+        this.walkIntoView();
+        this.pairing();
+        this.after(1, "frozen view: teardown", () -> {
+            this.victim.stopUsingItem();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            this.victim.removeAllEffects();
+            this.wall(false);
+            this.revivalYml("perception-gate.frozen-view.enabled", false);
+            this.revivalYml("perception-gate.enabled", false);
+            this.revivalYml("perception-gate.near-radius", 8.0);
+            this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+        });
+    }
+
+    private void handRun(final String name, final boolean gate, final boolean frozen, final boolean wall) {
+        this.after(1, "frozen view: hands, " + name, () -> {
+            this.revivalYml("perception-gate.enabled", gate);
+            this.revivalYml("perception-gate.frozen-view.enabled", frozen);
+            this.wall(wall);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+        });
+        this.after(4, "frozen view: hands, " + name + " (potion)", () -> {
+            this.clearConnections();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+        });
+        this.after(2, "frozen view: hands, " + name + " (thrown)", () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY));
+        this.after(2, "frozen view: hands, " + name + " (sword)", () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD)));
+        this.after(2, "frozen view: hands, " + name + " (record)", () -> {
+            this.handRuns.put(name, this.equipment(this.attackerConnection));
+            this.handRuns.put(name + " bystander", this.equipment(this.bystanderConnection));
+        });
+    }
+
+    private void eat(final String name, final Item food, final boolean particles) {
+        this.after(1, "frozen view: eating " + name + " behind the wall", () -> {
+            this.victim.getFoodData().setFoodLevel(10);
+            this.victim.removeAllEffects(); // the pop's, so the apple's are new
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(food));
+        });
+        this.after(2, "frozen view: eating " + name + " behind the wall (start)", () -> {
+            this.clearConnections();
+            this.victim.startUsingItem(InteractionHand.MAIN_HAND);
+            this.check(this.victim.isUsingItem(), "the victim eats");
+        });
+        this.after(45, "frozen view: eating " + name + " behind the wall (check)", () -> {
+            this.check(!this.victim.isUsingItem(), "the victim finished eating");
+            this.check(this.usingFlags(this.attackerConnection).isEmpty(), "no using-flag change reaches the attacker " + this.usingFlags(this.attackerConnection));
+            this.check(this.particleValues(this.attackerConnection) == 0, "no effect particles reach the attacker");
+            this.check(this.usingFlags(this.bystanderConnection).contains(true) && this.usingFlags(this.bystanderConnection).contains(false), "the bystander sees the eating start and stop");
+            this.check(this.usingFlags(this.victimConnection).contains(true), "the victim's own client still gets its flags");
+            if (particles) {
+                this.check(this.particleValues(this.bystanderConnection) > 0, "the bystander gets the new particles");
+            }
+        });
+    }
+
+    // The victim walks out from behind the wall, eating with a potion in its off hand; the catch-up must not lag the line
+    private void walkIntoView() {
+        this.after(1, "frozen view: walking into view", () -> {
+            this.wall(true);
+            this.bystander.snapTo(this.spawn.getX() - 6.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 270.0F, 0.0F);
+            this.victim.getFoodData().setFoodLevel(10);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GOLDEN_APPLE));
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+        });
+        this.after(4, "frozen view: walking into view (eat)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty() || !this.equipment(this.attackerConnection).contains("offhand=minecraft:splash_potion"), "the off-hand potion is withheld behind the wall");
+            this.clearConnections();
+            this.victim.startUsingItem(InteractionHand.MAIN_HAND);
+            this.walkCatchUp = -1;
+            this.walkClear = -1;
+        });
+        for (int tick = 1; tick <= 20; tick++) {
+            final int elapsed = tick;
+            this.after(1, "frozen view: walking into view (tick " + tick + ")", () -> {
+                // Packets from the last tick and the position they were sent for, before this tick's step
+                if (this.walkCatchUp < 0 && this.equipment(this.attackerConnection).contains("offhand=minecraft:splash_potion")
+                    && this.equipment(this.attackerConnection).contains("mainhand=minecraft:golden_apple") && this.usingFlags(this.attackerConnection).contains(true)) {
+                    this.walkCatchUp = elapsed;
+                }
+                if (this.walkClear < 0 && this.eyeLineClear()) {
+                    this.walkClear = elapsed;
+                }
+                this.victim.snapTo(this.victim.getX() + 0.5, this.victim.getY(), this.victim.getZ(), 180.0F, 0.0F);
+            });
+        }
+        this.after(1, "frozen view: walking into view (check)", () -> {
+            this.check(this.victim.isUsingItem(), "still eating when it came into view");
+            this.check(this.walkClear > 0, "the line cleared on tick " + this.walkClear);
+            this.check(this.walkCatchUp > 0 && this.walkCatchUp <= this.walkClear, "the attacker had the hands and using flag by tick " + this.walkCatchUp + ", the line cleared on tick " + this.walkClear);
+            this.victim.stopUsingItem();
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+        });
+    }
+
+    // Unpairs the victim from the attacker and pairs it again, holding a potion, eating and with effects
+    private void pairing() {
+        for (final boolean wall : new boolean[] {false, true}) {
+            final String name = wall ? "behind the wall" : "in the open";
+            this.after(4, "frozen view: a new viewer " + name, () -> {
+                this.wall(wall);
+                this.victim.getFoodData().setFoodLevel(10);
+                this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GOLDEN_APPLE));
+                this.victim.setItemInHand(InteractionHand.OFF_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+                this.victim.addEffect(new MobEffectInstance(MobEffects.SPEED, 600));
+                this.victim.startUsingItem(InteractionHand.MAIN_HAND);
+                this.attacker.getBukkitEntity().hidePlayer(this, this.victim.getBukkitEntity());
+            });
+            this.after(2, "frozen view: a new viewer " + name + " (pair)", () -> {
+                this.check(removed(this.attackerConnection, this.victim), "unpaired");
+                this.clearConnections();
+                this.attacker.getBukkitEntity().showPlayer(this, this.victim.getBukkitEntity());
+            });
+            this.after(1, "frozen view: a new viewer " + name + " (check)", () -> {
+                this.check(spawned(this.attackerConnection, this.victim), "paired again");
+                final List<String> hands = this.equipment(this.attackerConnection);
+                if (wall) {
+                    this.check(!hands.contains("offhand=minecraft:splash_potion") && !hands.contains("mainhand=minecraft:golden_apple"), "neutral hands behind the wall " + hands);
+                    this.check(!this.usingFlags(this.attackerConnection).contains(true) && this.particleValues(this.attackerConnection) == this.emptyParticleValues(this.attackerConnection),
+                        "no using flag and no particles behind the wall");
+                } else {
+                    this.check(hands.contains("offhand=minecraft:splash_potion") && hands.contains("mainhand=minecraft:golden_apple"), "the real hands within a tick in the open " + hands);
+                    this.check(this.usingFlags(this.attackerConnection).contains(true) && this.particleValues(this.attackerConnection) > this.emptyParticleValues(this.attackerConnection),
+                        "the real using flag and particles within a tick in the open");
+                }
+                this.victim.stopUsingItem();
+                this.victim.removeAllEffects();
+            });
+        }
+        this.after(1, "frozen view: a new viewer behind the wall is caught up in the open", () -> {
+            this.clearConnections();
+            this.wall(false);
+        });
+        this.after(6, "frozen view: a new viewer behind the wall is caught up in the open (check)", () -> {
+            final List<String> hands = this.equipment(this.attackerConnection);
+            this.check(hands.contains("offhand=minecraft:splash_potion") && hands.contains("mainhand=minecraft:golden_apple"), "caught up on the hands " + hands);
+            this.check(this.frozenPairs() == 0, "nothing stays frozen");
+        });
+    }
+
+    // The victim's equipment slots in what a connection got, in order, as "slot=item"
+    private List<String> equipment(final RecordingConnection connection) {
+        final List<String> slots = new java.util.ArrayList<>();
+        for (final Packet<?> packet : this.flatten(connection)) {
+            if (packet instanceof final ClientboundSetEquipmentPacket equipment && equipment.getEntity() == this.victim.getId()) {
+                for (final var pair : equipment.getSlots()) {
+                    if (pair.getFirst() == EquipmentSlot.MAINHAND || pair.getFirst() == EquipmentSlot.OFFHAND) {
+                        slots.add(pair.getFirst().getName() + "=" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(pair.getSecond().getItem()));
+                    }
+                }
+            }
+        }
+        return slots;
+    }
+
+    // The victim's using-item bit in each flags value a connection got
+    private List<Boolean> usingFlags(final RecordingConnection connection) {
+        final List<Boolean> using = new java.util.ArrayList<>();
+        final int id = dataId("DATA_LIVING_ENTITY_FLAGS");
+        for (final var value : this.dataValues(connection)) {
+            if (value.id() == id) {
+                using.add(((Byte) value.value() & 1) != 0);
+            }
+        }
+        return using;
+    }
+
+    private int particleValues(final RecordingConnection connection) {
+        final int id = dataId("DATA_EFFECT_PARTICLES");
+        return (int) this.dataValues(connection).stream().filter(value -> value.id() == id).count();
+    }
+
+    private int emptyParticleValues(final RecordingConnection connection) {
+        final int id = dataId("DATA_EFFECT_PARTICLES");
+        return (int) this.dataValues(connection).stream().filter(value -> value.id() == id && ((List<?>) value.value()).isEmpty()).count();
+    }
+
+    private List<net.minecraft.network.syncher.SynchedEntityData.DataValue<?>> dataValues(final RecordingConnection connection) {
+        final List<net.minecraft.network.syncher.SynchedEntityData.DataValue<?>> values = new java.util.ArrayList<>();
+        for (final Packet<?> packet : this.flatten(connection)) {
+            if (packet instanceof final net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket data && data.id() == this.victim.getId()) {
+                values.addAll(data.packedItems());
+            }
+        }
+        return values;
+    }
+
+    private List<Packet<?>> flatten(final RecordingConnection connection) {
+        final List<Packet<?>> packets = new java.util.ArrayList<>();
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundBundlePacket bundle) {
+                bundle.subPackets().forEach(packets::add);
+            } else {
+                packets.add(packet);
+            }
+        }
+        return packets;
+    }
+
+    private static int dataId(final String field) {
+        try {
+            final java.lang.reflect.Field accessor = net.minecraft.world.entity.LivingEntity.class.getDeclaredField(field);
+            accessor.setAccessible(true);
+            return ((net.minecraft.network.syncher.EntityDataAccessor<?>) accessor.get(null)).id();
+        } catch (final ReflectiveOperationException failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    // The frozen pairs of the last tick, from /revival status
+    private int frozenPairs() {
+        final java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("frozen view: (\\d+) frozen pairs").matcher(gg.hcfrevival.revival.obfuscator.PerceptionGate.status());
+        this.check(matcher.find(), "/revival status reports the frozen pairs");
+        return Integer.parseInt(matcher.group(1));
     }
 
     // The gated-entity tests of the last tick, from /revival status
