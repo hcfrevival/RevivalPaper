@@ -167,6 +167,8 @@ class StatusReportTest {
         final List<String> lines = page(settings, runtime(obfuscator, gate));
         assertEquals("Last tick: 3 sneaking or invisible players checked, 12 line-of-sight tests, 900 block lookups", find(lines, "Last tick: 3 sneaking"));
         assertEquals("Now: 1 player withheld from 2 viewer pairs · budget ran out in 4 player ticks since start", find(lines, "Now:"));
+        assertTrue(find(lines, "On · seen within").startsWith("On · seen within 8 blocks, past that only inside a 120 degree view, events sent up to 32 blocks, unseen sounds blurred up to 6 blocks, unseen splashes blurred glass sound only"),
+            find(lines, "On · seen within"));
         assertEquals("Since start: 1 totem pop, 2 sounds, 0 splashes, 1 pickup · 4 viewer decisions, 25% got the hidden version", find(lines, "Since start:"));
         assertEquals("Last tick: 20 line-of-sight tests, 3000 block lookups (entities and frozen view included) · budget ran out 1 time since start", find(lines, "Last tick: 20"));
         assertTrue(find(lines, "Gated entities:").endsWith("5 entities tracked, last tick 6 tests, 70 lookups · cap ran out 0 times"));

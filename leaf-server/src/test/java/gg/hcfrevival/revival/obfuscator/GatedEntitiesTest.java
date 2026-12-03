@@ -97,6 +97,22 @@ class GatedEntitiesTest {
     }
 
     @Test
+    void viewersWhoLeftAreForgottenOnceASecondSpreadOverItByEntity() {
+        for (int entity = 0; entity < 40; entity++) {
+            int forgets = 0;
+            for (int tick = 0; tick < 60; tick++) {
+                if (GatedEntities.forgetsNow(tick, entity)) {
+                    forgets++;
+                }
+            }
+            assertEquals(3, forgets, "entity " + entity + " in 3 seconds");
+        }
+        assertTrue(GatedEntities.forgetsNow(13, 7));
+        assertFalse(GatedEntities.forgetsNow(13, 8), "the next entity forgets on another tick");
+        assertTrue(GatedEntities.forgetsNow(-27, 7), "a tick counter that wrapped still divides evenly");
+    }
+
+    @Test
     void theWalkStartsAtARotatingOffsetAndVisitsEveryEntryOnce() {
         for (int n = 1; n <= 7; n++) {
             for (int tick = 0; tick < 2 * n; tick++) {

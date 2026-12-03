@@ -51,6 +51,8 @@ public final class GatedEntities {
     static final int ITEM_FAR_RETEST_TICKS = 10;
     static final int ITEM_PAIRED_RETEST_TICKS = 10;
     static final double ITEM_NEAR_DISTANCE = 16.0;
+    /** How often an entity forgets the viewers the tracker can no longer pair. */
+    static final int FORGET_TICKS = 20;
     /** An item on the ground, or anywhere, moving slower than this (0.1 blocks a tick) is tested as its whole block. */
     private static final double AT_REST_SQ = 0.1 * 0.1;
 
@@ -196,13 +198,16 @@ public final class GatedEntities {
             final byte next = afterTest(state.kind, flags, answer);
             state.set(id, flags, (next & GatedEntity.PAIRED) != 0 && !isPaired(flags) ? paired(flags, state, viewer) : next);
         }
-        // A viewer the tracker can no longer pair is not in the list above, so nothing else would forget it
-        final ChunkMap chunkMap = level.getChunkSource().chunkMap;
-        for (final ObjectIterator<Int2ByteMap.Entry> it = Int2ByteMaps.fastIterator(state.viewers); it.hasNext(); ) {
-            final Int2ByteMap.Entry entry = it.next();
-            if (!pairable(level.getEntity(entry.getIntKey()), entity, chunkMap, state.rangeSq)) {
-                state.forget(entry.getByteValue());
-                it.remove();
+        // A viewer the tracker can no longer pair is not in the list above, so nothing else would forget it. Once a
+        // second is enough: until then it only keeps its last answer, and the tracker doesn't pair it out of range
+        if (forgetsNow(tick, entity.getId())) {
+            final ChunkMap chunkMap = level.getChunkSource().chunkMap;
+            for (final ObjectIterator<Int2ByteMap.Entry> it = Int2ByteMaps.fastIterator(state.viewers); it.hasNext(); ) {
+                final Int2ByteMap.Entry entry = it.next();
+                if (!pairable(level.getEntity(entry.getIntKey()), entity, chunkMap, state.rangeSq)) {
+                    state.forget(entry.getByteValue());
+                    it.remove();
+                }
             }
         }
         state.publish();
@@ -260,6 +265,11 @@ public final class GatedEntities {
             interval = paired ? ITEM_PAIRED_RETEST_TICKS : distanceSq <= ITEM_NEAR_DISTANCE * ITEM_NEAR_DISTANCE ? ITEM_NEAR_RETEST_TICKS : ITEM_FAR_RETEST_TICKS;
         }
         return Math.floorMod(tick + viewerId, interval) == 0;
+    }
+
+    /** Whether an entity forgets its unpairable viewers on this tick: once every {@link #FORGET_TICKS}, entities spread over them by id. */
+    static boolean forgetsNow(final int tick, final int entityId) {
+        return Math.floorMod(tick + entityId, FORGET_TICKS) == 0;
     }
 
     /**

@@ -227,6 +227,8 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.gatedEntityScenarios();
         this.gateBudgetScenarios();
         this.frozenViewScenarios();
+        this.facingScenarios();
+        this.forgottenViewerScenario();
         this.next();
     }
 
@@ -1023,6 +1025,30 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         });
     }
 
+    // A viewer who leaves a gated entity's range is forgotten once a second, not on every tick. Runs last of all: the
+    // bystander's chunks would have to be sent again before another scenario could use it
+    private void forgottenViewerScenario() {
+        this.after(25, "gated entities: a viewer who leaves (setup)", () -> {
+            this.revivalYml("perception-gate.enabled", true);
+            this.wall(false);
+            this.attacker.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+            this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+            this.gatedItem = this.dropItem(Items.POTION);
+        });
+        this.after(4, "gated entities: a viewer who leaves (gone)", () -> {
+            this.check(this.gatedItem.revivalGate.pairs(this.bystander.getId()), "the bystander near a dropped potion is paired with it");
+            this.bystander.snapTo(this.spawn.getX() + 120.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+        });
+        // One tick more than the second between two forgetting passes
+        this.after(21, "gated entities: a viewer who leaves (check)", () -> {
+            this.check(!this.gatedItem.revivalGate.pairs(this.bystander.getId()), "120 blocks away, past the potion's tracking range, the bystander is forgotten within a second");
+            this.check(this.gatedItem.revivalGate.pairs(this.attacker.getId()), "the attacker still in range stays paired");
+            this.gatedItem.discard();
+            this.revivalYml("perception-gate.enabled", false);
+        });
+    }
+
     // A death pile: 30 potions in one block behind the wall cost a test per viewer, not one per potion, and leave the events their budget
     private final java.util.List<ItemEntity> pile = new java.util.ArrayList<>();
     private int pileMaxTests;
@@ -1147,6 +1173,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.frozenScroll();
         this.damagedSword(true);
         this.damagedSword(false);
+        this.twoSnapshots();
         this.handSwap();
         this.switchedOff();
         this.after(1, "frozen view: teardown", () -> {
@@ -1160,6 +1187,129 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.revivalYml("perception-gate.near-radius", 8.0);
             this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
         });
+    }
+
+    // The facing rule (perception-gate.view-angle): in the open, a viewer turned away gets what one behind a wall gets ---
+
+    private void facingScenarios() {
+        // The victim 6 blocks in front of the attacker's spawn, past a 2-block near-radius, and no wall anywhere; the
+        // bystander beside the attacker keeps facing the victim
+        this.perceptionCase("facing: in the open, a viewer turned away gets the hidden versions", () -> {
+            this.revivalYml("perception-gate.near-radius", 2.0);
+            this.revivalYml("perception-gate.enabled", true);
+            this.check(gg.hcfrevival.revival.Revival.settings().perceptionGate().viewAngle() == 120.0, "perception-gate.view-angle defaults to 120");
+            this.wall(false);
+            this.turnAttacker(180.0F);
+        }, () -> {
+            this.expectBlurred(this.attackerConnection, "attacker turned away");
+            this.expectExact(this.bystanderConnection, "bystander facing");
+        });
+        // The bystander's test for the totem pop spends the 1-lookup budget; the splash has its own answer, so the
+        // attacker's is decided after the budget ran out
+        this.perceptionCase("facing: out of budget, a viewer turned away still gets the hidden versions", () -> {
+            this.revivalYml("perception-gate.block-checks-per-tick", 1);
+            this.turnAttacker(180.0F);
+        }, () -> this.expectBlurred(this.attackerConnection, "attacker turned away, budget spent"));
+        this.perceptionCase("facing: view-angle 0 leaves only the line of sight", () -> {
+            this.revivalYml("perception-gate.block-checks-per-tick", 24000);
+            this.revivalYml("perception-gate.view-angle", 0.0);
+            this.turnAttacker(180.0F);
+        }, () -> {
+            this.expectExact(this.attackerConnection, "attacker turned away, no facing rule");
+            this.expectExact(this.bystanderConnection, "bystander");
+        });
+        // Frozen view: hands and the eating flag are held back from the attacker turned away, and sent once it turns back
+        this.after(25, "facing: frozen view, turned away (setup)", () -> {
+            this.reset(Items.DIAMOND_SWORD, 20);
+            this.revivalYml("perception-gate.view-angle", 120.0);
+            this.revivalYml("perception-gate.frozen-view.enabled", true);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+            this.victim.getFoodData().setFoodLevel(10);
+            this.victim.removeAllEffects();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            this.turnAttacker(180.0F);
+        });
+        this.after(4, "facing: frozen view, turned away (hands)", () -> {
+            this.clearConnections();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GOLDEN_APPLE));
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+        });
+        this.after(3, "facing: frozen view, turned away (eat)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty(), "no hand change reaches the attacker turned away " + this.equipment(this.attackerConnection));
+            this.check(this.equipment(this.bystanderConnection).contains("mainhand=minecraft:golden_apple") && this.equipment(this.bystanderConnection).contains("offhand=minecraft:splash_potion"),
+                "the bystander facing the victim gets both hands " + this.equipment(this.bystanderConnection));
+            this.victim.startUsingItem(InteractionHand.MAIN_HAND);
+        });
+        this.after(3, "facing: frozen view, turned away (check)", () -> {
+            this.check(this.victim.isUsingItem(), "the victim is eating");
+            this.check(this.usingFlags(this.attackerConnection).isEmpty(), "no using flag reaches the attacker turned away " + this.usingFlags(this.attackerConnection));
+            this.check(this.usingFlags(this.bystanderConnection).contains(true), "the bystander sees the eating start");
+            this.check(this.frozenPairs() >= 1, "/revival status counts the frozen pair");
+            this.clearConnections();
+            this.turnAttacker(0.0F);
+        });
+        this.after(4, "facing: frozen view, turned back", () -> {
+            this.check(this.equipment(this.attackerConnection).contains("mainhand=minecraft:golden_apple") && this.equipment(this.attackerConnection).contains("offhand=minecraft:splash_potion")
+                && this.usingFlags(this.attackerConnection).contains(true), "the attacker has the hands and the eating flag within 4 ticks of turning back "
+                + this.equipment(this.attackerConnection) + " " + this.usingFlags(this.attackerConnection));
+            this.check(this.frozenPairs() == 0, "nothing stays frozen once it faces the victim");
+            this.victim.stopUsingItem();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        });
+        // Gated entities: a potion thrown almost straight up, and one dropped, where the attacker isn't looking
+        this.after(3, "facing: a potion thrown where the attacker isn't looking", () -> {
+            this.turnAttacker(180.0F);
+            this.clearConnections();
+            this.gatedPotion = new ThrownSplashPotion(this.level, this.victim, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+            this.gatedPotion.setDeltaMovement(0.0, 1.2, 0.02);
+            this.level.addFreshEntity(this.gatedPotion);
+        });
+        this.after(6, "facing: a potion thrown where the attacker isn't looking (in the air)", () -> {
+            final ClientboundAddEntityPacket seen = addPacket(this.bystanderConnection, this.gatedPotion.getId());
+            this.check(seen != null && seen.getData() == this.victim.getId(), "the bystander facing the thrower gets the potion, naming the thrower");
+            this.check(!this.gatedPotion.isRemoved() && addPacket(this.attackerConnection, this.gatedPotion.getId()) == null, "the attacker turned away gets no potion while it flies");
+            this.turnAttacker(0.0F);
+        });
+        this.after(3, "facing: a potion thrown where the attacker isn't looking (turned toward it)", () -> {
+            this.check(!this.gatedPotion.isRemoved() && addPacket(this.attackerConnection, this.gatedPotion.getId()) != null, "the attacker gets it within 3 ticks of turning toward it");
+            this.gatedPotion.discard();
+        });
+        this.after(1, "facing: a potion dropped where the attacker isn't looking", () -> {
+            this.turnAttacker(180.0F);
+            this.clearConnections();
+            this.gatedItem = this.dropItem(Items.POTION);
+            this.check(addPacket(this.bystanderConnection, this.gatedItem.getId()) != null, "the bystander facing it gets it at once");
+            this.check(addPacket(this.attackerConnection, this.gatedItem.getId()) == null, "the attacker turned away does not");
+        });
+        this.after(12, "facing: a potion dropped where the attacker isn't looking (still turned away)", () -> {
+            this.check(addPacket(this.attackerConnection, this.gatedItem.getId()) == null, "still not sent to the attacker turned away");
+            this.turnAttacker(0.0F);
+        });
+        this.after(5, "facing: a potion dropped where the attacker isn't looking (turned toward it)", () -> {
+            this.check(addPacket(this.attackerConnection, this.gatedItem.getId()) != null, "sent within 5 ticks of the attacker turning toward it");
+            this.attackerConnection.sent.clear();
+            this.turnAttacker(180.0F);
+        });
+        this.after(9, "facing: a potion dropped where the attacker isn't looking (turned away again, brief)", () ->
+            this.check(!removedId(this.attackerConnection, this.gatedItem.getId()), "not taken away within 9 ticks of turning away"));
+        this.after(16, "facing: a potion dropped where the attacker isn't looking (turned away again)", () -> {
+            this.check(removedId(this.attackerConnection, this.gatedItem.getId()), "taken away after two failed tests in a row");
+            this.check(!removedId(this.bystanderConnection, this.gatedItem.getId()), "never taken away from the bystander facing it");
+            this.gatedItem.discard();
+        });
+        this.after(1, "facing: teardown", () -> {
+            this.turnAttacker(0.0F);
+            this.revivalYml("perception-gate.frozen-view.enabled", false);
+            this.revivalYml("perception-gate.enabled", false);
+            this.revivalYml("perception-gate.near-radius", 8.0);
+        });
+    }
+
+    // The attacker at its spawn: yaw 0 faces the victim at +z, yaw 180 turns its back
+    private void turnAttacker(final float yaw) {
+        this.attacker.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ(), yaw, 0.0F);
     }
 
     private void handRun(final String name, final boolean gate, final boolean frozen, final boolean wall) {
@@ -1356,9 +1506,13 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         });
     }
 
+    private long comparedBefore;
+
     // Sword, potion, then the same sword damaged: with item obfuscation the viewer can't tell, so the hand unfreezes silently
     private void damagedSword(final boolean obfuscation) {
         final String name = "frozen view: sword, potion, damaged sword, item obfuscation " + (obfuscation ? "on" : "off");
+        // The bystander behind the wall too: two viewers frozen by the same change share one comparison
+        this.after(1, name + " (bystander behind the wall)", () -> this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F));
         this.handsThenWall(name, true, () -> {
             this.itemObfuscation(obfuscation);
             this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
@@ -1366,10 +1520,13 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.after(2, name + " (damaged sword)", () -> {
             final ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
             sword.setDamageValue(100);
+            this.comparedBefore = gg.hcfrevival.revival.obfuscator.EquipmentUpdates.compared();
             this.victim.setItemInHand(InteractionHand.MAIN_HAND, sword);
         });
         this.after(2, name + " (check)", () -> {
             this.check(this.equipment(this.attackerConnection).isEmpty(), name + ": nothing reaches the attacker " + this.equipment(this.attackerConnection));
+            final long compares = gg.hcfrevival.revival.obfuscator.EquipmentUpdates.compared() - this.comparedBefore;
+            this.check(compares == (obfuscation ? 1 : 0), name + ": " + (obfuscation ? "one byte compare for the two viewers behind the wall, not one each" : "no byte compare") + " (" + compares + ")");
             if (obfuscation) {
                 this.check(this.frozenPairs() == 0, name + ": back to what the attacker has, unfrozen");
             } else {
@@ -1383,6 +1540,39 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.check(obfuscation ? hands.isEmpty() : hands.equals(List.of("mainhand=minecraft:diamond_sword")), name + ": in the open, " + (obfuscation ? "nothing to catch up " : "caught up ") + hands);
             this.check(this.frozenPairs() == 0, name + ": nothing stays frozen");
             this.itemObfuscation(false);
+            this.bystander.snapTo(this.spawn.getX() + 6.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 90.0F, 0.0F);
+        });
+    }
+
+    // Two viewers frozen on the same hand at different times, each on another potion: an answer worked out for one
+    // viewer's snapshot must not be reused for the other's
+    private void twoSnapshots() {
+        final String name = "frozen view: two viewers, two snapshots";
+        this.handsThenWall(name, false, () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING)));
+        this.after(4, name + " (wall)", () -> this.wall(true));
+        // Only the attacker is behind the wall: it is frozen on the healing potion
+        this.after(4, name + " (second potion)", () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HARMING)));
+        this.after(2, name + " (bystander behind the wall)", () -> this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F));
+        // Now the bystander too: it is frozen on the harming potion
+        this.after(2, name + " (sword)", () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD)));
+        this.after(2, name + " (back to the first potion)", () -> {
+            this.check(this.frozenPairs() == 2, name + ": both viewers are frozen (" + this.frozenPairs() + ")");
+            this.clearConnections();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+        });
+        this.after(2, name + " (check)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty() && this.equipment(this.bystanderConnection).isEmpty(),
+                name + ": nothing reaches either viewer behind the wall " + this.equipment(this.attackerConnection) + " " + this.equipment(this.bystanderConnection));
+            this.check(this.frozenPairs() == 1, name + ": the attacker has that potion and is unfrozen, the bystander has the other and stays frozen (" + this.frozenPairs() + ")");
+            this.clearConnections();
+            this.wall(false);
+        });
+        this.after(8, name + " (open)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty(), name + ": the attacker has nothing to catch up " + this.equipment(this.attackerConnection));
+            this.check(this.equipment(this.bystanderConnection).equals(List.of("mainhand=minecraft:splash_potion")),
+                name + ": the bystander is caught up on the hand " + this.equipment(this.bystanderConnection));
+            this.check(this.frozenPairs() == 0, name + ": nothing stays frozen");
+            this.bystander.snapTo(this.spawn.getX() + 6.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 90.0F, 0.0F);
         });
     }
 
@@ -1632,14 +1822,15 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         return connection.sent.stream().anyMatch(packet -> packet instanceof final ClientboundRemoveEntitiesPacket remove && remove.getEntityIds().contains(id));
     }
 
-    // Places everyone and a potion on the ground 3 blocks beside the victim, then fires every gated event and checks the packets
+    // Places everyone and a potion on the ground in front of the victim (behind the wall, when there is one, and where
+    // the victim and both viewers face it), then fires every gated event and checks the packets
     private void perceptionCase(final String name, final Runnable setup, final Runnable checks) {
         this.after(25, name + " (setup)", () -> {
             this.reset(Items.DIAMOND_SWORD, 20);
             this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
             this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
             setup.run();
-            this.perceptionItem = new ItemEntity(this.level, this.spawn.getX() + 3.0, this.spawn.getY(), this.spawn.getZ() + 6.0, new ItemStack(Items.POTION));
+            this.perceptionItem = new ItemEntity(this.level, this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ() + 4.5, new ItemStack(Items.POTION));
             this.perceptionItem.setPickUpDelay(200);
             this.level.addFreshEntity(this.perceptionItem);
         });
@@ -1697,8 +1888,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             who + " hears every blurred sound from the same point");
         final List<ClientboundSoundPacket> breaks = this.sounds(connection, SoundEvents.SPLASH_POTION_BREAK);
         this.check(this.levelEvents(connection) == 0, who + " gets no splash level event");
-        this.check(breaks.size() == 1 && Math.abs(breaks.getFirst().getX() - (this.victim.getBlockX() + 0.5)) < 0.2 && Math.abs(breaks.getFirst().getZ() - (this.victim.getBlockZ() + 0.5)) < 0.2,
-            who + " hears the glass break at the splash point (" + this.describe(breaks) + ")");
+        this.check(breaks.size() == 1 && this.blurredSplash(breaks.getFirst()), who + " hears the glass break from a blurred point, not from the splash point (" + this.describe(breaks) + ")");
         this.check(this.takes(connection) == 0, who + " sees no pickup animation");
     }
 
@@ -1756,6 +1946,15 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     private boolean blurredOffset(final ClientboundSoundPacket sound) {
         return Math.abs(sound.getX() - this.victim.getX()) < 6.0 + 0.2 && Math.abs(sound.getZ() - this.victim.getZ()) < 6.0 + 0.2
             && Math.abs(sound.getY() - this.victim.getY()) < 3.0 + 0.2;
+    }
+
+    // Within one cell of the splash point (the centre of the victim's block, where the exact sound would be) and not at it.
+    // A sound packet's position is in eighths of a block, so a blurred point lands on it about once in 55,000
+    private boolean blurredSplash(final ClientboundSoundPacket sound) {
+        final double dx = Math.abs(sound.getX() - (this.victim.getBlockX() + 0.5));
+        final double dy = Math.abs(sound.getY() - (this.victim.getBlockY() + 0.5));
+        final double dz = Math.abs(sound.getZ() - (this.victim.getBlockZ() + 0.5));
+        return dx < 6.0 + 0.2 && dy < 3.0 + 0.2 && dz < 6.0 + 0.2 && (dx > 0.01 || dy > 0.01 || dz > 0.01);
     }
 
     private String describe(final List<ClientboundSoundPacket> sounds) {

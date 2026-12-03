@@ -262,6 +262,11 @@ public final class FrozenView {
         final ClientboundSetEquipmentPacket[] packets = SCRATCH.get().equipment;
         packets[0] = new ClientboundSetEquipmentPacket(player.getId(), items, true); // Paper - data sanitization
         final double nearSq = settings.perceptionGate().nearRadius() * settings.perceptionGate().nearRadius();
+        // A frozen hand is compared with what its viewer has once per snapshot, not once per viewer: the viewers frozen
+        // by one change hold the same stack
+        // shortcut: one remembered snapshot per slot, so viewers frozen at different times on the same item take turns and compare again; a small identity map if "compared" on /revival status climbs in fights
+        final ItemStack[] compared = new ItemStack[HANDS + 1];
+        final boolean[] same = new boolean[HANDS + 1];
         for (final ServerPlayerConnection connection : tracked.seenBy()) {
             final ServerPlayer viewer = connection.getPlayer();
             Viewer pair = target.pairs.get(viewer.getId());
@@ -287,7 +292,18 @@ public final class FrozenView {
                 final boolean frozen = pair != null && (pair.mask & slotBit) != 0;
                 final ItemStack now = slotBit == MAIN ? target.main : target.off;
                 final ItemStack old = slotBit == MAIN ? oldMain : oldOff;
-                final int rule = slot(frozen, frozen && sameToViewer(player, pair.hand(slotBit), now), slotBit == MAIN ? oldMainKey : oldOffKey,
+                boolean back = false;
+                if (frozen) {
+                    final ItemStack snapshot = pair.hand(slotBit);
+                    if (snapshot.getItem() == now.getItem()) { // another item never matches, and must not displace the remembered one
+                        if (snapshot != compared[slotBit]) {
+                            compared[slotBit] = snapshot;
+                            same[slotBit] = sameToViewer(player, snapshot, now);
+                        }
+                        back = same[slotBit];
+                    }
+                }
+                final int rule = slot(frozen, back, slotBit == MAIN ? oldMainKey : oldOffKey,
                     slotBit == MAIN ? mainKey : offKey, view.handItems(), view.handItemsOnRemoval());
                 if (rule == SEND) {
                     continue;

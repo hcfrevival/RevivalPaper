@@ -160,9 +160,11 @@ final class StatusReport {
             lines.add(line("Off, so every event, entity and value is sent as before"));
             return;
         }
-        lines.add(line("On" + SEP + "seen within " + num(gate.nearRadius()) + " blocks, events sent up to " + (gate.maxEventDistance() > 0.0 ? num(gate.maxEventDistance()) + " blocks" : "any distance")
+        final boolean facing = gate.viewAngle() > 0.0 && gate.viewAngle() < 360.0;
+        lines.add(line("On" + SEP + "seen within " + num(gate.nearRadius()) + " blocks, " + (facing ? "past that only inside a " + num(gate.viewAngle()) + " degree view" : "no facing rule")
+            + ", events sent up to " + (gate.maxEventDistance() > 0.0 ? num(gate.maxEventDistance()) + " blocks" : "any distance")
             + ", unseen sounds " + (gate.blurUnseenSounds() ? "blurred up to " + num(gate.soundBlurRadius()) + " blocks" : "dropped")
-            + ", unseen splashes " + (gate.unseenSplashSound() ? "glass sound only" : "silent")
+            + ", unseen splashes " + (gate.unseenSplashSound() ? "blurred glass sound only" : "silent")
             + ", budget " + budget(gate.blockChecksPerTick()) + " lookups per world thread per tick"));
         lines.add(line("Gated events: totem pops " + onOff(gate.totemPop()) + ", eating and drinking sounds " + onOff(gate.consumeSounds())
             + ", thrown potions " + onOff(gate.thrownPotions()) + ", pickups " + (gate.droppedItemsEnabled() ? "of " + ids(gate.droppedItems()) : "off")));

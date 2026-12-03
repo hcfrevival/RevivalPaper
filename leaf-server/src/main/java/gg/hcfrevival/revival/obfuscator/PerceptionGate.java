@@ -24,6 +24,7 @@ import net.minecraft.server.network.ServerPlayerConnection;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.entity.LivingEntity;
@@ -40,9 +41,10 @@ import org.jspecify.annotations.Nullable;
  * a thrown potion or a potion pickup reaches every client nearby, through any number of blocks.
  * <ul>
  *   <li>A viewer perceives a source when it is the source, sees everyone (creative, spectator or the obfuscator's
- *       bypass permission), is within {@code near-radius}, or has a line of sight sampled exactly as the player
- *       obfuscator samples it. Past the per-tick block budget there is no test and the viewer perceives too, so
- *       nobody is left without the real event for lack of budget.</li>
+ *       bypass permission), is within {@code near-radius}, or is turned toward it (within {@code view-angle}) and has
+ *       a line of sight sampled exactly as the player obfuscator samples it. Past the per-tick block budget there is
+ *       no line-of-sight test and a viewer turned toward the source perceives too, so nobody is left without the real
+ *       event for lack of budget. A viewer turned away never perceives: that costs no test.</li>
  *   <li>A viewer who perceives the source gets exactly the packets it always did.</li>
  *   <li>A listener who doesn't still hears the sound, from a point in the same cell of a grid that is different for
  *       every source, listener and 10 seconds, so the point doesn't follow the player and can't be traced to one.</li>
@@ -105,7 +107,9 @@ public final class PerceptionGate {
         final int tick = MinecraftServer.currentTick;
         final State state = state(tick);
         final long key = key(source.getId(), viewer.getId());
-        final byte pre = state.precheck(key, viewer == source, seesEveryone(viewer), viewer.distanceToSqr(source), gate.nearRadius(), gate.blockChecksPerTick());
+        final var box = source.getBoundingBox();
+        final byte pre = state.precheck(key, viewer == source, seesEveryone(viewer), viewer.distanceToSqr(source), gate.nearRadius(),
+            faces(viewer, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, gate), gate.blockChecksPerTick());
         if (pre != TEST) {
             return pre == PERCEIVED;
         }
@@ -121,7 +125,8 @@ public final class PerceptionGate {
         final int tick = MinecraftServer.currentTick;
         final State state = state(tick);
         final long key = splashKey(potionId, viewer.getId());
-        final byte pre = state.precheck(key, viewer == owner, seesEveryone(viewer), viewer.distanceToSqr(x, y, z), gate.nearRadius(), gate.blockChecksPerTick());
+        final byte pre = state.precheck(key, viewer == owner, seesEveryone(viewer), viewer.distanceToSqr(x, y, z), gate.nearRadius(),
+            faces(viewer, x - SPLASH_HALF_WIDTH, y, z - SPLASH_HALF_WIDTH, x + SPLASH_HALF_WIDTH, y + SPLASH_HEIGHT, z + SPLASH_HALF_WIDTH, gate), gate.blockChecksPerTick());
         if (pre != TEST) {
             return pre == PERCEIVED;
         }
@@ -135,7 +140,8 @@ public final class PerceptionGate {
      * A line-of-sight test from the viewer to an entity's box, cached for the tick per (entity, viewer), on the shared
      * budget and the {@code pool}'s own {@code cap} of block lookups (0 is no cap): {@link #PERCEIVED} or
      * {@link #HIDDEN}, or {@link #TEST} when either has run out and there is no answer, which the caller treats as
-     * seeing. The caller handles the viewers who need no test.
+     * seeing. A viewer turned away from the box is {@link #HIDDEN} without a test, whatever the budget. The caller
+     * handles the viewers who need no test.
      */
     static byte testBox(final ServerPlayer viewer, final Entity entity, final double minX, final double minY, final double minZ, final double maxX, final double maxY, final double maxZ,
                         final RevivalSettings settings, final int pool, final int cap) {
@@ -161,6 +167,10 @@ public final class PerceptionGate {
         if (cached != TEST) {
             return cached;
         }
+        if (!faces(viewer, minX, minY, minZ, maxX, maxY, maxZ, settings.perceptionGate())) {
+            cache.put(key, HIDDEN); // not a line-of-sight test: no lookups, and never shown for lack of budget
+            return HIDDEN;
+        }
         if (state.outOfBudget(settings.perceptionGate().blockChecksPerTick(), pool, cap)) {
             return TEST;
         }
@@ -170,8 +180,9 @@ public final class PerceptionGate {
     }
 
     /**
-     * {@link #perceives}'s line-of-sight test (cached with it for the tick), on a pool's cap: {@link #PERCEIVED},
-     * {@link #HIDDEN}, or {@link #TEST} when the budget or the cap has run out. The caller handles the viewers who need no test.
+     * {@link #perceives}'s facing and line-of-sight tests (cached with it for the tick), on a pool's cap:
+     * {@link #PERCEIVED}, {@link #HIDDEN}, or {@link #TEST} when the budget or the cap has run out. The caller handles
+     * the viewers who need no test.
      */
     static byte testPlayer(final ServerPlayer viewer, final ServerPlayer target, final RevivalSettings settings, final int pool, final int cap) {
         final State state = state(MinecraftServer.currentTick);
@@ -179,6 +190,11 @@ public final class PerceptionGate {
         final byte cached = state.seen.get(key);
         if (cached != TEST) {
             return cached;
+        }
+        final var box = target.getBoundingBox();
+        if (!faces(viewer, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, settings.perceptionGate())) {
+            state.seen.put(key, HIDDEN); // as in test
+            return HIDDEN;
         }
         if (state.outOfBudget(settings.perceptionGate().blockChecksPerTick(), pool, cap)) {
             return TEST;
@@ -190,6 +206,62 @@ public final class PerceptionGate {
 
     static boolean seesEveryone(final ServerPlayer viewer) {
         return PlayerObfuscator.seesEveryone(viewer.gameMode(), viewer.revivalObfuscator.bypass);
+    }
+
+    /** Whether the viewer is turned toward the box, by {@code view-angle}, judged from its eye. */
+    private static boolean faces(final ServerPlayer viewer, final double minX, final double minY, final double minZ, final double maxX, final double maxY, final double maxZ,
+                                 final PerceptionGateSettings gate) {
+        return faces(viewer.getX(), viewer.getEyeY(), viewer.getZ(), viewer.getYRot(), viewer.getXRot(), minX, minY, minZ, maxX, maxY, maxZ, gate.viewAngle());
+    }
+
+    /**
+     * Whether an eye looking along ({@code yRot}, {@code xRot}) is turned toward the box: part of the box lies within
+     * half of {@code viewAngle} of the yaw whatever the pitch (looking down to throw a potion doesn't turn a player
+     * away from the fight), or of the look direction (looking up a cliff counts). The box counts as the circle around
+     * it for the yaw and the ball around it for the look direction, which only errs toward facing. A
+     * {@code viewAngle} of 0, or of 360 and up, is no rule: everything is faced. The third-person cameras aren't
+     * allowed for; the server can't tell which way one looks.
+     */
+    static boolean faces(final double eyeX, final double eyeY, final double eyeZ, final float yRot, final float xRot,
+                         final double minX, final double minY, final double minZ, final double maxX, final double maxY, final double maxZ, final double viewAngle) {
+        if (viewAngle <= 0.0 || viewAngle >= 360.0) {
+            return true; // also keeps a half-angle of exactly 180 away from inWedge
+        }
+        final float half = (float) (viewAngle * 0.5) * Mth.DEG_TO_RAD;
+        final double cos = Mth.cos(half);
+        final double sin = Mth.sin(half);
+        final double hx = (maxX - minX) * 0.5;
+        final double hy = (maxY - minY) * 0.5;
+        final double hz = (maxZ - minZ) * 0.5;
+        final double dx = minX + hx - eyeX;
+        final double dy = minY + hy - eyeY;
+        final double dz = minZ + hz - eyeZ;
+        // Entity.calculateViewVector
+        final float pitch = xRot * Mth.DEG_TO_RAD;
+        final float yaw = -yRot * Mth.DEG_TO_RAD;
+        final double lookX = Mth.sin(yaw);
+        final double lookZ = Mth.cos(yaw);
+        final double ahead = dx * lookX + dz * lookZ;
+        final double flatSq = hx * hx + hz * hz;
+        if (inWedge(ahead, Math.abs(dx * lookZ - dz * lookX), cos, sin, flatSq)) {
+            return true; // by yaw alone
+        }
+        final double along = ahead * Mth.cos(pitch) - dy * Mth.sin(pitch);
+        return inWedge(along, Math.sqrt(Math.max(0.0, dx * dx + dy * dy + dz * dz - along * along)), cos, sin, flatSq + hy * hy);
+    }
+
+    /**
+     * Whether a circle of radius sqrt({@code radiusSq}), centred {@code ahead} along a wedge's axis and {@code side}
+     * (0 or more) beside it, reaches into the wedge, given the {@code cos} and {@code sin} of its half-angle (strictly
+     * between 0 and 180 degrees). Turned about the axis, the same test is a ball against a cone.
+     */
+    static boolean inWedge(final double ahead, final double side, final double cos, final double sin, final double radiusSq) {
+        final double past = side * cos - ahead * sin; // distance past the wedge's edge line; 0 or less is inside
+        if (past <= 0.0) {
+            return true;
+        }
+        // Beside the edge the nearest point of the wedge is on the edge; behind the apex it is the apex
+        return ahead * cos + side * sin >= 0.0 ? past * past <= radiusSq : ahead * ahead + side * side <= radiusSq;
     }
 
     static long key(final int sourceId, final int viewerId) {
@@ -272,7 +344,7 @@ public final class PerceptionGate {
 
     /**
      * A splash or lingering potion's splash particles: the owner and viewers who perceive the cloud (within
-     * {@code max-event-distance}) get the level event, other listeners only the glass break at the splash point.
+     * {@code max-event-distance}) get the level event, other listeners only the glass break, from a blurred point.
      * Returns false to let the caller broadcast as before.
      */
     public static boolean splash(final AbstractThrownPotion potion, final int type, final int data) {
@@ -307,8 +379,11 @@ public final class PerceptionGate {
             if (distanceSq <= maxSq && stats.decided(perceivesSplash(viewer, potion.getId(), owner, x, y, z, settings))) {
                 viewer.connection.send(event);
             } else if (gate.unseenSplashSound() && distanceSq < range * range) {
-                // What the client plays for the event: LevelEventHandler, the splash block's centre, volume 1, pitch 0.9 to 1
-                viewer.connection.send(new ClientboundSoundPacket(sound, SoundSource.NEUTRAL, x, y + 0.5, z, 1.0F, random.nextFloat() * 0.1F + 0.9F, random.nextLong()));
+                // What the client plays for the event (LevelEventHandler: the splash block's centre, volume 1, pitch 0.9
+                // to 1), blurred like the thrower's other sounds and on the thrower's grid: a point per potion could be
+                // averaged over a few potions to find the thrower
+                sendBlurred(viewer, owner instanceof ServerPlayer ? owner.getId() : potion.getId(), x, y + 0.5, z, range, sound, SoundSource.NEUTRAL,
+                    1.0F, random.nextFloat() * 0.1F + 0.9F, random.nextLong(), gate);
             }
         }
         return true;
@@ -564,16 +639,21 @@ public final class PerceptionGate {
 
         /**
          * The answer without a line-of-sight test, in order: the source itself, a viewer who sees everyone and a viewer
-         * within {@code nearRadius} perceive; a cached answer stands; out of budget perceives too (and isn't cached),
-         * so nobody is left without the real event for lack of a test. Otherwise {@link #TEST}.
+         * within {@code nearRadius} perceive; a cached answer stands; a viewer not {@code facing} the source doesn't
+         * perceive, whatever the budget (and that is cached); out of budget perceives too (and isn't cached), so
+         * nobody is left without the real event for lack of a test. Otherwise {@link #TEST}.
          */
-        byte precheck(final long key, final boolean self, final boolean seesEveryone, final double distanceSq, final double nearRadius, final int budget) {
+        byte precheck(final long key, final boolean self, final boolean seesEveryone, final double distanceSq, final double nearRadius, final boolean facing, final int budget) {
             if (self || seesEveryone || distanceSq <= nearRadius * nearRadius) {
                 return PERCEIVED;
             }
             final byte cached = this.seen.get(key);
             if (cached != TEST) {
                 return cached;
+            }
+            if (!facing) {
+                this.seen.put(key, HIDDEN); // not a line-of-sight test: no lookups, and never shown for lack of budget
+                return HIDDEN;
             }
             if (budget > 0 && this.lookups >= budget) {
                 BUDGET_RUNOUTS.incrementAndGet();
