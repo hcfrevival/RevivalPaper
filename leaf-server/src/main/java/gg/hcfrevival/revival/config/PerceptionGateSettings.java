@@ -13,6 +13,8 @@ import net.minecraft.resources.Identifier;
  *
  * @param enabled whether the gate runs; off, every event is sent exactly as before
  * @param nearRadius viewers this close to the source always perceive it, without a line-of-sight test
+ * @param viewAngle beyond {@code nearRadius}, a viewer perceives only what lies within this many degrees in all around
+ *     the way it faces (half to each side); 0 is no facing rule, only the line of sight
  * @param blockChecksPerTick block lookups the gate may spend per tick on each world thread; past it there is no test
  *     and viewers are treated as perceiving. 0 is no limit
  * @param totemPop gate the totem-of-undying pop
@@ -22,7 +24,7 @@ import net.minecraft.resources.Identifier;
  *     otherwise they hear nothing ({@code none})
  * @param soundBlurRadius a blurred sound is heard from up to this far from the source on each horizontal axis (and up
  *     to 3 blocks up or down); at least 2
- * @param unseenSplashSound listeners who don't perceive a splash hear only the glass break at the splash point
+ * @param unseenSplashSound listeners who don't perceive a splash hear only the glass break, from a nearby point
  *     ({@code sound}); otherwise nothing ({@code none})
  * @param maxEventDistance the totem pop and the splash particles are sent no farther than this; 0 is no cap
  * @param droppedItemsEnabled gate the pickup animation of the items in {@code droppedItems}
@@ -37,6 +39,7 @@ import net.minecraft.resources.Identifier;
 public record PerceptionGateSettings(
     boolean enabled,
     double nearRadius,
+    double viewAngle,
     int blockChecksPerTick,
     boolean totemPop,
     boolean consumeSounds,
@@ -73,9 +76,15 @@ public record PerceptionGateSettings(
             reader.problem(PATH + "sound-blur-radius", blurRadius, MIN_BLUR + " or more", 6.0);
             blurRadius = 6.0;
         }
+        double viewAngle = reader.getDouble(PATH + "view-angle", 120.0);
+        if (!(viewAngle >= 0.0 && viewAngle <= 360.0)) { // NaN too
+            reader.problem(PATH + "view-angle", viewAngle, "0 to 360", 120.0);
+            viewAngle = 120.0;
+        }
         return new PerceptionGateSettings(
             reader.getBoolean(PATH + "enabled", false),
             nonNegative(reader, "near-radius", 8.0),
+            viewAngle,
             nonNegative(reader, "block-checks-per-tick", 24000),
             reader.getBoolean(PATH + "totem-pop", true),
             reader.getBoolean(PATH + "consume-sounds", true),

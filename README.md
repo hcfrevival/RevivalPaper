@@ -53,9 +53,9 @@ call into plain Java under `gg.hcfrevival.revival`, where the logic is unit test
 | Player obfuscator | A sneaking or invisible player that another player could not see through blocks is not sent to that client at all, so ESP and x-ray cheats have nothing to draw. The tab list is untouched, and everyone else keeps vanilla tracking (nametags through walls included). Off by default. | `1011-Player-obfuscator` and paper `1002-Player-obfuscator` |
 | Jump knockback | Optional, off by default: a hit on a player who is in the air because they jumped has its push multiplied by the profile's `jump-horizontal`, so jumping into a fight no longer carries the jumper out of combo range. Players who were knocked up, are falling or are standing get the same knock as before. | `1012-Jump-knockback` |
 | Quiet equipment updates | With Paper's item obfuscation on (`anticheat.obfuscation.items.enable-item-obfuscation`), a player's equipment change that other players would receive as the exact bytes they already have (lost durability, a smaller stack) is no longer sent to them, so its timing doesn't give away what obfuscation hides. Real changes, including elytra durability that Paper's default keeps visible, are sent as before. On by default; no effect while item obfuscation is off. | `1013-Quiet-equipment-updates` |
-| Perception gate | Optional, off by default: a totem pop, eating and drinking, a thrown or splashing potion and a potion pickup are shown only to players who could see the player (or the splash) at that moment, by the same line-of-sight test as the player obfuscator. Everyone else who would hear it still hears the sound, from a nearby point that doesn't follow the player, so it can't be traced to them. Anyone who can see it gets exactly the packets they got before. | `1014-Perception-gate` |
+| Perception gate | Optional, off by default: a totem pop, eating and drinking, a thrown or splashing potion and a potion pickup are shown only to players who could see the player (or the splash) at that moment: within 8 blocks, or turned toward it (inside a 120 degree view) with a line of sight by the same test as the player obfuscator. Everyone else who would hear it still hears the sound, from a nearby point that doesn't follow the player, so it can't be traced to them. Anyone who can see it gets exactly the packets they got before. | `1014-Perception-gate` |
 | Gated entities | With the perception gate on, a thrown potion and a dropped potion are sent only to players who could see them (a thrown potion as soon as it would come into view), and a thrown potion names its thrower only to players who could see the thrower. Anyone who can see them gets them as before. | `1015-Gated-entities` |
-| Frozen view | Optional, off by default, with the perception gate on: for a player who can't see another player, that player's potions, golden apples and totem losses in hand, its eating or drinking pose and its effect particles stop updating, and are brought up to date just before the player comes into view. Anyone who can see the player gets exactly what they got before. | `1016-Frozen-view` |
+| Frozen view | Optional, off by default, with the perception gate on: for a player who can't see another player, that player's potions, golden apples and totem losses in hand, its eating or drinking pose and its effect particles stop updating, and are brought up to date just before the player comes into view, or just after the viewer turns toward it. Anyone who can see the player gets exactly what they got before. | `1016-Frozen-view` |
 
 Paper-side hooks are in `leaf-server/paper-patches/features/1000-RevivalPaper-config.patch` (the
 `--revival-settings` startup option, `/reload` support, branding that still passes Leaf brand checks) and
@@ -184,12 +184,12 @@ points can be missed until the eye itself gains line of sight.
 One-off events about a player reach every client nearby, through any number of blocks: the totem pop, eating and
 drinking sounds and burps, a potion's throw sound and splash, and the pickup animation. With the gate on, a viewer gets
 them exactly as before when it is the player, is in creative or spectator mode or has `revival.obfuscator.bypass`,
-is within `near-radius`, or could see the player (for a splash, the particle cloud) by the player obfuscator's
-line-of-sight test (eyes, predicted eye and third-person camera, using `player-obfuscator.lead-ticks` and
-`camera-distance`; the obfuscator itself doesn't need to be on). Otherwise:
+is within `near-radius`, or could see the player (for a splash, the particle cloud): it is turned toward it, within
+`view-angle`, and has a line of sight by the player obfuscator's test (eyes, predicted eye and third-person camera,
+using `player-obfuscator.lead-ticks` and `camera-distance`; the obfuscator itself doesn't need to be on). Otherwise:
 
 - the totem pop and the splash particles aren't sent; the totem sound plays from a blurred point, and a splash is heard
-  as just the glass breaking at the splash point;
+  as just the glass breaking, from a blurred point too;
 - every eating and drinking sound and burp (not only some foods, which would give the food away) plays from a blurred
   point;
 - the pickup animation isn't shown; the item just disappears, as it would for a pickup out of view.
@@ -198,20 +198,39 @@ A blurred sound is the same sound, volume and pitch, from a point up to `sound-b
 and up to 3 blocks up or down. The point stays put while the player stays in the same small area, changes every 10
 seconds, and differs between listeners. A listener for whom that point is out of earshot hears nothing.
 
-Answers are cached per pair for the tick, so one event costs at most one test per viewer. `/revival status` shows the
-load.
+**Turned toward.** `view-angle` is the width of the view in degrees, half to each side of where the viewer faces. A
+viewer is turned toward something when part of it is inside that angle around the viewer's yaw, whatever its pitch
+(looking down to throw a potion doesn't turn a player away from the fight), or around its look direction (looking up a
+cliff counts). So in the open, too, a client is only told what its player is turned toward: a viewer with its back to
+a totem pop 10 blocks away gets the blurred sound and nothing else.
+
+- It is judged from the eye, with the rotation the client reports. F5's front view and freelook mods count as not
+  looking: the server can't tell which way a camera points.
+- Nothing is predicted. A player who turns gets the next event, and is brought up to date on potions, dropped items
+  and frozen view at their next check. A pop or splash that happened while it was turned away is not sent afterwards.
+- The default `120` covers a 16:9 screen up to about FOV 80 (88 when looking level). On a wider FOV, or sprinting with
+  Speed II, the outer few degrees of the screen are outside it; raise it if that matters more to you than what a
+  client can read from the side.
+- `0` turns the rule off and leaves only the line of sight.
+- A client can still report a rotation it isn't drawing. That turns the player's head for everyone watching and its
+  own aim with it, but the rule can't detect it.
+
+Answers are cached per pair for the tick, so one event costs at most one test per viewer, and a viewer turned away
+costs no line-of-sight test at all. `/revival status` shows the load; in an open fight, expect about two thirds of the
+viewer decisions to be the hidden version.
 
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `false` | Turn the gate on. Off, every event is sent exactly as before. |
 | `near-radius` | `8.0` | Viewers this close always get the real event, without a test. |
-| `block-checks-per-tick` | `24000` | Block lookups the gate may spend per tick (per world thread). Past it there is no check, and viewers get the real event, so nobody misses one for lack of budget. `0` is no limit. |
+| `view-angle` | `120.0` | Past `near-radius`, a viewer gets the real event only for what it is turned toward: inside this many degrees in all, half to each side of where it faces (above). `0` is no facing rule; at most `360`. |
+| `block-checks-per-tick` | `24000` | Block lookups the gate may spend per tick (per world thread). Past it there is no line-of-sight check, and viewers turned toward the player get the real event, so nobody misses one for lack of budget. `0` is no limit. |
 | `totem-pop` | `true` | Gate the totem-of-undying pop. |
 | `consume-sounds` | `true` | Gate every eating and drinking sound and burp. |
 | `thrown-potions` | `true` | Gate the throw sound and splash of splash and lingering potions. |
 | `unseen-sounds` | `blurred` | `blurred`: listeners who can't see the player hear a blurred sound. `none`: they hear nothing. |
 | `sound-blur-radius` | `6.0` | How far a blurred sound can be from the player on each horizontal axis; at least `2.0`. |
-| `unseen-splash` | `sound` | `sound`: listeners who can't see a splash hear the glass break at the splash point. `none`: nothing. |
+| `unseen-splash` | `sound` | `sound`: listeners who can't see a splash hear only the glass break, from a blurred point. `none`: nothing. |
 | `max-event-distance` | `32.0` | The totem pop and splash particles go no farther than this (clients draw no particles past 32 blocks). `0` is no cap. |
 | `dropped-items.enabled` | `true` | Gate the pickup animation of the items below. |
 | `dropped-items.items` | `[minecraft:potion, minecraft:splash_potion, minecraft:lingering_potion]` | Items whose pickup is shown only to players who can see the picker, and which `entities.dropped-items` gates. |
@@ -230,21 +249,22 @@ With the gate on, the entities themselves are gated too, so a client isn't sent 
 
 - **Thrown potions.** A thrown splash or lingering potion is sent, as soon as it is thrown, to the thrower, to players
   who see everyone or are within `near-radius` of it, and to players who could see the thrower throw it. Everyone else
-  gets it once they have a line of sight to it, checked every 2 ticks and a little ahead of time: the potion is judged
-  by where it will be `player-obfuscator.lead-ticks` from now, so it appears before it clears a wall. Once sent, it
-  stays sent. Players who couldn't see the thrower get the potion without its thrower; the server, events and plugins
-  still see the real thrower.
+  gets it once they are turned toward it with a line of sight to it, checked every 2 ticks and a little ahead of time:
+  the potion is judged by where it will be `player-obfuscator.lead-ticks` from now, so it appears before it clears a
+  wall. Once sent, it stays sent. Players who couldn't see the thrower get the potion without its thrower; the server,
+  events and plugins still see the real thrower.
 - **Dropped items.** An item from `dropped-items.items`, dropped by hand or on death, is sent to the player who dropped
-  it, to players who see everyone or are within `near-radius`, and to players with a line of sight to it, out to the
-  normal item tracking range. Players without one are checked every 4 ticks within 16 blocks and every 10 beyond. A
-  player it was sent to is checked every 10 ticks, and the item is taken away only after two failed checks in a row,
-  so it takes about half a second fully out of sight; it is sent again as soon as there is a line, judged from where
-  the player will be a few ticks ahead. Other items are untouched.
+  it, to players who see everyone or are within `near-radius`, and to players turned toward it with a line of sight to
+  it, out to the normal item tracking range. Players who aren't are checked every 4 ticks within 16 blocks and every 10
+  beyond. A player it was sent to is checked every 10 ticks, and the item is taken away only after two failed checks in
+  a row, so it takes about half a second fully out of sight or turned away; it is sent again at the first check that
+  passes, the line of sight judged from where the player will be a few ticks ahead. Other items are untouched.
 
 Thrown potions are checked before dropped items each tick. An item lying still is checked as its whole block, and
 the answer is shared by everything in that block, so a pile of potions from a death costs one check per player, not one
 per potion. These checks stop at `entities.block-checks-per-tick` and share `block-checks-per-tick`; out of budget, an
-entity not yet sent is sent without a check, and one already sent stays and is checked again on the next tick.
+entity not yet sent is sent to a player turned toward it without a line-of-sight check, and one already sent stays and
+is checked again on the next tick.
 `/revival status` shows their tests and how often their cap ran out; raise the cap if it runs out often.
 
 **Frozen view.** A client also keeps being told what a player it can't see is holding, whether it is eating or
@@ -259,16 +279,18 @@ player by the same test, three things stop updating:
 - the using-item pose, for every item;
 - the effect particles, with `effect-particles` on.
 
-The viewer keeps what it was last sent. A change is checked against a viewer only when it could freeze something for
-it; a viewer already frozen isn't checked on each change. It is checked again every 2 ticks within 16 blocks, every 4 within 32 and
-every 10 beyond (twice as long when only particles are held back), and at once after either player teleports; on the
-first check with a line of sight (judged a few ticks ahead, as for potions), or once it is within `near-radius` or
-sees everyone, it is sent the real values as ordinary packets. A viewer who starts tracking a player it can't see gets
-no listed hand items, no using pose and no particles, and is brought up to date the same way; one who can see the player
-gets the real values at once. The player's own client is never affected. A hand swap (F) is sent as two hand changes
-and follows the same rules. Checks stop at `frozen-view.block-checks-per-tick` and share `block-checks-per-tick`; out
-of budget, a check counts as seeing, so a viewer is sent the real values and nobody stays held back on an old answer.
-`/revival status` shows the frozen pairs, the checks and how often the cap ran out; raise the cap if it runs out often.
+The viewer keeps what it was last sent. A change is checked against a viewer only when it could freeze something for it;
+a viewer already frozen isn't checked on each change. It is checked again every 2 ticks within 16 blocks, every 4 within
+32 and every 10 beyond (twice as long when only particles are held back), and at once after either player teleports; on
+the first check that passes (the line of sight judged a few ticks ahead, as for potions), or once it is within
+`near-radius` or sees everyone, it is sent the real values as ordinary packets. A viewer who starts tracking a player it
+can't see gets no listed hand items, no using pose and no particles, and is brought up to date the same way; one who can
+see the player gets the real values at once. The player's own client is never affected. A hand swap (F) is sent as two
+hand changes and follows the same rules. Checks stop at `frozen-view.block-checks-per-tick` and share
+`block-checks-per-tick`; out of budget, a check counts as seeing for a viewer turned toward the player, so it is sent
+the real values and nobody stays held back on an old answer. `/revival status` shows the frozen pairs, the checks and
+how often the cap ran out; raise the cap if it runs out often. With the facing rule on, every viewer with its back to a
+player can be frozen for it, so thousands of frozen pairs in a large fight is normal.
 
 ### Knockback profiles
 

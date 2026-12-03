@@ -23,17 +23,17 @@ class PerceptionGateTest {
     void selfSeesEveryoneAndNearPerceiveWithoutATest() {
         final PerceptionGate.State state = fresh(1);
         state.lookups = 1_000_000; // even out of budget
-        assertEquals(PerceptionGate.PERCEIVED, state.precheck(KEY, true, false, 400.0, NEAR, 10));
-        assertEquals(PerceptionGate.PERCEIVED, state.precheck(KEY, false, true, 400.0, NEAR, 10));
-        assertEquals(PerceptionGate.PERCEIVED, state.precheck(KEY, false, false, 64.0, NEAR, 10), "exactly near-radius away");
+        assertEquals(PerceptionGate.PERCEIVED, state.precheck(KEY, true, false, 400.0, NEAR, true, 10));
+        assertEquals(PerceptionGate.PERCEIVED, state.precheck(KEY, false, true, 400.0, NEAR, true, 10));
+        assertEquals(PerceptionGate.PERCEIVED, state.precheck(KEY, false, false, 64.0, NEAR, true, 10), "exactly near-radius away");
         assertEquals(0, state.tests);
     }
 
     @Test
     void beyondNearRadiusNeedsATest() {
         final PerceptionGate.State state = fresh(1);
-        assertEquals(PerceptionGate.TEST, state.precheck(KEY, false, false, 64.01, NEAR, 10));
-        assertEquals(PerceptionGate.TEST, state.precheck(KEY, false, false, 10_000.0, NEAR, 0), "0 is no budget limit");
+        assertEquals(PerceptionGate.TEST, state.precheck(KEY, false, false, 64.01, NEAR, true, 10));
+        assertEquals(PerceptionGate.TEST, state.precheck(KEY, false, false, 10_000.0, NEAR, true, 0), "0 is no budget limit");
     }
 
     @Test
@@ -41,9 +41,116 @@ class PerceptionGateTest {
         final PerceptionGate.State state = fresh(1);
         state.record(PerceptionGate.key(1, 2), true, 10);
         final long before = PerceptionGate.budgetRunouts();
-        assertEquals(PerceptionGate.PERCEIVED, state.precheck(KEY, false, false, 400.0, NEAR, 10), "no test, so the real event is sent");
+        assertEquals(PerceptionGate.PERCEIVED, state.precheck(KEY, false, false, 400.0, NEAR, true, 10), "no test, so the real event is sent");
         assertEquals(before + 1, PerceptionGate.budgetRunouts());
-        assertEquals(PerceptionGate.TEST, state.precheck(KEY, false, false, 400.0, NEAR, 0), "a guess is never cached as an answer");
+        assertEquals(PerceptionGate.TEST, state.precheck(KEY, false, false, 400.0, NEAR, true, 0), "a guess is never cached as an answer");
+    }
+
+    @Test
+    void aViewerTurnedAwayIsHiddenWithoutATestOrBudget() {
+        final PerceptionGate.State state = fresh(1);
+        state.lookups = 1_000_000; // out of budget
+        final long before = PerceptionGate.budgetRunouts();
+        assertEquals(PerceptionGate.HIDDEN, state.precheck(KEY, false, false, 400.0, NEAR, false, 10));
+        assertEquals(before, PerceptionGate.budgetRunouts(), "not a budget runout");
+        assertEquals(0, state.tests, "not a line-of-sight test");
+        assertEquals(PerceptionGate.HIDDEN, state.precheck(KEY, false, false, 400.0, NEAR, true, 0), "cached for the tick");
+        assertEquals(PerceptionGate.PERCEIVED, state.precheck(KEY, true, false, 400.0, NEAR, false, 10), "the source itself");
+        assertEquals(PerceptionGate.PERCEIVED, state.precheck(KEY, false, true, 400.0, NEAR, false, 10), "a viewer who sees everyone");
+        assertEquals(PerceptionGate.PERCEIVED, state.precheck(KEY, false, false, 64.0, NEAR, false, 10), "within near-radius");
+    }
+
+    // Facing ------------------------------------------------------------------------------------------------------
+
+    private static final double COS_60 = Math.cos(Math.toRadians(60.0));
+    private static final double SIN_60 = Math.sin(Math.toRadians(60.0));
+
+    @Test
+    void wedgeGoldenValues() {
+        // A 120 degree wedge: its edge runs through (5, 8.6603)
+        assertTrue(PerceptionGate.inWedge(5.0, 8.66, COS_60, SIN_60, 0.0));
+        assertFalse(PerceptionGate.inWedge(5.0, 8.67, COS_60, SIN_60, 0.0));
+        // 70 degrees off at 10 blocks is 10 * sin(10 degrees) = 1.7365 past the edge
+        final double ahead = 10.0 * Math.cos(Math.toRadians(70.0));
+        final double side = 10.0 * Math.sin(Math.toRadians(70.0));
+        assertTrue(PerceptionGate.inWedge(ahead, side, COS_60, SIN_60, 1.74 * 1.74));
+        assertFalse(PerceptionGate.inWedge(ahead, side, COS_60, SIN_60, 1.73 * 1.73));
+        // Straight behind, the nearest point of the wedge is its apex
+        assertTrue(PerceptionGate.inWedge(-3.0, 0.0, COS_60, SIN_60, 3.0 * 3.0));
+        assertFalse(PerceptionGate.inWedge(-3.0, 0.0, COS_60, SIN_60, 2.99 * 2.99));
+    }
+
+    @Test
+    void wedgeMatchesTheAngleForEveryHalfAngle() {
+        for (int half = 1; half < 180; half++) {
+            final double cos = Math.cos(Math.toRadians(half));
+            final double sin = Math.sin(Math.toRadians(half));
+            for (int angle = 0; angle <= 180; angle++) {
+                if (angle == half) {
+                    continue; // on the edge
+                }
+                final double ahead = 10.0 * Math.cos(Math.toRadians(angle));
+                final double side = 10.0 * Math.sin(Math.toRadians(angle));
+                assertEquals(angle < half, PerceptionGate.inWedge(ahead, side, cos, sin, 0.0), "half-angle " + half + ", point at " + angle);
+            }
+        }
+    }
+
+    /** A viewer at the origin, eye height 1.62, and a player's box standing at (x, feetY, z). */
+    private static boolean facesPlayer(final float yRot, final float xRot, final double x, final double feetY, final double z, final double viewAngle) {
+        return PerceptionGate.faces(0.0, 1.62, 0.0, yRot, xRot, x - 0.3, feetY, z - 0.3, x + 0.3, feetY + 1.8, z + 0.3, viewAngle);
+    }
+
+    /** {@link #facesPlayer} for a player {@code distance} away on level ground, {@code bearing} degrees off the way a yaw of 0 faces (+z). */
+    private static boolean facesAt(final double bearing, final double distance, final double viewAngle) {
+        return facesPlayer(0.0F, 0.0F, distance * Math.sin(Math.toRadians(bearing)), 0.0, distance * Math.cos(Math.toRadians(bearing)), viewAngle);
+    }
+
+    @Test
+    void facingGoldenValues() {
+        // Entity.calculateViewVector: yaw 0 faces +z, yaw 90 faces -x
+        assertTrue(facesPlayer(0.0F, 0.0F, 0.0, 0.0, 20.0, 120.0));
+        assertFalse(facesPlayer(0.0F, 0.0F, 0.0, 0.0, -20.0, 120.0));
+        assertTrue(facesPlayer(90.0F, 0.0F, -20.0, 0.0, 0.0, 120.0));
+        assertFalse(facesPlayer(90.0F, 0.0F, 20.0, 0.0, 0.0, 120.0));
+        // 60 degrees to each side, plus the player's size: about 3 degrees at 20 blocks and 7 at 8.5
+        assertTrue(facesAt(55.0, 20.0, 120.0));
+        assertTrue(facesAt(-55.0, 20.0, 120.0));
+        assertTrue(facesAt(62.0, 20.0, 120.0));
+        assertFalse(facesAt(64.0, 20.0, 120.0));
+        assertFalse(facesAt(-64.0, 20.0, 120.0));
+        assertTrue(facesAt(65.0, 8.5, 120.0));
+        assertFalse(facesAt(70.0, 8.5, 120.0));
+        // The viewer inside the box, and a player straight above, are faced whichever way the viewer looks
+        assertTrue(facesPlayer(180.0F, 0.0F, 0.0, 0.0, 0.1, 120.0));
+        assertTrue(facesPlayer(0.0F, 0.0F, 0.0, 30.0, -0.2, 120.0));
+    }
+
+    @Test
+    void lookingDownDoesNotTurnAwayAndLookingUpFindsWhatIsAbove() {
+        assertTrue(facesPlayer(0.0F, 89.0F, 0.0, 0.0, 20.0, 120.0), "the yaw alone decides for someone ahead");
+        assertFalse(facesPlayer(0.0F, 89.0F, 0.0, 0.0, -20.0, 120.0));
+        // 20 blocks up and 3 behind: behind by yaw, but 9 degrees from the look direction at pitch -80
+        assertFalse(facesPlayer(0.0F, 0.0F, 0.0, 20.0, -3.0, 120.0));
+        assertTrue(facesPlayer(0.0F, -80.0F, 0.0, 20.0, -3.0, 120.0));
+    }
+
+    @Test
+    void theViewAngleSetsTheWidth() {
+        assertTrue(facesAt(180.0, 20.0, 0.0), "0 is no facing rule");
+        assertTrue(facesAt(180.0, 20.0, 360.0));
+        assertTrue(facesAt(85.0, 20.0, 180.0));
+        assertFalse(facesAt(95.0, 20.0, 180.0));
+        assertTrue(facesAt(140.0, 20.0, 300.0));
+        assertFalse(facesAt(160.0, 20.0, 300.0));
+        assertFalse(facesAt(20.0, 20.0, 30.0));
+    }
+
+    @Test
+    void aSplashCloudIsFacedByItsWholeWidth() {
+        // The 4 x 2.5 x 4 cloud at 20 blocks reaches about 8 degrees past the edge
+        assertTrue(PerceptionGate.faces(0.0, 1.62, 0.0, 0.0F, 0.0F, 18.410 - 2.0, 0.0, 7.815 - 2.0, 18.410 + 2.0, 2.5, 7.815 + 2.0, 120.0), "67 degrees off");
+        assertFalse(PerceptionGate.faces(0.0, 1.62, 0.0, 0.0F, 0.0F, 18.910 - 2.0, 0.0, 6.511 - 2.0, 18.910 + 2.0, 2.5, 6.511 + 2.0, 120.0), "71 degrees off");
     }
 
     @Test
@@ -71,7 +178,7 @@ class PerceptionGateTest {
     void aSplashDoesNotShareTheFlyingPotionsAnswer() {
         final PerceptionGate.State state = fresh(1);
         state.count(state.seen, PerceptionGate.key(7, 3), false, PerceptionGate.POOL_ENTITIES, 5); // the potion's box, hidden
-        assertEquals(PerceptionGate.TEST, state.precheck(PerceptionGate.splashKey(7, 3), false, false, 400.0, NEAR, 0), "the cloud is a bigger box and gets its own test");
+        assertEquals(PerceptionGate.TEST, state.precheck(PerceptionGate.splashKey(7, 3), false, false, 400.0, NEAR, true, 0), "the cloud is a bigger box and gets its own test");
     }
 
     @Test
@@ -80,12 +187,12 @@ class PerceptionGateTest {
         assertTrue(state.record(KEY, true, 40));
         assertEquals(1, state.tests);
         assertEquals(40, state.lookups);
-        assertEquals(PerceptionGate.PERCEIVED, state.precheck(KEY, false, false, 400.0, NEAR, 10), "cached, even past the budget");
+        assertEquals(PerceptionGate.PERCEIVED, state.precheck(KEY, false, false, 400.0, NEAR, true, 10), "cached, even past the budget");
         assertFalse(state.record(PerceptionGate.key(5, 10), false, 5));
-        assertEquals(PerceptionGate.HIDDEN, state.precheck(PerceptionGate.key(5, 10), false, false, 400.0, NEAR, 0));
+        assertEquals(PerceptionGate.HIDDEN, state.precheck(PerceptionGate.key(5, 10), false, false, 400.0, NEAR, true, 0));
 
         state.at(2);
-        assertEquals(PerceptionGate.TEST, state.precheck(KEY, false, false, 400.0, NEAR, 10), "a new tick forgets");
+        assertEquals(PerceptionGate.TEST, state.precheck(KEY, false, false, 400.0, NEAR, true, 10), "a new tick forgets");
         assertEquals(0, state.lookups);
         assertEquals(1, state.lastTick);
         assertEquals(2, state.lastTests);
