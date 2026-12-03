@@ -253,12 +253,14 @@ player by the same test, three things stop updating:
 
 - the main and off hand, when the old or new item is in `hand-items`, or the old one is in `hand-items-on-removal`
   (equipping a totem is sent, losing it on a pop isn't). Once a hand is held back for a viewer, every later change to
-  it is too, until the viewer is brought up to date or the hand is back to what the viewer already has. Armour and
-  other items are untouched;
+  it is too, until the viewer is brought up to date or the hand is back to what the viewer already has (the same
+  stack, or one that reaches other players as the same bytes under Paper's item obfuscation). Armour and other items
+  are untouched, and a hand change that involves no listed item costs no check;
 - the using-item pose, for every item;
 - the effect particles, with `effect-particles` on.
 
-The viewer keeps what it was last sent. It is checked again every 2 ticks within 16 blocks, every 4 within 32 and
+The viewer keeps what it was last sent. A change is checked against a viewer only when it could freeze something for
+it; a viewer already frozen isn't checked on each change. It is checked again every 2 ticks within 16 blocks, every 4 within 32 and
 every 10 beyond (twice as long when only particles are held back), and at once after either player teleports; on the
 first check with a line of sight (judged a few ticks ahead, as for potions), or once it is within `near-radius` or
 sees everyone, it is sent the real values as ordinary packets. A viewer who starts tracking a player it can't see gets

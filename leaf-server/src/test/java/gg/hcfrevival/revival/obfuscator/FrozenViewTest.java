@@ -55,6 +55,17 @@ class FrozenViewTest {
     }
 
     @Test
+    void aTestRunsOnlyWhenItCanChangeWhatIsSent() {
+        assertEquals(FrozenView.AS_IS, FrozenView.route(false, 0), "nothing frozen and nothing that could freeze: sent whole, no test");
+        assertEquals(FrozenView.TESTED, FrozenView.route(false, FrozenView.MAIN), "a listed item in a hand: test");
+        assertEquals(FrozenView.TESTED, FrozenView.route(false, FrozenView.MAIN | FrozenView.OFF));
+        assertEquals(FrozenView.HELD, FrozenView.route(true, 0), "already frozen: held without a test, left to the cadence retest");
+        assertEquals(FrozenView.HELD, FrozenView.route(true, FrozenView.OFF));
+        // Scrolling between unlisted items is never a candidate
+        assertEquals(SEND, slot(SWORD, Identifier.withDefaultNamespace("bow")));
+    }
+
+    @Test
     void retestCadenceByDistance() {
         assertEquals(2, FrozenView.interval(10.0 * 10.0, false));
         assertEquals(2, FrozenView.interval(16.0 * 16.0, false));
