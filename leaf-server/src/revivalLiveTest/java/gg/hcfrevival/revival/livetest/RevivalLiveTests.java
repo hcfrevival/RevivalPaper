@@ -228,6 +228,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.gateBudgetScenarios();
         this.frozenViewScenarios();
         this.facingScenarios();
+        this.forgottenViewerScenario();
         this.next();
     }
 
@@ -1021,6 +1022,30 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.wall(false);
             this.revivalYml("perception-gate.near-radius", 8.0);
             this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+        });
+    }
+
+    // A viewer who leaves a gated entity's range is forgotten once a second, not on every tick. Runs last of all: the
+    // bystander's chunks would have to be sent again before another scenario could use it
+    private void forgottenViewerScenario() {
+        this.after(25, "gated entities: a viewer who leaves (setup)", () -> {
+            this.revivalYml("perception-gate.enabled", true);
+            this.wall(false);
+            this.attacker.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+            this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+            this.gatedItem = this.dropItem(Items.POTION);
+        });
+        this.after(4, "gated entities: a viewer who leaves (gone)", () -> {
+            this.check(this.gatedItem.revivalGate.pairs(this.bystander.getId()), "the bystander near a dropped potion is paired with it");
+            this.bystander.snapTo(this.spawn.getX() + 120.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+        });
+        // One tick more than the second between two forgetting passes
+        this.after(21, "gated entities: a viewer who leaves (check)", () -> {
+            this.check(!this.gatedItem.revivalGate.pairs(this.bystander.getId()), "120 blocks away, past the potion's tracking range, the bystander is forgotten within a second");
+            this.check(this.gatedItem.revivalGate.pairs(this.attacker.getId()), "the attacker still in range stays paired");
+            this.gatedItem.discard();
+            this.revivalYml("perception-gate.enabled", false);
         });
     }
 
