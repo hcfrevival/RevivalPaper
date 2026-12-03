@@ -1173,6 +1173,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.frozenScroll();
         this.damagedSword(true);
         this.damagedSword(false);
+        this.twoSnapshots();
         this.handSwap();
         this.switchedOff();
         this.after(1, "frozen view: teardown", () -> {
@@ -1505,9 +1506,13 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         });
     }
 
+    private long comparedBefore;
+
     // Sword, potion, then the same sword damaged: with item obfuscation the viewer can't tell, so the hand unfreezes silently
     private void damagedSword(final boolean obfuscation) {
         final String name = "frozen view: sword, potion, damaged sword, item obfuscation " + (obfuscation ? "on" : "off");
+        // The bystander behind the wall too: two viewers frozen by the same change share one comparison
+        this.after(1, name + " (bystander behind the wall)", () -> this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F));
         this.handsThenWall(name, true, () -> {
             this.itemObfuscation(obfuscation);
             this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
@@ -1515,10 +1520,13 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.after(2, name + " (damaged sword)", () -> {
             final ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
             sword.setDamageValue(100);
+            this.comparedBefore = gg.hcfrevival.revival.obfuscator.EquipmentUpdates.compared();
             this.victim.setItemInHand(InteractionHand.MAIN_HAND, sword);
         });
         this.after(2, name + " (check)", () -> {
             this.check(this.equipment(this.attackerConnection).isEmpty(), name + ": nothing reaches the attacker " + this.equipment(this.attackerConnection));
+            final long compares = gg.hcfrevival.revival.obfuscator.EquipmentUpdates.compared() - this.comparedBefore;
+            this.check(compares == (obfuscation ? 1 : 0), name + ": " + (obfuscation ? "one byte compare for the two viewers behind the wall, not one each" : "no byte compare") + " (" + compares + ")");
             if (obfuscation) {
                 this.check(this.frozenPairs() == 0, name + ": back to what the attacker has, unfrozen");
             } else {
@@ -1532,6 +1540,39 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.check(obfuscation ? hands.isEmpty() : hands.equals(List.of("mainhand=minecraft:diamond_sword")), name + ": in the open, " + (obfuscation ? "nothing to catch up " : "caught up ") + hands);
             this.check(this.frozenPairs() == 0, name + ": nothing stays frozen");
             this.itemObfuscation(false);
+            this.bystander.snapTo(this.spawn.getX() + 6.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 90.0F, 0.0F);
+        });
+    }
+
+    // Two viewers frozen on the same hand at different times, each on another potion: an answer worked out for one
+    // viewer's snapshot must not be reused for the other's
+    private void twoSnapshots() {
+        final String name = "frozen view: two viewers, two snapshots";
+        this.handsThenWall(name, false, () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING)));
+        this.after(4, name + " (wall)", () -> this.wall(true));
+        // Only the attacker is behind the wall: it is frozen on the healing potion
+        this.after(4, name + " (second potion)", () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HARMING)));
+        this.after(2, name + " (bystander behind the wall)", () -> this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F));
+        // Now the bystander too: it is frozen on the harming potion
+        this.after(2, name + " (sword)", () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD)));
+        this.after(2, name + " (back to the first potion)", () -> {
+            this.check(this.frozenPairs() == 2, name + ": both viewers are frozen (" + this.frozenPairs() + ")");
+            this.clearConnections();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+        });
+        this.after(2, name + " (check)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty() && this.equipment(this.bystanderConnection).isEmpty(),
+                name + ": nothing reaches either viewer behind the wall " + this.equipment(this.attackerConnection) + " " + this.equipment(this.bystanderConnection));
+            this.check(this.frozenPairs() == 1, name + ": the attacker has that potion and is unfrozen, the bystander has the other and stays frozen (" + this.frozenPairs() + ")");
+            this.clearConnections();
+            this.wall(false);
+        });
+        this.after(8, name + " (open)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty(), name + ": the attacker has nothing to catch up " + this.equipment(this.attackerConnection));
+            this.check(this.equipment(this.bystanderConnection).equals(List.of("mainhand=minecraft:splash_potion")),
+                name + ": the bystander is caught up on the hand " + this.equipment(this.bystanderConnection));
+            this.check(this.frozenPairs() == 0, name + ": nothing stays frozen");
+            this.bystander.snapTo(this.spawn.getX() + 6.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 90.0F, 0.0F);
         });
     }
 
