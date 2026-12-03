@@ -27,7 +27,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The perception gate for entities: with {@code perception-gate.enabled} on, a thrown splash or lingering potion, and a
  * dropped item in {@code perception-gate.dropped-items.items}, is sent only to players who could see it. Nothing a
- * player with line of sight could see goes missing: every pairing decision errs toward sending.
+ * player with line of sight could see goes missing: every pairing decision errs toward sending, and a viewer whose
+ * test has no budget left is sent the entity.
  * <ul>
  *   <li>A viewer is always paired when it is the thrower, sees everyone (creative, spectator or the bypass
  *       permission) or is within {@code near-radius} of the entity.</li>
@@ -263,12 +264,13 @@ public final class GatedEntities {
     /**
      * A viewer's flags after a test: a line of sight pairs it; a failed test leaves an unpaired viewer unpaired and
      * unpairs a paired item only on the second failure in a row (a thrown potion stays paired); no answer (out of
-     * budget) changes nothing but marks the viewer {@link GatedEntity#PENDING}, so it is tested on the next tick
-     * whatever its interval. The {@link GatedEntity#OWNER} flag is the caller's.
+     * budget) pairs an unpaired viewer, so nobody goes without the entity for lack of a test, and marks the viewer
+     * {@link GatedEntity#PENDING}, so one that was already paired is tested on the next tick whatever its interval.
+     * The {@link GatedEntity#OWNER} flag is the caller's.
      */
     static byte afterTest(final int kind, final byte flags, final byte answer) {
         if (answer == PerceptionGate.TEST) {
-            return (byte) ((flags == GatedEntity.ABSENT ? 0 : flags) | GatedEntity.PENDING);
+            return (byte) ((flags == GatedEntity.ABSENT ? 0 : flags) | GatedEntity.PAIRED | GatedEntity.PENDING);
         }
         final byte base = (byte) (flags == GatedEntity.ABSENT ? 0 : flags & ~GatedEntity.PENDING);
         if (answer == PerceptionGate.PERCEIVED) {

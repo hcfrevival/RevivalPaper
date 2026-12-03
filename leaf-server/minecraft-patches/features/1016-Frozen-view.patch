@@ -8,7 +8,7 @@ flag and effect particles stop updating until just before the player comes
 into view. The gated data values are left out of the dirty flush and sent by
 FrozenView at the start of the tracker tick; pairing sends neutral values to a
 viewer who can't see the player; hand-slot equipment changes go through
-FrozenView.
+FrozenView, and a hand swap goes out as two of them instead of the swap event.
 
 diff --git a/net/minecraft/network/syncher/SynchedEntityData.java b/net/minecraft/network/syncher/SynchedEntityData.java
 index c45b34ddd3d1e9ac8b8f9dbcbefa770618e4c2d8..a7a12400a4fed85b187748e1497b3e8efa53c66b 100644
@@ -67,10 +67,18 @@ index 1eb80fe6e04f98e5be835116a0937989fca19dc3..b0eee2d1760dec5595239537476fb79b
                  broadcast.accept(new ClientboundSetEquipmentPacket(this.entity.getId(), slots, true)); // Paper - data sanitization
              }
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index a4794600a47d146b7371381ad1736c0516dbb146..7ae3ac706e7b7ae90e7a6d32ec0fc304157fb864 100644
+index a4794600a47d146b7371381ad1736c0516dbb146..dbb471eee55999239cce6e805cb6fc384ddcd3c4 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -3833,7 +3833,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -3812,6 +3812,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+     }
+ 
+     private void handleHandSwap(final Map<EquipmentSlot, ItemStack> changedItems) {
++        if (gg.hcfrevival.revival.obfuscator.FrozenView.sendsSwapAsSlots(this)) return; // Revival - Frozen view
+         ItemStack currentMainHand = changedItems.get(EquipmentSlot.MAINHAND);
+         ItemStack currentOffHand = changedItems.get(EquipmentSlot.OFFHAND);
+         if (currentMainHand != null
+@@ -3833,7 +3834,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
              if (!gg.hcfrevival.revival.obfuscator.EquipmentUpdates.sameToOthers(this, this.lastEquipmentItems.get(slot), newItemToStore)) itemsToSend.add(Pair.of(slot, newItemToStore)); // Revival - Quiet equipment updates
              this.lastEquipmentItems.put(slot, newItemToStore);
          });

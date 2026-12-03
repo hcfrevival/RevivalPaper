@@ -205,7 +205,7 @@ load.
 |---|---|---|
 | `enabled` | `false` | Turn the gate on. Off, every event is sent exactly as before. |
 | `near-radius` | `8.0` | Viewers this close always get the real event, without a test. |
-| `block-checks-per-tick` | `24000` | Block lookups the gate may spend per tick (per world thread). Past it, viewers beyond `near-radius` are treated as not seeing. `0` is no limit. |
+| `block-checks-per-tick` | `24000` | Block lookups the gate may spend per tick (per world thread). Past it there is no check, and viewers get the real event, so nobody misses one for lack of budget. `0` is no limit. |
 | `totem-pop` | `true` | Gate the totem-of-undying pop. |
 | `consume-sounds` | `true` | Gate every eating and drinking sound and burp. |
 | `thrown-potions` | `true` | Gate the throw sound and splash of splash and lingering potions. |
@@ -244,8 +244,8 @@ With the gate on, the entities themselves are gated too, so a client isn't sent 
 Thrown potions are checked before dropped items each tick. An item lying still is checked as its whole block, and
 the answer is shared by everything in that block, so a pile of potions from a death costs one check per player, not one
 per potion. These checks stop at `entities.block-checks-per-tick` and share `block-checks-per-tick`; out of budget, an
-entity not yet sent waits and is checked again on the next tick, and one already sent stays. `/revival status` shows
-their tests and how often their cap ran out.
+entity not yet sent is sent without a check, and one already sent stays and is checked again on the next tick.
+`/revival status` shows their tests and how often their cap ran out; raise the cap if it runs out often.
 
 **Frozen view.** A client also keeps being told what a player it can't see is holding, whether it is eating or
 drinking, and which effects it has. With `frozen-view.enabled` on (and the gate on), for a viewer that can't see the
@@ -265,9 +265,10 @@ every 10 beyond (twice as long when only particles are held back), and at once a
 first check with a line of sight (judged a few ticks ahead, as for potions), or once it is within `near-radius` or
 sees everyone, it is sent the real values as ordinary packets. A viewer who starts tracking a player it can't see gets
 no listed hand items, no using pose and no particles, and is brought up to date the same way; one who can see the player
-gets the real values at once. The player's own client is never affected. Checks stop at `frozen-view.block-checks-per-tick`
-and share `block-checks-per-tick`; out of budget, a viewer stays as it is and is checked first on the next tick.
-`/revival status` shows the frozen pairs, the checks and how often the cap ran out.
+gets the real values at once. The player's own client is never affected. A hand swap (F) is sent as two hand changes
+and follows the same rules. Checks stop at `frozen-view.block-checks-per-tick` and share `block-checks-per-tick`; out
+of budget, a check counts as seeing, so a viewer is sent the real values and nobody stays held back on an old answer.
+`/revival status` shows the frozen pairs, the checks and how often the cap ran out; raise the cap if it runs out often.
 
 ### Knockback profiles
 

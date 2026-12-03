@@ -1145,6 +1145,8 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.frozenScroll();
         this.damagedSword(true);
         this.damagedSword(false);
+        this.handSwap();
+        this.switchedOff();
         this.after(1, "frozen view: teardown", () -> {
             this.victim.stopUsingItem();
             this.victim.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
@@ -1379,6 +1381,82 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.check(obfuscation ? hands.isEmpty() : hands.equals(List.of("mainhand=minecraft:diamond_sword")), name + ": in the open, " + (obfuscation ? "nothing to catch up " : "caught up ") + hands);
             this.check(this.frozenPairs() == 0, name + ": nothing stays frozen");
             this.itemObfuscation(false);
+        });
+    }
+
+    // A hand swap (F) behind the wall: vanilla's swap event would reach every tracker and leave frozen view's record of the hands the wrong way round
+    private void handSwap() {
+        final String apple = "frozen view: a golden apple swapped to the off hand";
+        this.handsThenWall(apple, true, () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GOLDEN_APPLE)));
+        this.after(2, apple + " (swap)", () -> {
+            this.clearConnections();
+            this.swapHands();
+        });
+        this.after(2, apple + " (check)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty() && this.entityEvents(this.attackerConnection, EntityEvent.SWAP_HANDS) == 0,
+                apple + ": nothing reaches the attacker behind the wall " + this.equipment(this.attackerConnection));
+            this.check(this.equipment(this.bystanderConnection).equals(List.of("mainhand=minecraft:air", "offhand=minecraft:golden_apple")),
+                apple + ": the bystander in the open gets both hands " + this.equipment(this.bystanderConnection));
+            this.clearConnections();
+            this.wall(false);
+        });
+        this.after(8, apple + " (open)", () -> {
+            final List<String> hands = this.equipment(this.attackerConnection);
+            this.check(hands.contains("mainhand=minecraft:air") && hands.contains("offhand=minecraft:golden_apple") && !hands.contains("mainhand=minecraft:golden_apple"),
+                apple + ": the attacker is caught up on the hands as they are " + hands);
+            this.check(this.frozenPairs() == 0, apple + ": nothing stays frozen");
+        });
+        final String totem = "frozen view: a totem swapped to the off hand";
+        this.handsThenWall(totem, true, () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.TOTEM_OF_UNDYING)));
+        this.after(2, totem + " (swap)", () -> {
+            this.clearConnections();
+            this.swapHands();
+        });
+        this.after(2, totem + " (lost)", () -> {
+            this.check(this.equipment(this.attackerConnection).equals(List.of("offhand=minecraft:totem_of_undying")) && this.entityEvents(this.attackerConnection, EntityEvent.SWAP_HANDS) == 0,
+                totem + ": the attacker behind the wall gets the off hand's totem and no swap event " + this.equipment(this.attackerConnection));
+            this.clearConnections();
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        });
+        this.after(2, totem + " (check)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty(), totem + ": its loss from the off hand doesn't reach the attacker " + this.equipment(this.attackerConnection));
+            this.clearConnections();
+            this.wall(false);
+        });
+        this.after(8, totem + " (open)", () -> {
+            final List<String> hands = this.equipment(this.attackerConnection);
+            this.check(hands.contains("mainhand=minecraft:air") && hands.contains("offhand=minecraft:air"), totem + ": the attacker is caught up on both empty hands " + hands);
+            this.check(this.frozenPairs() == 0, totem + ": nothing stays frozen");
+        });
+    }
+
+    // What the swap-hands key does: ServerGamePacketListenerImpl.handlePlayerAction, SWAP_ITEM_WITH_OFFHAND
+    private void swapHands() {
+        final ItemStack off = this.victim.getItemInHand(InteractionHand.OFF_HAND);
+        this.victim.setItemInHand(InteractionHand.OFF_HAND, this.victim.getItemInHand(InteractionHand.MAIN_HAND));
+        this.victim.setItemInHand(InteractionHand.MAIN_HAND, off);
+    }
+
+    // Frozen view turned off while a player eats: a viewer paired afterwards gets the real using flag, not the one from before the meal
+    private void switchedOff() {
+        final String name = "frozen view: turned off mid-meal";
+        this.handsThenWall(name, false, () -> {
+            this.victim.getFoodData().setFoodLevel(10);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BREAD));
+        });
+        this.after(2, name + " (eat)", () -> this.victim.startUsingItem(InteractionHand.MAIN_HAND));
+        this.after(2, name + " (off)", () -> {
+            this.revivalYml("perception-gate.frozen-view.enabled", false);
+            this.attacker.getBukkitEntity().hidePlayer(this, this.victim.getBukkitEntity());
+        });
+        this.after(2, name + " (pair)", () -> {
+            this.clearConnections();
+            this.attacker.getBukkitEntity().showPlayer(this, this.victim.getBukkitEntity());
+        });
+        this.after(1, name + " (check)", () -> {
+            this.check(this.victim.isUsingItem() && spawned(this.attackerConnection, this.victim), name + ": paired again while still eating");
+            this.check(this.usingFlags(this.attackerConnection).contains(true), name + ": the new viewer gets the real using flag " + this.usingFlags(this.attackerConnection));
+            this.victim.stopUsingItem();
         });
     }
 
@@ -1631,9 +1709,13 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     }
 
     private int totemEvents(final RecordingConnection connection) {
+        return this.entityEvents(connection, EntityEvent.PROTECTED_FROM_DEATH);
+    }
+
+    private int entityEvents(final RecordingConnection connection, final byte id) {
         int count = 0;
         for (final Packet<?> packet : connection.sent) {
-            if (packet instanceof final ClientboundEntityEventPacket event && event.getEventId() == EntityEvent.PROTECTED_FROM_DEATH && event.getEntity(this.level) == this.victim) {
+            if (packet instanceof final ClientboundEntityEventPacket event && event.getEventId() == id && event.getEntity(this.level) == this.victim) {
                 count++;
             }
         }

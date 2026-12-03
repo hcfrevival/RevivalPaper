@@ -82,9 +82,9 @@ class GatedEntitiesTest {
     }
 
     @Test
-    void outOfBudgetChangesNothingButIsRetriedNextTick() {
-        assertEquals(PENDING, GatedEntities.afterTest(THROWN_POTION, ABSENT, TEST), "not yet paired, pending");
-        assertEquals(PENDING, GatedEntities.afterTest(DROPPED_ITEM, (byte) 0, TEST));
+    void outOfBudgetSendsTheEntityAndRetriesAPairedViewerNextTick() {
+        assertEquals(PAIRED | PENDING, GatedEntities.afterTest(THROWN_POTION, ABSENT, TEST), "not yet paired: sent without a test");
+        assertEquals(PAIRED | PENDING, GatedEntities.afterTest(DROPPED_ITEM, (byte) 0, TEST), "tested hidden before: still sent when there is no answer now");
         assertEquals(PAIRED | FAILED | PENDING, GatedEntities.afterTest(DROPPED_ITEM, (byte) (PAIRED | FAILED), TEST), "never unpaired for lack of budget");
         // A pending viewer is due on every tick, whatever its interval, until a test runs
         for (int tick = 0; tick < 10; tick++) {
