@@ -26,7 +26,7 @@ class PerceptionGateSettingsTest {
         final PerceptionGateSettings settings = PerceptionGateSettings.read(reader);
         assertEquals(new PerceptionGateSettings(false, 8.0, 24000, true, true, true, true, 6.0, true, 32.0, true,
             Set.of(Identifier.parse("minecraft:potion"), Identifier.parse("minecraft:splash_potion"), Identifier.parse("minecraft:lingering_potion")),
-            true, true, true), settings);
+            true, true, true, 8000), settings);
         assertTrue(reader.problems().isEmpty());
         assertEquals(settings, RevivalSettings.DEFAULTS.perceptionGate());
         reader.config().options().copyDefaults(true);
@@ -40,6 +40,7 @@ class PerceptionGateSettingsTest {
         assertTrue(saved.getBoolean("perception-gate.entities.thrown-potions", false));
         assertTrue(saved.getBoolean("perception-gate.entities.hide-unseen-thrower", false));
         assertTrue(saved.getBoolean("perception-gate.entities.dropped-items", false));
+        assertEquals(8000, saved.getInt("perception-gate.entities.block-checks-per-tick"));
     }
 
     @Test
@@ -63,9 +64,10 @@ class PerceptionGateSettingsTest {
                 thrown-potions: false
                 hide-unseen-thrower: false
                 dropped-items: false
+                block-checks-per-tick: 0
             """));
         assertEquals(new PerceptionGateSettings(true, 4.0, 0, false, false, false, false, 3.5, false, 0.0, false, Set.of(Identifier.parse("minecraft:golden_apple")),
-            false, false, false), settings);
+            false, false, false, 0), settings);
     }
 
     @Test

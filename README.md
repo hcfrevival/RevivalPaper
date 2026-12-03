@@ -217,6 +217,7 @@ load.
 | `entities.thrown-potions` | `true` | Send a thrown splash or lingering potion only to players who could see it (below). |
 | `entities.hide-unseen-thrower` | `true` | A thrown potion's spawn names its thrower only to players who could see the thrower. |
 | `entities.dropped-items` | `true` | Send a dropped item from `dropped-items.items` only to players who could see it (below). |
+| `entities.block-checks-per-tick` | `8000` | Block lookups the entity checks below may spend per tick, out of `block-checks-per-tick`, so the events above always keep the rest. `0` is no separate cap. |
 
 With the gate on, the entities themselves are gated too, so a client isn't sent a potion it has no way to see:
 
@@ -233,8 +234,11 @@ With the gate on, the entities themselves are gated too, so a client isn't sent 
   so it takes about half a second fully out of sight; it is sent again as soon as there is a line, judged from where
   the player will be a few ticks ahead. Other items are untouched.
 
-These checks share `block-checks-per-tick`; out of budget, an entity not yet sent waits for the next check, and one
-already sent stays.
+Thrown potions are checked before dropped items each tick. An item lying still is checked as its whole block, and
+the answer is shared by everything in that block, so a pile of potions from a death costs one check per player, not one
+per potion. These checks stop at `entities.block-checks-per-tick` and share `block-checks-per-tick`; out of budget, an
+entity not yet sent waits and is checked again on the next tick, and one already sent stays. `/revival status` shows
+their tests and how often their cap ran out.
 
 ### Knockback profiles
 

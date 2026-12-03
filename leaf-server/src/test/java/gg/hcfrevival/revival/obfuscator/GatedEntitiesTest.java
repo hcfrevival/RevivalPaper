@@ -5,6 +5,7 @@ import static gg.hcfrevival.revival.obfuscator.GatedEntity.DROPPED_ITEM;
 import static gg.hcfrevival.revival.obfuscator.GatedEntity.FAILED;
 import static gg.hcfrevival.revival.obfuscator.GatedEntity.OWNER;
 import static gg.hcfrevival.revival.obfuscator.GatedEntity.PAIRED;
+import static gg.hcfrevival.revival.obfuscator.GatedEntity.PENDING;
 import static gg.hcfrevival.revival.obfuscator.GatedEntity.THROWN_POTION;
 import static gg.hcfrevival.revival.obfuscator.PerceptionGate.HIDDEN;
 import static gg.hcfrevival.revival.obfuscator.PerceptionGate.PERCEIVED;
@@ -81,10 +82,62 @@ class GatedEntitiesTest {
     }
 
     @Test
-    void outOfBudgetChangesNothing() {
-        assertEquals(0, GatedEntities.afterTest(THROWN_POTION, ABSENT, TEST), "not yet paired");
-        assertEquals(0, GatedEntities.afterTest(DROPPED_ITEM, (byte) 0, TEST));
-        assertEquals(PAIRED | FAILED, GatedEntities.afterTest(DROPPED_ITEM, (byte) (PAIRED | FAILED), TEST), "never unpaired for lack of budget");
+    void outOfBudgetChangesNothingButIsRetriedNextTick() {
+        assertEquals(PENDING, GatedEntities.afterTest(THROWN_POTION, ABSENT, TEST), "not yet paired, pending");
+        assertEquals(PENDING, GatedEntities.afterTest(DROPPED_ITEM, (byte) 0, TEST));
+        assertEquals(PAIRED | FAILED | PENDING, GatedEntities.afterTest(DROPPED_ITEM, (byte) (PAIRED | FAILED), TEST), "never unpaired for lack of budget");
+        // A pending viewer is due on every tick, whatever its interval, until a test runs
+        for (int tick = 0; tick < 10; tick++) {
+            assertTrue(GatedEntities.due(DROPPED_ITEM, (byte) (PAIRED | PENDING), tick, 7, FAR));
+            assertTrue(GatedEntities.due(THROWN_POTION, PENDING, tick, 7, FAR));
+        }
+        assertEquals(PAIRED, GatedEntities.afterTest(DROPPED_ITEM, (byte) (PAIRED | PENDING), PERCEIVED), "a test clears pending");
+        assertEquals(0, GatedEntities.afterTest(DROPPED_ITEM, PENDING, HIDDEN));
+        assertEquals(PAIRED | FAILED, GatedEntities.afterTest(DROPPED_ITEM, (byte) (PAIRED | PENDING), HIDDEN));
+    }
+
+    @Test
+    void theWalkStartsAtARotatingOffsetAndVisitsEveryEntryOnce() {
+        for (int n = 1; n <= 7; n++) {
+            for (int tick = 0; tick < 2 * n; tick++) {
+                final int start = Math.floorMod(tick, n);
+                final boolean[] seen = new boolean[n];
+                for (int k = 0; k < n; k++) {
+                    final int index = GatedEntities.rotated(start, k, n);
+                    assertFalse(seen[index]);
+                    seen[index] = true;
+                }
+                assertEquals(start, GatedEntities.rotated(start, 0, n), "tick " + tick + " starts at " + start);
+            }
+        }
+    }
+
+    @Test
+    void theEntityCapStopsEntityTestsAndCountsItsOwnRunouts() {
+        final PerceptionGate.State state = new PerceptionGate.State().at(1);
+        final long shared = PerceptionGate.budgetRunouts();
+        final long entities = PerceptionGate.poolRunouts(PerceptionGate.POOL_ENTITIES);
+        state.lookups = 500;
+        state.poolLookups[PerceptionGate.POOL_ENTITIES] = 500;
+        assertFalse(state.outOfBudget(1000, PerceptionGate.POOL_ENTITIES, 600));
+        state.poolLookups[PerceptionGate.POOL_ENTITIES] = 600;
+        assertTrue(state.outOfBudget(1000, PerceptionGate.POOL_ENTITIES, 600), "the entity cap is reached first");
+        assertEquals(entities + 1, PerceptionGate.poolRunouts(PerceptionGate.POOL_ENTITIES));
+        assertEquals(shared, PerceptionGate.budgetRunouts(), "counted as the cap's runout, not the shared budget's");
+        assertFalse(state.outOfBudget(1000, PerceptionGate.POOL_ENTITIES, 0), "0 is no cap");
+        state.lookups = 1000;
+        assertTrue(state.outOfBudget(1000, PerceptionGate.POOL_ENTITIES, 0), "the shared budget still applies");
+        assertEquals(shared + 1, PerceptionGate.budgetRunouts());
+        // Events outside the pool keep what the entities left
+        assertFalse(new PerceptionGate.State().at(2).outOfBudget(1000, PerceptionGate.POOL_ENTITIES, 600));
+    }
+
+    @Test
+    void itemsInOneBlockShareATestPerViewer() {
+        final net.minecraft.core.BlockPos block = new net.minecraft.core.BlockPos(10, 64, -3);
+        assertEquals(PerceptionGate.blockKey(block, 5), PerceptionGate.blockKey(new net.minecraft.core.BlockPos(10, 64, -3), 5), "same block, same viewer");
+        assertTrue(PerceptionGate.blockKey(block, 5) != PerceptionGate.blockKey(block, 6), "another viewer tests on its own");
+        assertTrue(PerceptionGate.blockKey(block, 5) != PerceptionGate.blockKey(block.above(), 5), "another block tests on its own");
     }
 
     @Test
