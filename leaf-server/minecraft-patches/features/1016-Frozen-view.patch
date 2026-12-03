@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Wed, 2 Dec 2026 22:26:35 -0800
+Subject: [PATCH] Frozen view
+
+For a viewer who can't see a player, the player's listed hand items, using-item
+flag and effect particles stop updating until just before the player comes
+into view. The gated data values are left out of the dirty flush and sent by
+FrozenView at the start of the tracker tick; pairing sends neutral values to a
+viewer who can't see the player; hand-slot equipment changes go through
+FrozenView.
+
+diff --git a/net/minecraft/network/syncher/SynchedEntityData.java b/net/minecraft/network/syncher/SynchedEntityData.java
+index c45b34ddd3d1e9ac8b8f9dbcbefa770618e4c2d8..a7a12400a4fed85b187748e1497b3e8efa53c66b 100644
+--- a/net/minecraft/network/syncher/SynchedEntityData.java
++++ b/net/minecraft/network/syncher/SynchedEntityData.java
+@@ -97,10 +97,12 @@ public class SynchedEntityData {
+         for (SynchedEntityData.DataItem<?> dataItem : this.itemsById) {
+             if (dataItem.isDirty()) {
+                 dataItem.setDirty(false);
++                if (gg.hcfrevival.revival.obfuscator.FrozenView.manages(this.entity, dataItem.accessor.id())) continue; // Revival - Frozen view
+                 result.add(dataItem.value());
+             }
+         }
+ 
++        if (result.isEmpty()) return null; // Revival - Frozen view
+         return result;
+     }
+ 
+diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
+index 1b3efbafa09b7cecd89e6a94dd68aaf88636e94d..633d6de2e54ddd7edb0ad136108c16ba8bc11abd 100644
+--- a/net/minecraft/server/level/ChunkMap.java
++++ b/net/minecraft/server/level/ChunkMap.java
+@@ -1100,6 +1100,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+ 
+     protected void tick() {
+         gg.hcfrevival.revival.obfuscator.GatedEntities.tick(this.level, this.revivalGated); // Revival - Gated entities
++        gg.hcfrevival.revival.obfuscator.FrozenView.tick(this.level); // Revival - Frozen view
+         // Leaf start - Multithreaded tracker
+         if (org.dreeam.leaf.config.modules.async.MultithreadedTracker.enabled) {
+             this.level.leaf$asyncTracker.tick(this.level, this.trackerEntities);
+diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
+index 1eb80fe6e04f98e5be835116a0937989fca19dc3..b0eee2d1760dec5595239537476fb79bce0074f0 100644
+--- a/net/minecraft/server/level/ServerEntity.java
++++ b/net/minecraft/server/level/ServerEntity.java
+@@ -361,9 +361,12 @@ public class ServerEntity {
+ 
+         Packet<ClientGamePacketListener> packet = gg.hcfrevival.revival.obfuscator.GatedEntities.addPacket(this.entity, this.entity.getAddEntityPacket(this), player); // Revival - Gated entities
+         broadcast.accept(packet);
+-        if (this.trackedDataValues != null) {
+-            broadcast.accept(new ClientboundSetEntityDataPacket(this.entity.getId(), this.trackedDataValues));
++        // Revival start - Frozen view
++        List<SynchedEntityData.DataValue<?>> dataValues = gg.hcfrevival.revival.obfuscator.FrozenView.pairingData(this.entity, player, this.trackedDataValues);
++        if (dataValues != null) {
++            broadcast.accept(new ClientboundSetEntityDataPacket(this.entity.getId(), dataValues));
+         }
++        // Revival end - Frozen view
+ 
+         if (this.entity instanceof LivingEntity livingEntity) {
+             Collection<AttributeInstance> attributes = livingEntity.getAttributes().getSyncableAttributes();
+@@ -387,6 +390,7 @@ public class ServerEntity {
+                 }
+             }
+ 
++            gg.hcfrevival.revival.obfuscator.FrozenView.pairingEquipment(this.entity, player, slots); // Revival - Frozen view
+             if (!slots.isEmpty()) {
+                 broadcast.accept(new ClientboundSetEquipmentPacket(this.entity.getId(), slots, true)); // Paper - data sanitization
+             }
+diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
+index a4794600a47d146b7371381ad1736c0516dbb146..7ae3ac706e7b7ae90e7a6d32ec0fc304157fb864 100644
+--- a/net/minecraft/world/entity/LivingEntity.java
++++ b/net/minecraft/world/entity/LivingEntity.java
+@@ -3833,7 +3833,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+             if (!gg.hcfrevival.revival.obfuscator.EquipmentUpdates.sameToOthers(this, this.lastEquipmentItems.get(slot), newItemToStore)) itemsToSend.add(Pair.of(slot, newItemToStore)); // Revival - Quiet equipment updates
+             this.lastEquipmentItems.put(slot, newItemToStore);
+         });
+-        if (!itemsToSend.isEmpty()) ((ServerLevel)this.level()).getChunkSource().sendToTrackingPlayers(this, new ClientboundSetEquipmentPacket(this.getId(), itemsToSend, true)); // Paper - data sanitization // Revival - Quiet equipment updates
++        if (!itemsToSend.isEmpty() && !gg.hcfrevival.revival.obfuscator.FrozenView.sendEquipment(this, itemsToSend)) ((ServerLevel)this.level()).getChunkSource().sendToTrackingPlayers(this, new ClientboundSetEquipmentPacket(this.getId(), itemsToSend, true)); // Paper - data sanitization // Revival - Quiet equipment updates // Revival - Frozen view
+     }
+ 
+     protected void tickHeadTurn(final float yBodyRotT) {

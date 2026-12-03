@@ -38,6 +38,8 @@ public final class ObfuscatorState {
     double velocityZ;
     boolean bypass;
     int bypassTick = Integer.MIN_VALUE / 2; // far enough back to refresh at once, without tick - bypassTick overflowing
+    /** As a target, its frozen-view state while frozen view is on. */
+    FrozenView.@Nullable Target frozen;
 
     /** Whether this player is currently withheld from the viewer. Any thread. */
     public boolean hides(final int viewerId) {

@@ -55,6 +55,7 @@ call into plain Java under `gg.hcfrevival.revival`, where the logic is unit test
 | Quiet equipment updates | With Paper's item obfuscation on (`anticheat.obfuscation.items.enable-item-obfuscation`), a player's equipment change that other players would receive as the exact bytes they already have (lost durability, a smaller stack) is no longer sent to them, so its timing doesn't give away what obfuscation hides. Real changes, including elytra durability that Paper's default keeps visible, are sent as before. On by default; no effect while item obfuscation is off. | `1013-Quiet-equipment-updates` |
 | Perception gate | Optional, off by default: a totem pop, eating and drinking, a thrown or splashing potion and a potion pickup are shown only to players who could see the player (or the splash) at that moment, by the same line-of-sight test as the player obfuscator. Everyone else who would hear it still hears the sound, from a nearby point that doesn't follow the player, so it can't be traced to them. Anyone who can see it gets exactly the packets they got before. | `1014-Perception-gate` |
 | Gated entities | With the perception gate on, a thrown potion and a dropped potion are sent only to players who could see them (a thrown potion as soon as it would come into view), and a thrown potion names its thrower only to players who could see the thrower. Anyone who can see them gets them as before. | `1015-Gated-entities` |
+| Frozen view | Optional, off by default, with the perception gate on: for a player who can't see another player, that player's potions, golden apples and totem losses in hand, its eating or drinking pose and its effect particles stop updating, and are brought up to date just before the player comes into view. Anyone who can see the player gets exactly what they got before. | `1016-Frozen-view` |
 
 Paper-side hooks are in `leaf-server/paper-patches/features/1000-RevivalPaper-config.patch` (the
 `--revival-settings` startup option, `/reload` support, branding that still passes Leaf brand checks) and
@@ -218,6 +219,12 @@ load.
 | `entities.hide-unseen-thrower` | `true` | A thrown potion's spawn names its thrower only to players who could see the thrower. |
 | `entities.dropped-items` | `true` | Send a dropped item from `dropped-items.items` only to players who could see it (below). |
 | `entities.block-checks-per-tick` | `8000` | Block lookups the entity checks below may spend per tick, out of `block-checks-per-tick`, so the events above always keep the rest. `0` is no separate cap. |
+| `frozen-view.enabled` | `false` | Freeze what a player who can't see another player is sent about it (below). Off, every value is sent exactly as before. |
+| `frozen-view.hand-items` | `[minecraft:splash_potion, minecraft:lingering_potion, minecraft:golden_apple, minecraft:enchanted_golden_apple]` | A hand slot change to or from one of these is withheld. |
+| `frozen-view.hand-items-on-removal` | `[minecraft:totem_of_undying]` | A hand slot change away from one of these is withheld; equipping one is sent. |
+| `frozen-view.effect-particles` | `true` | Withhold effect particle changes too. |
+| `frozen-view.max-distance` | `48.0` | Players farther away are treated as not seeing, without a check, and aren't checked again until they come closer. `0` is no limit. |
+| `frozen-view.block-checks-per-tick` | `8000` | Block lookups frozen view's checks may spend per tick, out of `block-checks-per-tick`. `0` is no separate cap. |
 
 With the gate on, the entities themselves are gated too, so a client isn't sent a potion it has no way to see:
 
@@ -239,6 +246,26 @@ the answer is shared by everything in that block, so a pile of potions from a de
 per potion. These checks stop at `entities.block-checks-per-tick` and share `block-checks-per-tick`; out of budget, an
 entity not yet sent waits and is checked again on the next tick, and one already sent stays. `/revival status` shows
 their tests and how often their cap ran out.
+
+**Frozen view.** A client also keeps being told what a player it can't see is holding, whether it is eating or
+drinking, and which effects it has. With `frozen-view.enabled` on (and the gate on), for a viewer that can't see the
+player by the same test, three things stop updating:
+
+- the main and off hand, when the old or new item is in `hand-items`, or the old one is in `hand-items-on-removal`
+  (equipping a totem is sent, losing it on a pop isn't). Once a hand is held back for a viewer, every later change to
+  it is too, until the viewer is brought up to date or the hand is back to what the viewer already has. Armour and
+  other items are untouched;
+- the using-item pose, for every item;
+- the effect particles, with `effect-particles` on.
+
+The viewer keeps what it was last sent. It is checked again every 2 ticks within 16 blocks, every 4 within 32 and
+every 10 beyond (twice as long when only particles are held back), and at once after either player teleports; on the
+first check with a line of sight (judged a few ticks ahead, as for potions), or once it is within `near-radius` or
+sees everyone, it is sent the real values as ordinary packets. A viewer who starts tracking a player it can't see gets
+no listed hand items, no using pose and no particles, and is brought up to date the same way; one who can see the player
+gets the real values at once. The player's own client is never affected. Checks stop at `frozen-view.block-checks-per-tick`
+and share `block-checks-per-tick`; out of budget, a viewer stays as it is and is checked first on the next tick.
+`/revival status` shows the frozen pairs, the checks and how often the cap ran out.
 
 ### Knockback profiles
 
@@ -280,7 +307,7 @@ Everything is under `/revival`, op-only by default.
 |---|---|---|
 | `/revival reload` | `revival.command.reload` | Re-read `revival.yml`. |
 | `/revival version` | `revival.command.version` | Show the build and `revival.yml` config version. |
-| `/revival status` | `revival.command.version` | Perception gate load: line-of-sight tests and block lookups last tick, and how often its block budget ran out. |
+| `/revival status` | `revival.command.version` | Perception gate load: line-of-sight tests and block lookups last tick, and how often its block budget ran out; the same for gated entities and frozen view, and how many viewers frozen view holds back. |
 | `/revival kb list` | `revival.command.knockback` | List profiles, whether presets were edited, and which worlds use them. |
 | `/revival kb show <profile>` | | Every value of a profile. |
 | `/revival kb set <profile> <key> <value>` | | Change one value, live. |

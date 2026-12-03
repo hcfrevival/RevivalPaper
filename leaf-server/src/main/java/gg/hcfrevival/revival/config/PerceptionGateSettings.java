@@ -32,6 +32,7 @@ import net.minecraft.resources.Identifier;
  * @param entityDroppedItems send a dropped item in {@code droppedItems} only to players who could see it
  * @param entityBlockChecksPerTick block lookups the gated-entity tests may spend per tick on each world thread, inside
  *     {@code blockChecksPerTick}, so the events keep the rest. 0 is no separate cap
+ * @param frozenView the {@code frozen-view} section
  */
 public record PerceptionGateSettings(
     boolean enabled,
@@ -49,7 +50,8 @@ public record PerceptionGateSettings(
     boolean entityThrownPotions,
     boolean entityHideUnseenThrower,
     boolean entityDroppedItems,
-    int entityBlockChecksPerTick
+    int entityBlockChecksPerTick,
+    FrozenViewSettings frozenView
 ) {
 
     static final String PATH = "perception-gate.";
@@ -87,7 +89,8 @@ public record PerceptionGateSettings(
             reader.getBoolean(PATH + "entities.thrown-potions", true),
             reader.getBoolean(PATH + "entities.hide-unseen-thrower", true),
             reader.getBoolean(PATH + "entities.dropped-items", true),
-            nonNegative(reader, "entities.block-checks-per-tick", 8000)
+            nonNegative(reader, "entities.block-checks-per-tick", 8000),
+            FrozenViewSettings.read(reader)
         );
     }
 
