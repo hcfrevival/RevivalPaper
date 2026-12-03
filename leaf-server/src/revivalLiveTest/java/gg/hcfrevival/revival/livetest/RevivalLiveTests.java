@@ -16,6 +16,18 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelEventPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.EntityEvent;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownSplashPotion;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.component.Consumable;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
@@ -67,7 +79,7 @@ import org.bukkit.event.player.PlayerVelocityEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * Live-server tests for RevivalPaper's combat layer, player obfuscator and equipment updates. Two fake players on recording connections fight through the
+ * Live-server tests for RevivalPaper's combat layer, player obfuscator, equipment updates and perception gate. Two fake players on recording connections fight through the
  * server's real packet handlers (attack, sprint, use item), on real ticks, with the real event pipeline.
  * <p>
  * Nonce-gated: it only runs when {@code scripts/revival/live-tests.py} starts the server with
@@ -195,6 +207,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.damageWindowScenarios();
         this.obfuscatorScenarios();
         this.equipmentScenarios();
+        this.perceptionScenarios();
         this.next();
     }
 
@@ -844,6 +857,171 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             return (int) equipment.getSlots().stream().filter(pair -> pair.getFirst() == slot).count();
         }
         return 0;
+    }
+
+    // Perception gate (perception-gate.*): one-off events reach only players who could see them ---------------------
+
+    private ItemEntity perceptionItem;
+
+    private void perceptionScenarios() {
+        // The victim 12 blocks away, past near-radius; the bystander 2 blocks beside the attacker; the wall between them
+        this.perceptionCase("perception: gate off, behind a wall, sends today's packets", () -> {
+            this.revivalYml("perception-gate.enabled", false);
+            this.wall(true);
+        }, () -> {
+            this.expectExact(this.attackerConnection, "attacker");
+            this.expectExact(this.bystanderConnection, "bystander");
+        });
+        this.perceptionCase("perception: behind a wall, events are withheld and sounds blurred", () -> {
+            this.revivalYml("perception-gate.enabled", true);
+            this.check(gg.hcfrevival.revival.Revival.settings().perceptionGate().enabled(), "perception-gate.enabled is true after /revival reload");
+        }, () -> {
+            this.expectBlurred(this.attackerConnection, "attacker");
+            this.expectBlurred(this.bystanderConnection, "bystander");
+        });
+        this.perceptionCase("perception: in the open, everyone who can see gets today's packets", () -> this.wall(false), () -> {
+            this.expectExact(this.attackerConnection, "attacker");
+            this.expectExact(this.bystanderConnection, "bystander");
+        });
+        this.perceptionCase("perception: a spectator behind the wall sees everything", () -> {
+            this.wall(true);
+            this.attacker.setGameMode(GameType.SPECTATOR);
+        }, () -> {
+            this.expectExact(this.attackerConnection, "spectating attacker");
+            this.expectBlurred(this.bystanderConnection, "bystander");
+        });
+        this.after(1, "perception: cleanup", () -> {
+            this.check(gg.hcfrevival.revival.obfuscator.PerceptionGate.status().startsWith("Perception gate: on"), "/revival status reports the gate: " + gg.hcfrevival.revival.obfuscator.PerceptionGate.status());
+            this.attacker.setGameMode(GameType.SURVIVAL);
+            this.wall(false);
+            this.revivalYml("perception-gate.enabled", false);
+        });
+    }
+
+    // Places everyone and a potion on the ground 3 blocks beside the victim, then fires every gated event and checks the packets
+    private void perceptionCase(final String name, final Runnable setup, final Runnable checks) {
+        this.after(25, name + " (setup)", () -> {
+            this.reset(Items.DIAMOND_SWORD, 20);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 12.0, 180.0F, 0.0F);
+            this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+            setup.run();
+            this.perceptionItem = new ItemEntity(this.level, this.spawn.getX() + 3.0, this.spawn.getY(), this.spawn.getZ() + 12.0, new ItemStack(Items.POTION));
+            this.perceptionItem.setPickUpDelay(200);
+            this.level.addFreshEntity(this.perceptionItem);
+        });
+        this.after(5, name, () -> {
+            this.attackerConnection.sent.clear();
+            this.bystanderConnection.sent.clear();
+            this.victimConnection.sent.clear();
+            // Totem pop
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+            this.victim.setHealth(1.0F);
+            this.victim.invulnerableTime = 0;
+            this.hurt(this.level.damageSources().magic(), 5.0F);
+            this.check(this.victim.isAlive() && this.victim.getOffhandItem().isEmpty(), "the totem saved the victim");
+            // Eating: a golden apple and bread, chew and finish sounds
+            for (final Item food : new Item[] {Items.GOLDEN_APPLE, Items.BREAD}) {
+                final ItemStack stack = new ItemStack(food);
+                final Consumable consumable = stack.get(DataComponents.CONSUMABLE);
+                consumable.emitParticlesAndSounds(this.victim.getRandom(), this.victim, stack, 16);
+                stack.get(DataComponents.FOOD).onConsume(this.level, this.victim, stack, consumable);
+            }
+            // A splash potion the victim threw, splashing at their feet
+            final ThrownSplashPotion potion = new ThrownSplashPotion(this.level, this.victim, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+            potion.snapTo(this.victim.getX(), this.victim.getY(), this.victim.getZ());
+            potion.splash(null);
+            // The victim picks up the potion on the ground
+            this.perceptionItem.setPickUpDelay(0);
+            this.perceptionItem.snapTo(this.victim.getX(), this.victim.getY(), this.victim.getZ());
+            this.perceptionItem.playerTouch(this.victim);
+            this.check(this.perceptionItem.isRemoved(), "the victim picked up the potion");
+            this.check(this.totemEvents(this.victimConnection) == 1, "the victim always gets its own totem pop");
+            this.check(this.takes(this.victimConnection) == 1, "the picker always gets its own pickup animation");
+            this.check(this.levelEvents(this.victimConnection) == 1, "the thrower always gets its own splash");
+            checks.run();
+            this.victim.setHealth(20.0F);
+            this.victim.removeAllEffects();
+        });
+    }
+
+    private void expectExact(final RecordingConnection connection, final String who) {
+        this.check(this.totemEvents(connection) == 1 && this.sounds(connection, SoundEvents.TOTEM_USE).isEmpty(), who + " gets the totem pop and no separate sound");
+        final List<ClientboundSoundPacket> eating = this.sounds(connection, SoundEvents.GENERIC_EAT.value());
+        this.check(eating.size() == 4 && eating.stream().allMatch(this::atVictim), who + " gets 4 eating sounds at the victim (" + this.describe(eating) + ")");
+        this.check(this.levelEvents(connection) == 1 && this.sounds(connection, SoundEvents.SPLASH_POTION_BREAK).isEmpty(), who + " gets the splash level event");
+        this.check(this.takes(connection) == 1, who + " sees the pickup animation");
+    }
+
+    private void expectBlurred(final RecordingConnection connection, final String who) {
+        final List<ClientboundSoundPacket> totem = this.sounds(connection, SoundEvents.TOTEM_USE);
+        this.check(this.totemEvents(connection) == 0, who + " gets no totem pop event");
+        this.check(totem.size() == 1 && this.blurredOffset(totem.getFirst()), who + " hears the totem from 2 to 6 blocks off the victim (" + this.describe(totem) + ")");
+        final List<ClientboundSoundPacket> eating = this.sounds(connection, SoundEvents.GENERIC_EAT.value());
+        this.check(eating.size() == 4 && eating.stream().allMatch(this::blurredOffset), who + " hears all 4 eating sounds, golden apple and bread alike, blurred (" + this.describe(eating) + ")");
+        final List<ClientboundSoundPacket> breaks = this.sounds(connection, SoundEvents.SPLASH_POTION_BREAK);
+        this.check(this.levelEvents(connection) == 0, who + " gets no splash level event");
+        this.check(breaks.size() == 1 && Math.abs(breaks.getFirst().getX() - (this.victim.getBlockX() + 0.5)) < 0.2 && Math.abs(breaks.getFirst().getZ() - (this.victim.getBlockZ() + 0.5)) < 0.2,
+            who + " hears the glass break at the splash point (" + this.describe(breaks) + ")");
+        this.check(this.takes(connection) == 0, who + " sees no pickup animation");
+    }
+
+    private int totemEvents(final RecordingConnection connection) {
+        int count = 0;
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundEntityEventPacket event && event.getEventId() == EntityEvent.PROTECTED_FROM_DEATH && event.getEntity(this.level) == this.victim) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private int levelEvents(final RecordingConnection connection) {
+        int count = 0;
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundLevelEventPacket event
+                && (event.getType() == LevelEvent.PARTICLES_INSTANT_POTION_SPLASH || event.getType() == LevelEvent.PARTICLES_SPELL_POTION_SPLASH)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private int takes(final RecordingConnection connection) {
+        int count = 0;
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundTakeItemEntityPacket take && take.getItemId() == this.perceptionItem.getId()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private List<ClientboundSoundPacket> sounds(final RecordingConnection connection, final net.minecraft.sounds.SoundEvent sound) {
+        final List<ClientboundSoundPacket> sounds = new java.util.ArrayList<>();
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundSoundPacket played && played.getSound().value() == sound) {
+                sounds.add(played);
+            }
+        }
+        return sounds;
+    }
+
+    // Sound packets carry positions in eighths of a block
+    private boolean atVictim(final ClientboundSoundPacket sound) {
+        return Math.abs(sound.getX() - this.victim.getX()) < 0.2 && Math.abs(sound.getZ() - this.victim.getZ()) < 0.2;
+    }
+
+    private boolean blurredOffset(final ClientboundSoundPacket sound) {
+        final double offset = Math.hypot(sound.getX() - this.victim.getX(), sound.getZ() - this.victim.getZ());
+        return offset >= 2.0 - 0.2 && offset <= 6.0 + 0.2 && Math.abs(sound.getY() - this.victim.getY()) < 0.2;
+    }
+
+    private String describe(final List<ClientboundSoundPacket> sounds) {
+        final StringBuilder out = new StringBuilder();
+        for (final ClientboundSoundPacket sound : sounds) {
+            out.append(String.format(java.util.Locale.ROOT, "[%.2f %.2f %.2f]", sound.getX() - this.victim.getX(), sound.getY() - this.victim.getY(), sound.getZ() - this.victim.getZ()));
+        }
+        return out.length() == 0 ? "none" : "offsets " + out;
     }
 
     private boolean hurt(final DamageSource source, final float damage) {

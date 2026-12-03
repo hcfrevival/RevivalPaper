@@ -1,0 +1,116 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Wed, 2 Dec 2026 20:58:33 -0800
+Subject: [PATCH] Perception gate
+
+Optional, off by default: a totem pop, eating and drinking sounds and
+burps, potion throw sounds and splashes, and potion pickups are sent as
+they are only to players who could see the player (or the splash). Other
+listeners hear the sound from a point a few blocks away, and get no pop,
+particles or pickup animation. The logic lives in
+gg.hcfrevival.revival.obfuscator; this patch only calls into it.
+
+diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
+index 41aab67ffe437c82281f0b65116a58153e6d6b49..a4794600a47d146b7371381ad1736c0516dbb146 100644
+--- a/net/minecraft/world/entity/LivingEntity.java
++++ b/net/minecraft/world/entity/LivingEntity.java
+@@ -1896,7 +1896,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+ 
+             this.setHealth(1.0F);
+             protection.applyEffects(protectionItem, this);
+-            this.level().broadcastEntityEvent(this, EntityEvent.PROTECTED_FROM_DEATH);
++            if (!gg.hcfrevival.revival.obfuscator.PerceptionGate.totemPop(this)) this.level().broadcastEntityEvent(this, EntityEvent.PROTECTED_FROM_DEATH); // Revival - Perception gate
+         }
+ 
+         return protection != null;
+@@ -4298,6 +4298,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+         if (!entity.isRemoved()
+             && !this.level().isClientSide()
+             && (entity instanceof ItemEntity || entity instanceof AbstractArrow || entity instanceof ExperienceOrb)) {
++            if (!gg.hcfrevival.revival.obfuscator.PerceptionGate.take(this, entity, orgCount)) // Revival - Perception gate
+             ((ServerLevel)this.level())
+                 .getChunkSource()
+                 .sendToTrackingPlayersAndSelf(entity, new ClientboundTakeItemEntityPacket(entity.getId(), this.getId(), orgCount)); // Paper - broadcast with collector as source
+diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
+index c811090241ad68a2e55d01d14d261aa832932fba..d39f61da65e6d2aa5461dc91bcdd84e4d6083d10 100644
+--- a/net/minecraft/world/entity/player/Player.java
++++ b/net/minecraft/world/entity/player/Player.java
+@@ -271,7 +271,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+     public void tick() {
+         // Purpur start - Burp delay
+         if (this.burpDelay > 0 && --this.burpDelay == 0) {
+-            this.level().playSound(null, getX(), getY(), getZ(), SoundEvents.PLAYER_BURP, SoundSource.PLAYERS, 1.0F, this.level().getRandom().nextFloat() * 0.1F + 0.9F);
++            gg.hcfrevival.revival.obfuscator.PerceptionGate.playSound(this.level(), this, gg.hcfrevival.revival.obfuscator.PerceptionGate.CONSUME, null, getX(), getY(), getZ(), SoundEvents.PLAYER_BURP, SoundSource.PLAYERS, 1.0F, this.level().getRandom().nextFloat() * 0.1F + 0.9F); // Revival - Perception gate
+         }
+         // Purpur end - Burp delay
+ 
+diff --git a/net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.java b/net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.java
+index 668316a966bed87f2ef4aa8a9c5bf19455f01022..54611af067cdfe54675794a9722e58e72066acae 100644
+--- a/net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.java
++++ b/net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.java
+@@ -90,7 +90,7 @@ public abstract class AbstractThrownPotion extends ThrowableItemProjectile {
+             int type = potion.potion().isPresent() && potion.potion().get().value().hasInstantEffects()
+                 ? LevelEvent.PARTICLES_INSTANT_POTION_SPLASH
+                 : LevelEvent.PARTICLES_SPELL_POTION_SPLASH;
+-            level.levelEvent(type, this.blockPosition(), potion.getColor());
++            if (!gg.hcfrevival.revival.obfuscator.PerceptionGate.splash(this, type, potion.getColor())) level.levelEvent(type, this.blockPosition(), potion.getColor()); // Revival - Perception gate
+             } // Paper - Fix potions splash events
+             this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.HIT); // CraftBukkit - add Bukkit remove cause
+         }
+diff --git a/net/minecraft/world/food/FoodProperties.java b/net/minecraft/world/food/FoodProperties.java
+index 9ead72abb5474c41034fac23c9978bc9f476652b..5fe4c9776a48aa927ba7a34993ada110ec7f84cd 100644
+--- a/net/minecraft/world/food/FoodProperties.java
++++ b/net/minecraft/world/food/FoodProperties.java
+@@ -39,11 +39,11 @@ public record FoodProperties(int nutrition, float saturation, boolean canAlwaysE
+     @Override
+     public void onConsume(final Level level, final LivingEntity user, final ItemStack stack, final Consumable consumable) {
+         RandomSource random = user.getRandom();
+-        level.playSound(null, user.getX(), user.getY(), user.getZ(), consumable.sound().value(), SoundSource.NEUTRAL, 1.0F, random.triangle(1.0F, 0.4F));
++        gg.hcfrevival.revival.obfuscator.PerceptionGate.playSound(level, user, gg.hcfrevival.revival.obfuscator.PerceptionGate.CONSUME, null, user.getX(), user.getY(), user.getZ(), consumable.sound().value(), SoundSource.NEUTRAL, 1.0F, random.triangle(1.0F, 0.4F)); // Revival - Perception gate
+         if (user instanceof Player player) {
+             player.getFoodData().eat(this, stack, (net.minecraft.server.level.ServerPlayer) player); // CraftBukkit
+             if (player.level().purpurConfig.playerBurpDelay > 0) return; // Purpur - Burp delay - moved to Player#tick()
+-            level.playSound(
++            gg.hcfrevival.revival.obfuscator.PerceptionGate.playSound(level, player, gg.hcfrevival.revival.obfuscator.PerceptionGate.CONSUME, // Revival - Perception gate
+                null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_BURP, SoundSource.PLAYERS, 0.5F, Mth.randomBetween(random, 0.9F, 1.0F)
+             );
+         }
+diff --git a/net/minecraft/world/item/LingeringPotionItem.java b/net/minecraft/world/item/LingeringPotionItem.java
+index cc3e8407dc315502fe6f6ca7d01d6d294eb826d7..7bde8a6765f5e230304b5e10aa87aca6de4a4a45 100644
+--- a/net/minecraft/world/item/LingeringPotionItem.java
++++ b/net/minecraft/world/item/LingeringPotionItem.java
+@@ -23,7 +23,7 @@ public class LingeringPotionItem extends ThrowablePotionItem {
+         final InteractionResult wrapper = super.use(level, player, hand);
+         if (wrapper instanceof InteractionResult.Fail) return wrapper;
+         // Paper end - PlayerLaunchProjectileEvent
+-        level.playSound(
++        gg.hcfrevival.revival.obfuscator.PerceptionGate.playSound(level, player, gg.hcfrevival.revival.obfuscator.PerceptionGate.THROWN_POTION, // Revival - Perception gate
+             null,
+             player.getX(),
+             player.getY(),
+diff --git a/net/minecraft/world/item/SplashPotionItem.java b/net/minecraft/world/item/SplashPotionItem.java
+index 5d1e3c88d1d4e20d0e69243779d149a807f71759..325fb1f7e84e486a16beacc4ddebcc2b0b42654c 100644
+--- a/net/minecraft/world/item/SplashPotionItem.java
++++ b/net/minecraft/world/item/SplashPotionItem.java
+@@ -23,7 +23,7 @@ public class SplashPotionItem extends ThrowablePotionItem {
+         final InteractionResult wrapper = super.use(level, player, hand);
+         if (wrapper instanceof InteractionResult.Fail) return wrapper;
+         // Paper end - PlayerLaunchProjectileEvent
+-        level.playSound(
++        gg.hcfrevival.revival.obfuscator.PerceptionGate.playSound(level, player, gg.hcfrevival.revival.obfuscator.PerceptionGate.THROWN_POTION, // Revival - Perception gate
+             null,
+             player.getX(),
+             player.getY(),
+diff --git a/net/minecraft/world/item/component/Consumable.java b/net/minecraft/world/item/component/Consumable.java
+index 3a2f69ad690f50e6f6afb88ee25a3ebc77075a69..6765230e007ba2e513b447961bd7712a360ac954 100644
+--- a/net/minecraft/world/item/component/Consumable.java
++++ b/net/minecraft/world/item/component/Consumable.java
+@@ -135,7 +135,7 @@ public record Consumable(
+         }
+ 
+         SoundEvent consumeSound = user instanceof Consumable.OverrideConsumeSound override ? override.getConsumeSound(itemStack) : this.sound.value();
+-        user.playSound(consumeSound, consumableVolume, consumablePitch);
++        if (!gg.hcfrevival.revival.obfuscator.PerceptionGate.playerSound(user, consumeSound, consumableVolume, consumablePitch)) user.playSound(consumeSound, consumableVolume, consumablePitch); // Revival - Perception gate
+     }
+ 
+     public boolean shouldEmitParticlesAndSounds(final int useItemRemainingTicks) {
