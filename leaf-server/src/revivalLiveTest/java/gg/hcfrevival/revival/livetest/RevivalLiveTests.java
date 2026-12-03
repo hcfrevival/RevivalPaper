@@ -75,6 +75,8 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.PotionSplashEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerVelocityEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -155,6 +157,20 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.revivalKnocks++;
     }
 
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onLaunch(final ProjectileLaunchEvent event) {
+        if (this.gatedPotion != null && event.getEntity().getEntityId() == this.gatedPotion.getId()) {
+            this.launchShooter = event.getEntity().getShooter();
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSplash(final PotionSplashEvent event) {
+        if (this.gatedPotion != null && event.getEntity().getEntityId() == this.gatedPotion.getId()) {
+            this.splashShooter = event.getEntity().getShooter();
+        }
+    }
+
     // Scenarios ----------------------------------------------------------------------------------------------------
 
     private void start() {
@@ -208,6 +224,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.obfuscatorScenarios();
         this.equipmentScenarios();
         this.perceptionScenarios();
+        this.gatedEntityScenarios();
         this.next();
     }
 
@@ -899,6 +916,193 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.revivalYml("perception-gate.enabled", false);
             this.revivalYml("perception-gate.near-radius", 8.0);
         });
+    }
+
+    // Gated entities (perception-gate.entities.*): thrown potions and listed dropped items are sent only to who could see them
+
+    private ThrownSplashPotion gatedPotion;
+    private org.bukkit.projectiles.ProjectileSource launchShooter;
+    private org.bukkit.projectiles.ProjectileSource splashShooter;
+    private ItemEntity gatedItem;
+    // Tick (from the spawn, 0 = the same tick) each viewer first got the spawn packet, and its owner field; -1 = not yet
+    private final int[] potionSpawnTick = new int[3];
+    private final int[] potionOwner = new int[3];
+    private int potionClearTick;
+    private int potionGoneTick;
+    private int bystanderControlTick;
+
+    private void gatedEntityScenarios() {
+        // The attacker behind the wall, the thrower (victim) 6 blocks away past it, the bystander out in the open beside it
+        this.after(25, "gated entities: setup", () -> {
+            this.reset(Items.DIAMOND_SWORD, 20);
+            this.revivalYml("perception-gate.near-radius", 2.0);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+            this.bystander.snapTo(this.spawn.getX() + 6.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 90.0F, 0.0F);
+            this.wall(true);
+        });
+        this.potionThrow("gate off", false, 1.2);
+        this.after(1, "gated entities: thrown potion, gate off (check)", () -> {
+            this.check(this.potionSpawnTick[0] == 0 && this.potionOwner[0] == this.victim.getId(), "gate off: the attacker behind the wall gets the potion at once, naming the thrower (" + this.potionResult() + ")");
+            this.check(this.potionSpawnTick[2] == 0 && this.potionOwner[2] == this.victim.getId(), "gate off: the bystander gets it at once, naming the thrower");
+            this.bystanderControlTick = this.potionSpawnTick[2];
+        });
+        this.potionThrow("gate on, low", true, 0.3);
+        this.after(1, "gated entities: thrown potion, gate on, low (check)", () -> {
+            this.check(this.potionGoneTick > 0 && this.potionClearTick < 0, "the low potion never cleared the wall and splashed (" + this.potionResult() + ")");
+            this.check(this.potionSpawnTick[0] < 0, "the attacker behind the wall never gets a potion it could not see");
+            this.check(this.potionSpawnTick[1] == 0 && this.potionOwner[1] == this.victim.getId(), "the thrower gets its own potion at once, naming itself");
+            this.check(this.potionSpawnTick[2] == this.bystanderControlTick && this.potionOwner[2] == this.victim.getId(),
+                "the bystander in the open gets it on the same tick as with the gate off, naming the thrower");
+        });
+        this.potionThrow("gate on, over the wall", true, 1.2);
+        this.after(1, "gated entities: thrown potion, gate on, over the wall (check)", () -> {
+            this.check(this.potionSpawnTick[1] == 0 && this.potionOwner[1] == this.victim.getId(), "the thrower gets its own potion at once, naming itself (" + this.potionResult() + ")");
+            this.check(this.potionSpawnTick[2] == this.bystanderControlTick && this.potionOwner[2] == this.victim.getId(),
+                "the bystander in the open gets it on the same tick as with the gate off, naming the thrower");
+            this.check(this.potionClearTick > 0, "the potion rose into the attacker's eye line over the wall (tick " + this.potionClearTick + ")");
+            this.check(this.potionSpawnTick[0] >= 0 && this.potionSpawnTick[0] < this.potionClearTick,
+                "the attacker behind the wall gets it at tick " + this.potionSpawnTick[0] + ", before it clears the wall at tick " + this.potionClearTick);
+            this.check(this.potionOwner[0] == 0, "the attacker, who can't see the thrower, gets the spawn with no thrower");
+            this.check(this.gatedPotion.getOwner() == this.victim, "the server keeps the thrower");
+            this.check(this.launchShooter == this.victim.getBukkitEntity(), "ProjectileLaunchEvent names the thrower");
+            this.check(this.potionGoneTick > 0 && this.splashShooter == this.victim.getBukkitEntity(), "PotionSplashEvent names the thrower");
+        });
+        // A potion dropped behind the wall: the bystander now 25 blocks out in the open
+        this.after(1, "gated entities: a dropped potion behind the wall", () -> {
+            this.bystander.snapTo(this.spawn.getX() + 25.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 90.0F, 0.0F);
+            this.clearConnections();
+            this.gatedItem = this.dropItem(Items.POTION);
+            this.check(addPacket(this.victimConnection, this.gatedItem.getId()) != null, "the player who dropped it gets it at once");
+            this.check(addPacket(this.bystanderConnection, this.gatedItem.getId()) != null, "the bystander in the open 25 blocks away gets it at once");
+            this.check(addPacket(this.attackerConnection, this.gatedItem.getId()) == null, "the attacker behind the wall does not");
+        });
+        this.after(12, "gated entities: a dropped potion behind the wall (still hidden)", () -> {
+            this.check(addPacket(this.attackerConnection, this.gatedItem.getId()) == null, "still not sent to the attacker behind the wall");
+            this.wall(false);
+        });
+        this.after(5, "gated entities: a dropped potion behind the wall (wall gone)", () -> {
+            this.check(addPacket(this.attackerConnection, this.gatedItem.getId()) != null, "sent within 5 ticks of the wall coming down");
+            this.attackerConnection.sent.clear();
+            this.wall(true);
+        });
+        this.after(9, "gated entities: a dropped potion behind the wall (rebuilt, brief)", () ->
+            this.check(!removedId(this.attackerConnection, this.gatedItem.getId()), "not taken away within 9 ticks of losing sight"));
+        this.after(16, "gated entities: a dropped potion behind the wall (rebuilt)", () -> {
+            this.check(removedId(this.attackerConnection, this.gatedItem.getId()), "taken away after two failed tests in a row");
+            this.attackerConnection.sent.clear();
+            this.wall(false);
+        });
+        this.after(5, "gated entities: a dropped potion behind the wall (back in sight)", () -> {
+            this.check(addPacket(this.attackerConnection, this.gatedItem.getId()) != null, "sent again within 5 ticks of a line clearing");
+            this.check(!removedId(this.bystanderConnection, this.gatedItem.getId()), "never taken away from the bystander in the open");
+            this.gatedItem.discard();
+            this.wall(true);
+        });
+        this.after(1, "gated entities: an item not in the list is untouched", () -> {
+            this.clearConnections();
+            final ItemEntity bread = this.dropItem(Items.BREAD);
+            this.check(addPacket(this.attackerConnection, bread.getId()) != null && bread.revivalGate == null, "bread behind the wall is sent to the attacker at once");
+            bread.discard();
+        });
+        this.after(1, "gated entities: gate off sends a dropped potion as before", () -> {
+            this.revivalYml("perception-gate.enabled", false);
+            this.clearConnections();
+            final ItemEntity potion = this.dropItem(Items.POTION);
+            this.check(addPacket(this.attackerConnection, potion.getId()) != null && potion.revivalGate == null, "gate off: the potion behind the wall is sent to the attacker at once");
+            potion.discard();
+        });
+        this.after(1, "gated entities: cleanup", () -> {
+            this.check(gg.hcfrevival.revival.obfuscator.PerceptionGate.status().startsWith("Perception gate: off"), "/revival status: " + gg.hcfrevival.revival.obfuscator.PerceptionGate.status());
+            this.wall(false);
+            this.revivalYml("perception-gate.near-radius", 8.0);
+            this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+        });
+    }
+
+    // The victim throws a splash potion almost straight up from behind the wall; records, tick by tick, who gets it when
+    private void potionThrow(final String name, final boolean gate, final double up) {
+        this.after(1, "gated entities: thrown potion, " + name, () -> {
+            this.revivalYml("perception-gate.enabled", gate);
+            this.clearConnections();
+            java.util.Arrays.fill(this.potionSpawnTick, -1);
+            java.util.Arrays.fill(this.potionOwner, -1);
+            this.potionClearTick = -1;
+            this.potionGoneTick = -1;
+            this.launchShooter = null;
+            this.splashShooter = null;
+            this.gatedPotion = new ThrownSplashPotion(this.level, this.victim, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+            this.gatedPotion.setDeltaMovement(0.0, up, 0.02);
+            this.level.addFreshEntity(this.gatedPotion);
+            this.recordPotion(0);
+        });
+        for (int tick = 1; tick <= 70; tick++) {
+            final int elapsed = tick;
+            this.after(1, "gated entities: thrown potion, " + name + " (tick " + tick + ")", () -> this.recordPotion(elapsed));
+        }
+    }
+
+    private void recordPotion(final int tick) {
+        final RecordingConnection[] connections = {this.attackerConnection, this.victimConnection, this.bystanderConnection};
+        for (int i = 0; i < connections.length; i++) {
+            final ClientboundAddEntityPacket add = addPacket(connections[i], this.gatedPotion.getId());
+            if (this.potionSpawnTick[i] < 0 && add != null) {
+                this.potionSpawnTick[i] = tick;
+                this.potionOwner[i] = add.getData();
+            }
+        }
+        if (this.gatedPotion.isRemoved()) {
+            if (this.potionGoneTick < 0) {
+                this.potionGoneTick = tick;
+            }
+            return;
+        }
+        final var box = this.gatedPotion.getBoundingBox();
+        if (this.potionClearTick < 0 && LineOfSight.blockedAt(new LineOfSight.LevelOccluder().reset(this.level),
+            (box.minX + box.maxX) * 0.5, (box.minY + box.maxY) * 0.5, (box.minZ + box.maxZ) * 0.5,
+            this.attacker.getX(), this.attacker.getEyeY(), this.attacker.getZ()) < 0) {
+            this.potionClearTick = tick;
+        }
+    }
+
+    private String potionResult() {
+        return "spawn ticks attacker/thrower/bystander " + java.util.Arrays.toString(this.potionSpawnTick) + ", owners " + java.util.Arrays.toString(this.potionOwner)
+            + ", clear tick " + this.potionClearTick + ", gone tick " + this.potionGoneTick;
+    }
+
+    // A still item at the victim's feet, dropped by the victim, that nobody picks up
+    private ItemEntity dropItem(final Item item) {
+        final ItemEntity entity = new ItemEntity(this.level, this.victim.getX(), this.victim.getY(), this.victim.getZ(), new ItemStack(item));
+        entity.setThrower(this.victim);
+        entity.setPickUpDelay(32767);
+        entity.setDeltaMovement(Vec3.ZERO);
+        this.level.addFreshEntity(entity);
+        return entity;
+    }
+
+    private void clearConnections() {
+        this.attackerConnection.sent.clear();
+        this.victimConnection.sent.clear();
+        this.bystanderConnection.sent.clear();
+    }
+
+    private static ClientboundAddEntityPacket addPacket(final RecordingConnection connection, final int id) {
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundAddEntityPacket add && add.getId() == id) {
+                return add;
+            }
+            if (packet instanceof final ClientboundBundlePacket bundle) {
+                for (final Packet<?> sub : bundle.subPackets()) {
+                    if (sub instanceof final ClientboundAddEntityPacket add && add.getId() == id) {
+                        return add;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean removedId(final RecordingConnection connection, final int id) {
+        return connection.sent.stream().anyMatch(packet -> packet instanceof final ClientboundRemoveEntitiesPacket remove && remove.getEntityIds().contains(id));
     }
 
     // Places everyone and a potion on the ground 3 blocks beside the victim, then fires every gated event and checks the packets

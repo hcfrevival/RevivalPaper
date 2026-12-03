@@ -25,7 +25,8 @@ class PerceptionGateSettingsTest {
         final ConfigReader reader = reader("");
         final PerceptionGateSettings settings = PerceptionGateSettings.read(reader);
         assertEquals(new PerceptionGateSettings(false, 8.0, 24000, true, true, true, true, 6.0, true, 32.0, true,
-            Set.of(Identifier.parse("minecraft:potion"), Identifier.parse("minecraft:splash_potion"), Identifier.parse("minecraft:lingering_potion"))), settings);
+            Set.of(Identifier.parse("minecraft:potion"), Identifier.parse("minecraft:splash_potion"), Identifier.parse("minecraft:lingering_potion")),
+            true, true, true), settings);
         assertTrue(reader.problems().isEmpty());
         assertEquals(settings, RevivalSettings.DEFAULTS.perceptionGate());
         reader.config().options().copyDefaults(true);
@@ -36,6 +37,9 @@ class PerceptionGateSettingsTest {
         assertEquals("sound", saved.getString("perception-gate.unseen-splash"));
         assertEquals(32.0, saved.getDouble("perception-gate.max-event-distance"));
         assertEquals(3, saved.getStringList("perception-gate.dropped-items.items").size());
+        assertTrue(saved.getBoolean("perception-gate.entities.thrown-potions", false));
+        assertTrue(saved.getBoolean("perception-gate.entities.hide-unseen-thrower", false));
+        assertTrue(saved.getBoolean("perception-gate.entities.dropped-items", false));
     }
 
     @Test
@@ -55,8 +59,13 @@ class PerceptionGateSettingsTest {
               dropped-items:
                 enabled: false
                 items: [minecraft:golden_apple]
+              entities:
+                thrown-potions: false
+                hide-unseen-thrower: false
+                dropped-items: false
             """));
-        assertEquals(new PerceptionGateSettings(true, 4.0, 0, false, false, false, false, 3.5, false, 0.0, false, Set.of(Identifier.parse("minecraft:golden_apple"))), settings);
+        assertEquals(new PerceptionGateSettings(true, 4.0, 0, false, false, false, false, 3.5, false, 0.0, false, Set.of(Identifier.parse("minecraft:golden_apple")),
+            false, false, false), settings);
     }
 
     @Test

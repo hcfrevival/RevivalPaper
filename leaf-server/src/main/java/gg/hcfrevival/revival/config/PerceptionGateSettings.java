@@ -27,6 +27,9 @@ import net.minecraft.resources.Identifier;
  * @param maxEventDistance the totem pop and the splash particles are sent no farther than this; 0 is no cap
  * @param droppedItemsEnabled gate the pickup animation of the items in {@code droppedItems}
  * @param droppedItems item ids whose pickup animation is shown only to players who perceive the picker
+ * @param entityThrownPotions send a thrown splash or lingering potion only to players who saw it thrown or could see it
+ * @param entityHideUnseenThrower a thrown potion's spawn names its thrower only to players who could see the thrower
+ * @param entityDroppedItems send a dropped item in {@code droppedItems} only to players who could see it
  */
 public record PerceptionGateSettings(
     boolean enabled,
@@ -40,7 +43,10 @@ public record PerceptionGateSettings(
     boolean unseenSplashSound,
     double maxEventDistance,
     boolean droppedItemsEnabled,
-    Set<Identifier> droppedItems
+    Set<Identifier> droppedItems,
+    boolean entityThrownPotions,
+    boolean entityHideUnseenThrower,
+    boolean entityDroppedItems
 ) {
 
     static final String PATH = "perception-gate.";
@@ -74,7 +80,10 @@ public record PerceptionGateSettings(
             choice(reader, "unseen-splash", "sound", "none"),
             nonNegative(reader, "max-event-distance", 32.0),
             reader.getBoolean(PATH + "dropped-items.enabled", true),
-            Set.copyOf(items)
+            Set.copyOf(items),
+            reader.getBoolean(PATH + "entities.thrown-potions", true),
+            reader.getBoolean(PATH + "entities.hide-unseen-thrower", true),
+            reader.getBoolean(PATH + "entities.dropped-items", true)
         );
     }
 

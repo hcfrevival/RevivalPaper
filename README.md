@@ -53,7 +53,8 @@ call into plain Java under `gg.hcfrevival.revival`, where the logic is unit test
 | Player obfuscator | A sneaking or invisible player that another player could not see through blocks is not sent to that client at all, so ESP and x-ray cheats have nothing to draw. The tab list is untouched, and everyone else keeps vanilla tracking (nametags through walls included). Off by default. | `1011-Player-obfuscator` and paper `1002-Player-obfuscator` |
 | Jump knockback | Optional, off by default: a hit on a player who is in the air because they jumped has its push multiplied by the profile's `jump-horizontal`, so jumping into a fight no longer carries the jumper out of combo range. Players who were knocked up, are falling or are standing get the same knock as before. | `1012-Jump-knockback` |
 | Quiet equipment updates | With Paper's item obfuscation on (`anticheat.obfuscation.items.enable-item-obfuscation`), a player's equipment change that other players would receive as the exact bytes they already have (lost durability, a smaller stack) is no longer sent to them, so its timing doesn't give away what obfuscation hides. Real changes, including elytra durability that Paper's default keeps visible, are sent as before. On by default; no effect while item obfuscation is off. | `1013-Quiet-equipment-updates` |
-| Perception gate | Optional, off by default: a totem pop, eating and drinking, a thrown or splashing potion and a potion pickup are shown only to players who could see the player (or the splash) at that moment, by the same line-of-sight test as the player obfuscator. Everyone else who would hear it still hears the sound, from a point 2 to 6 blocks away, so it can't be traced to a player. Anyone who can see it gets exactly the packets they got before. | `1014-Perception-gate` |
+| Perception gate | Optional, off by default: a totem pop, eating and drinking, a thrown or splashing potion and a potion pickup are shown only to players who could see the player (or the splash) at that moment, by the same line-of-sight test as the player obfuscator. Everyone else who would hear it still hears the sound, from a nearby point that doesn't follow the player, so it can't be traced to them. Anyone who can see it gets exactly the packets they got before. | `1014-Perception-gate` |
+| Gated entities | With the perception gate on, a thrown potion and a dropped potion are sent only to players who could see them (a thrown potion as soon as it would come into view), and a thrown potion names its thrower only to players who could see the thrower. Anyone who can see them gets them as before. | `1015-Gated-entities` |
 
 Paper-side hooks are in `leaf-server/paper-patches/features/1000-RevivalPaper-config.patch` (the
 `--revival-settings` startup option, `/reload` support, branding that still passes Leaf brand checks) and
@@ -212,7 +213,28 @@ load.
 | `unseen-splash` | `sound` | `sound`: listeners who can't see a splash hear the glass break at the splash point. `none`: nothing. |
 | `max-event-distance` | `32.0` | The totem pop and splash particles go no farther than this (clients draw no particles past 32 blocks). `0` is no cap. |
 | `dropped-items.enabled` | `true` | Gate the pickup animation of the items below. |
-| `dropped-items.items` | `[minecraft:potion, minecraft:splash_potion, minecraft:lingering_potion]` | Items whose pickup is shown only to players who can see the picker. |
+| `dropped-items.items` | `[minecraft:potion, minecraft:splash_potion, minecraft:lingering_potion]` | Items whose pickup is shown only to players who can see the picker, and which `entities.dropped-items` gates. |
+| `entities.thrown-potions` | `true` | Send a thrown splash or lingering potion only to players who could see it (below). |
+| `entities.hide-unseen-thrower` | `true` | A thrown potion's spawn names its thrower only to players who could see the thrower. |
+| `entities.dropped-items` | `true` | Send a dropped item from `dropped-items.items` only to players who could see it (below). |
+
+With the gate on, the entities themselves are gated too, so a client isn't sent a potion it has no way to see:
+
+- **Thrown potions.** A thrown splash or lingering potion is sent, as soon as it is thrown, to the thrower, to players
+  who see everyone or are within `near-radius` of it, and to players who could see the thrower throw it. Everyone else
+  gets it once they have a line of sight to it, checked every 2 ticks and a little ahead of time: the potion is judged
+  by where it will be `player-obfuscator.lead-ticks` from now, so it appears before it clears a wall. Once sent, it
+  stays sent. Players who couldn't see the thrower get the potion without its thrower; the server, events and plugins
+  still see the real thrower.
+- **Dropped items.** An item from `dropped-items.items`, dropped by hand or on death, is sent to the player who dropped
+  it, to players who see everyone or are within `near-radius`, and to players with a line of sight to it, out to the
+  normal item tracking range. Players without one are checked every 4 ticks within 16 blocks and every 10 beyond. A
+  player it was sent to is checked every 10 ticks, and the item is taken away only after two failed checks in a row,
+  so it takes about half a second fully out of sight; it is sent again as soon as there is a line, judged from where
+  the player will be a few ticks ahead. Other items are untouched.
+
+These checks share `block-checks-per-tick`; out of budget, an entity not yet sent waits for the next check, and one
+already sent stays.
 
 ### Knockback profiles
 

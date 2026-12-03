@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Wed, 2 Dec 2026 21:18:40 -0800
+Subject: [PATCH] Gated entities
+
+With the perception gate on, a thrown splash or lingering potion and a
+dropped item from the gate's item list are paired by the entity tracker
+only with players who could see them, and a thrown potion's spawn names
+its thrower only to players who could see the thrower. Decisions run on
+the world thread when the entity starts being tracked and once per tick
+before the tracker; the tracker reads them through the player
+obfuscator's pairing check. The logic lives in
+gg.hcfrevival.revival.obfuscator; this patch only calls into it.
+
+diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
+index 3706f0b352c376d9573a656c2a74d9e862bcc06d..1b3efbafa09b7cecd89e6a94dd68aaf88636e94d 100644
+--- a/net/minecraft/server/level/ChunkMap.java
++++ b/net/minecraft/server/level/ChunkMap.java
+@@ -143,6 +143,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+     private final Long2ByteMap chunkTypeCache = new Long2ByteOpenHashMap();
+     // Paper - rewrite chunk system
+     public int serverViewDistance;
++    public final java.util.List<Entity> revivalGated = new java.util.ArrayList<>(); // Revival - Gated entities
+     public final WorldGenContext worldGenContext; // Paper - public
+ 
+     // CraftBukkit start - recursion-safe executor for Chunk loadCallback() and unloadCallback()
+@@ -1024,6 +1025,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+                 // note: the tick loop is OK when adding entities
+                 this.trackerEntities.add(entity);
+                 // Paper end - optimise entity tracker
++                gg.hcfrevival.revival.obfuscator.GatedEntities.track(entity, this.revivalGated); // Revival - Gated entities
+                 trackedEntity.updatePlayers(this.level.players());
+                 if (entity instanceof ServerPlayer player) {
+                     this.updatePlayerStatus(player, true);
+@@ -1097,6 +1099,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+     // Paper end - optimise entity tracker
+ 
+     protected void tick() {
++        gg.hcfrevival.revival.obfuscator.GatedEntities.tick(this.level, this.revivalGated); // Revival - Gated entities
+         // Leaf start - Multithreaded tracker
+         if (org.dreeam.leaf.config.modules.async.MultithreadedTracker.enabled) {
+             this.level.leaf$asyncTracker.tick(this.level, this.trackerEntities);
+diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
+index fdb9d357d3d5529341203cdd3f3185bedb5ce3e8..1eb80fe6e04f98e5be835116a0937989fca19dc3 100644
+--- a/net/minecraft/server/level/ServerEntity.java
++++ b/net/minecraft/server/level/ServerEntity.java
+@@ -359,7 +359,7 @@ public class ServerEntity {
+             // CraftBukkit end
+         }
+ 
+-        Packet<ClientGamePacketListener> packet = this.entity.getAddEntityPacket(this);
++        Packet<ClientGamePacketListener> packet = gg.hcfrevival.revival.obfuscator.GatedEntities.addPacket(this.entity, this.entity.getAddEntityPacket(this), player); // Revival - Gated entities
+         broadcast.accept(packet);
+         if (this.trackedDataValues != null) {
+             broadcast.accept(new ClientboundSetEntityDataPacket(this.entity.getId(), this.trackedDataValues));
+diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
+index 596dec179edd5067b316cb38aa5fe913309eb0bf..e820ea80b6adfba0eb6fcc737b39a6ce11b185ba 100644
+--- a/net/minecraft/world/entity/Entity.java
++++ b/net/minecraft/world/entity/Entity.java
+@@ -364,6 +364,7 @@ public abstract class Entity
+     public boolean persist = true;
+     public boolean visibleByDefault = true;
+     public boolean valid;
++    public gg.hcfrevival.revival.obfuscator.@org.jspecify.annotations.Nullable GatedEntity revivalGate; // Revival - Gated entities
+     public boolean inWorld = false;
+     public boolean generation;
+     public int maxAirTicks = this.getDefaultMaxAirSupply(); // CraftBukkit - SPIGOT-6907: re-implement LivingEntity#setMaximumAir()
