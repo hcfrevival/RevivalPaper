@@ -198,7 +198,7 @@ final class StatusReport {
         final KnockbackProfile profile = settings.knockbackProfile(name);
         final KnockbackProfile preset = KnockbackProfile.PRESETS.get(name);
         final String kind = preset == null ? "custom" : preset.equals(profile) ? "preset" : "preset, edited";
-        return name + " (" + kind + (profile == null ? "" : ", " + profile.motionModel().name().toLowerCase(Locale.ROOT).replace('_', '-') + " motion") + ")";
+        return name + " (" + kind + (profile == null ? "" : ", " + profile.values().get("motion-model") + " motion") + ")";
     }
 
     private static String weapons(final LegacyCombatSettings combat) {

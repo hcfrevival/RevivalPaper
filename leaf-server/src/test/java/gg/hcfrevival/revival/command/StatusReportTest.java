@@ -143,8 +143,9 @@ class StatusReportTest {
 
     @Test
     void knockbackProfileKind() throws Exception {
-        assertEquals("kohi (preset, " + KnockbackProfile.PRESETS.get("kohi").motionModel().name().toLowerCase(java.util.Locale.ROOT).replace('_', '-') + " motion)",
-            StatusReport.profile(RevivalSettings.DEFAULTS, "kohi"));
+        assertEquals("kohi (preset, " + KnockbackProfile.PRESETS.get("kohi").values().get("motion-model") + " motion)", StatusReport.profile(RevivalSettings.DEFAULTS, "kohi"));
+        final RevivalSettings vanilla = RevivalSettings.DEFAULTS.withProfile("legacy-1.7", KnockbackProfile.LEGACY_1_7.with("motion-model", "vanilla-1.7"));
+        assertEquals("legacy-1.7 (preset, edited, vanilla-1.7 motion)", StatusReport.profile(vanilla, "legacy-1.7"), "options read as their revival.yml names");
         final RevivalSettings edited = RevivalSettings.DEFAULTS.withProfile("kohi", KnockbackProfile.PRESETS.get("kohi").with("horizontal", "0.1"));
         assertTrue(StatusReport.profile(edited, "kohi").startsWith("kohi (preset, edited, "));
         final RevivalSettings custom = RevivalSettings.DEFAULTS.withProfile("mine", KnockbackProfile.LEGACY_1_7);
