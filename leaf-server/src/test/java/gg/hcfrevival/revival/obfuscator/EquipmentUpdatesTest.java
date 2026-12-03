@@ -1,5 +1,6 @@
 package gg.hcfrevival.revival.obfuscator;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -63,6 +64,20 @@ class EquipmentUpdatesTest {
             items.allModels = all;
             items.bindDataSanitizer();
         }
+    }
+
+    @Test
+    void comparisonsAndSkipsAreCountedForStatus() {
+        final long compared = EquipmentUpdates.compared();
+        final long skipped = EquipmentUpdates.skipped();
+        final ItemStack helmet = new ItemStack(Items.DIAMOND_HELMET);
+        assertTrue(skips(helmet, damaged(helmet, 1)));
+        assertFalse(skips(new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.IRON_HELMET)), "a different item is never encoded, so never counted");
+        final ItemStack glinting = new ItemStack(Items.DIAMOND_SWORD);
+        glinting.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        assertFalse(skips(new ItemStack(Items.DIAMOND_SWORD), glinting));
+        assertEquals(compared + 2, EquipmentUpdates.compared());
+        assertEquals(skipped + 1, EquipmentUpdates.skipped());
     }
 
     @Test

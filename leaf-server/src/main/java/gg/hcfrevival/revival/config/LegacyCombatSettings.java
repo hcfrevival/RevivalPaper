@@ -62,7 +62,7 @@ public record LegacyCombatSettings(
     static final List<String> DEFAULT_WEAPONS = List.of("#minecraft:swords");
 
     /** 1.7.10 ItemSword: 4 + ToolMaterial damage (0/1/2/3/0), plus the player's base 1. Copper and netherite follow their tier. */
-    static final Map<String, Double> DEFAULT_WEAPON_DAMAGE;
+    public static final Map<String, Double> DEFAULT_WEAPON_DAMAGE;
 
     static {
         final Map<String, Double> damage = new LinkedHashMap<>();

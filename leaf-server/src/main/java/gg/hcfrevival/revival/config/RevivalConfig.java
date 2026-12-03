@@ -53,6 +53,12 @@ public final class RevivalConfig {
 
     private static @Nullable File configFile;
     private static volatile @Nullable RevivalSettings settings;
+    // For /revival status: written by the load, reload and edit paths only, never on a hot path
+    private static volatile long loadedAtMillis;
+    private static volatile boolean reloaded;
+    private static volatile int loadProblems;
+    private static volatile long failedReloadAtMillis;
+    private static volatile long unsavedKnockbackSinceMillis;
 
     private RevivalConfig() {
     }
@@ -69,7 +75,9 @@ public final class RevivalConfig {
      */
     public static void init(final File file) throws IOException, InvalidConfigurationException {
         configFile = file;
-        settings = load(file).settings();
+        final Loaded loaded = load(file);
+        settings = loaded.settings();
+        loaded(loaded, false);
         gg.hcfrevival.revival.Revival.startApi();
     }
 
@@ -83,13 +91,16 @@ public final class RevivalConfig {
         try {
             final Loaded loaded = load(file);
             settings = loaded.settings();
+            loaded(loaded, true);
             return new Reload(true, loaded.problems());
         } catch (final InvalidConfigurationException e) {
             // The YAML error names the line and column; a stack trace adds nothing for the person fixing the file
             LOGGER.error("Could not reload {}; the previous settings are still live. {}", file, e.getMessage());
+            failedReloadAtMillis = System.currentTimeMillis();
             return new Reload(false, List.of());
         } catch (final IOException e) {
             LOGGER.error("Could not reload {}; the previous settings are still live", file, e);
+            failedReloadAtMillis = System.currentTimeMillis();
             return new Reload(false, List.of());
         }
     }
@@ -103,6 +114,9 @@ public final class RevivalConfig {
     public static synchronized void update(final UnaryOperator<RevivalSettings> edit) throws IOException {
         final RevivalSettings updated = edit.apply(settings());
         settings = updated;
+        if (unsavedKnockbackSinceMillis == 0L) {
+            unsavedKnockbackSinceMillis = System.currentTimeMillis(); // cleared by a successful save or a reload
+        }
         if (updated.knockbackAutosave()) {
             saveKnockback();
         }
@@ -128,6 +142,7 @@ public final class RevivalConfig {
         writeKnockback(yaml, settings());
         yaml.options().setHeader(HEADER);
         yaml.save(file);
+        unsavedKnockbackSinceMillis = 0L;
     }
 
     static void writeKnockback(final YamlConfiguration yaml, final RevivalSettings live) {
@@ -149,6 +164,19 @@ public final class RevivalConfig {
     public static void registerCommands() {
         RevivalCommand.registerPermissions();
         MinecraftServer.getServer().server.getCommandMap().register(RevivalCommand.LABEL, "RevivalPaper", new RevivalCommand());
+    }
+
+    private static void loaded(final Loaded loaded, final boolean reload) {
+        loadedAtMillis = System.currentTimeMillis();
+        reloaded = reload;
+        loadProblems = loaded.problems().size();
+        unsavedKnockbackSinceMillis = 0L; // the file's profiles are live again
+    }
+
+    /** What {@code /revival status} shows about revival.yml. Any thread. */
+    public static LoadInfo loadInfo() {
+        final File file = configFile;
+        return new LoadInfo(file == null ? null : file.getPath(), loadedAtMillis, reloaded, loadProblems, failedReloadAtMillis, unsavedKnockbackSinceMillis);
     }
 
     static Loaded load(final File file) throws IOException, InvalidConfigurationException {
@@ -201,6 +229,19 @@ public final class RevivalConfig {
 
     /** The outcome of {@link #reload()}: whether the new settings went live, and any values that fell back to defaults. */
     public record Reload(boolean loaded, List<String> problems) {
+    }
+
+    /**
+     * When revival.yml last went live, for {@code /revival status}. Times are epoch milliseconds, 0 for never.
+     *
+     * @param path the file, or null before startup loaded it
+     * @param loadedAtMillis when the live file was loaded
+     * @param reloaded whether that was {@code /revival reload} rather than startup
+     * @param problems values that fell back to their defaults in that load
+     * @param failedReloadAtMillis the last reload that was refused, leaving the previous settings live
+     * @param unsavedKnockbackSinceMillis the first {@code /revival kb} edit not yet written to the file
+     */
+    public record LoadInfo(@Nullable String path, long loadedAtMillis, boolean reloaded, int problems, long failedReloadAtMillis, long unsavedKnockbackSinceMillis) {
     }
 
     record Loaded(RevivalSettings settings, List<String> problems) {

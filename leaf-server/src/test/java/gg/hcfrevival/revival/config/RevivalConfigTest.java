@@ -79,6 +79,44 @@ class RevivalConfigTest {
     }
 
     @Test
+    void loadInfoTracksLoadsAndUnsavedKnockbackEdits() throws Exception {
+        RevivalConfig.init(this.file);
+        RevivalConfig.LoadInfo info = RevivalConfig.loadInfo();
+        assertEquals(this.file.getPath(), info.path());
+        assertTrue(info.loadedAtMillis() > 0L);
+        assertFalse(info.reloaded());
+        assertEquals(0L, info.unsavedKnockbackSinceMillis());
+
+        RevivalConfig.update(settings -> settings.withProfile("status-test", KnockbackProfile.LEGACY_1_7));
+        final long since = RevivalConfig.loadInfo().unsavedKnockbackSinceMillis();
+        assertTrue(since > 0L);
+        RevivalConfig.update(settings -> settings.withWorldProfile(ConfigReader.DEFAULT_WORLD, "kohi"));
+        assertEquals(since, RevivalConfig.loadInfo().unsavedKnockbackSinceMillis(), "the first unsaved edit's time stands");
+        RevivalConfig.saveKnockback();
+        assertEquals(0L, RevivalConfig.loadInfo().unsavedKnockbackSinceMillis());
+
+        RevivalConfig.update(settings -> settings.withWorldProfile(ConfigReader.DEFAULT_WORLD, "lunar"));
+        assertTrue(RevivalConfig.reload().loaded());
+        info = RevivalConfig.loadInfo();
+        assertTrue(info.reloaded());
+        assertEquals(0L, info.unsavedKnockbackSinceMillis(), "a reload drops the edits");
+        assertEquals(0, info.problems());
+    }
+
+    @Test
+    void refusedReloadIsRecorded() throws Exception {
+        RevivalConfig.init(this.file);
+        final long loaded = RevivalConfig.loadInfo().loadedAtMillis();
+        Files.writeString(this.file.toPath(), BROKEN);
+
+        assertFalse(RevivalConfig.reload().loaded());
+
+        final RevivalConfig.LoadInfo info = RevivalConfig.loadInfo();
+        assertEquals(loaded, info.loadedAtMillis(), "the live settings are still the startup ones");
+        assertTrue(info.failedReloadAtMillis() >= loaded);
+    }
+
+    @Test
     void reloadReportsValuesWithTheWrongType() throws Exception {
         Files.writeString(this.file.toPath(), "config-version: one\n");
         RevivalConfig.init(this.file);

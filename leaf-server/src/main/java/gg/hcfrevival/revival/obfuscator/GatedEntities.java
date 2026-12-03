@@ -110,6 +110,7 @@ public final class GatedEntities {
         if (n == 0) {
             return;
         }
+        PerceptionGate.state(tick).gatedEntities += n; // for /revival status
         final int start = Math.floorMod(tick, n);
         for (int kind = GatedEntity.THROWN_POTION; kind <= GatedEntity.DROPPED_ITEM; kind++) {
             for (int k = 0; k < n; k++) {

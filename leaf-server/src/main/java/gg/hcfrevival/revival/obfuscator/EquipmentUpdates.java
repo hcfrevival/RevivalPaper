@@ -23,6 +23,9 @@ import net.minecraft.world.item.ItemStack;
 public final class EquipmentUpdates {
 
     private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
+    // For /revival status: bumped only on the path that already encodes both stacks
+    private static final java.util.concurrent.atomic.AtomicLong COMPARED = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.atomic.AtomicLong SKIPPED = new java.util.concurrent.atomic.AtomicLong();
 
     private EquipmentUpdates() {
     }
@@ -42,7 +45,22 @@ public final class EquipmentUpdates {
             || previous.isEmpty() || current.isEmpty() || previous.getItem() != current.getItem()) {
             return false; // a different item, the common hotbar swap, never pays for encoding
         }
-        return sameBytes(registries, previous, current);
+        COMPARED.incrementAndGet();
+        final boolean same = sameBytes(registries, previous, current);
+        if (same) {
+            SKIPPED.incrementAndGet();
+        }
+        return same;
+    }
+
+    /** Same-item equipment changes compared byte for byte since start. Any thread. */
+    public static long compared() {
+        return COMPARED.get();
+    }
+
+    /** Equipment updates left out since start because other players already had the same bytes. Any thread. */
+    public static long skipped() {
+        return SKIPPED.get();
     }
 
     /** Whether both stacks encode to the same bytes as ClientboundSetEquipmentPacket writes them with full obfuscation. */

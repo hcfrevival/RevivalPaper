@@ -76,6 +76,12 @@ public final class PerceptionGate {
     static final int POOL_FROZEN = 1;
     static final int POOLS = 2;
     private static final AtomicLong[] POOL_RUNOUTS = {new AtomicLong(), new AtomicLong()};
+    /** Kinds of gated event, counted for /revival status. */
+    static final int EVENT_TOTEM = 0;
+    static final int EVENT_SOUND = 1;
+    static final int EVENT_SPLASH = 2;
+    static final int EVENT_PICKUP = 3;
+    static final int EVENTS = 4;
     // shortcut: every thread that ever used the gate keeps its State listed for /revival status; world threads are fixed, so this stays small
     private static final Queue<State> STATES = new ConcurrentLinkedQueue<>();
     private static final ThreadLocal<State> STATE = ThreadLocal.withInitial(() -> {
@@ -214,6 +220,8 @@ public final class PerceptionGate {
         if (!gate.enabled() || !gate.totemPop()) {
             return false;
         }
+        final State stats = state(MinecraftServer.currentTick);
+        stats.events[EVENT_TOTEM]++;
         final ClientboundEntityEventPacket pop = new ClientboundEntityEventPacket(player, EntityEvent.PROTECTED_FROM_DEATH);
         player.connection.send(pop);
         final ChunkMap.TrackedEntity tracked = player.moonrise$getTrackedEntity();
@@ -228,7 +236,7 @@ public final class PerceptionGate {
                 continue;
             }
             final double distanceSq = viewer.distanceToSqr(player);
-            if (tracked != null && distanceSq <= maxSq && tracked.seenBy.contains(viewer.connection) && perceives(viewer, player)) {
+            if (tracked != null && distanceSq <= maxSq && tracked.seenBy.contains(viewer.connection) && stats.decided(perceives(viewer, player))) {
                 viewer.connection.send(pop);
             } else if (gate.blurUnseenSounds() && distanceSq < range * range && viewer.getBukkitEntity().canSee(player.getBukkitEntity())) {
                 sendBlurred(viewer, player.getId(), player.getX(), player.getY(), player.getZ(), range, sound, player.getSoundSource(), 1.0F, 1.0F, seed, gate);
@@ -273,6 +281,8 @@ public final class PerceptionGate {
         if (!gate.enabled() || !gate.thrownPotions() || !(potion.level() instanceof final ServerLevel level)) {
             return false;
         }
+        final State stats = state(MinecraftServer.currentTick);
+        stats.events[EVENT_SPLASH]++;
         final BlockPos pos = potion.blockPosition();
         final Entity owner = potion.getOwner();
         final ClientboundLevelEventPacket event = new ClientboundLevelEventPacket(type, pos, data, false);
@@ -294,7 +304,7 @@ public final class PerceptionGate {
                 continue;
             }
             final double distanceSq = viewer.distanceToSqr(x, y, z);
-            if (distanceSq <= maxSq && perceivesSplash(viewer, potion.getId(), owner, x, y, z, settings)) {
+            if (distanceSq <= maxSq && stats.decided(perceivesSplash(viewer, potion.getId(), owner, x, y, z, settings))) {
                 viewer.connection.send(event);
             } else if (gate.unseenSplashSound() && distanceSq < range * range) {
                 // What the client plays for the event: LevelEventHandler, the splash block's centre, volume 1, pitch 0.9 to 1
@@ -316,12 +326,14 @@ public final class PerceptionGate {
         if (!gate.enabled() || !gate.droppedItemsEnabled() || !gate.droppedItems().contains(BuiltInRegistries.ITEM.getKey(type(item.getItem())))) {
             return false;
         }
+        final State stats = state(MinecraftServer.currentTick);
+        stats.events[EVENT_PICKUP]++;
         final ChunkMap.TrackedEntity tracked = item.moonrise$getTrackedEntity();
         if (tracked != null) {
             final ClientboundTakeItemEntityPacket packet = new ClientboundTakeItemEntityPacket(item.getId(), player.getId(), count);
             for (final ServerPlayerConnection connection : tracked.seenBy()) {
                 final ServerPlayer viewer = connection.getPlayer();
-                if (viewer == player || perceives(viewer, player)) {
+                if (viewer == player || stats.decided(perceives(viewer, player))) {
                     connection.send(packet);
                 }
             }
@@ -346,6 +358,8 @@ public final class PerceptionGate {
                                   final Holder<SoundEvent> sound, final SoundSource category, final float volume, final float pitch, final PerceptionGateSettings gate) {
         final double range = sound.value().getRange(volume);
         final long seed = ThreadLocalRandom.current().nextLong();
+        final State stats = state(MinecraftServer.currentTick);
+        stats.events[EVENT_SOUND]++;
         ClientboundSoundPacket exact = null;
         final List<ServerPlayer> players = level.players();
         for (int i = 0; i < players.size(); i++) {
@@ -359,7 +373,7 @@ public final class PerceptionGate {
             if (dx * dx + dy * dy + dz * dz >= range * range) {
                 continue;
             }
-            if (perceives(listener, source)) {
+            if (stats.decided(perceives(listener, source))) {
                 if (exact == null) {
                     exact = new ClientboundSoundPacket(sound, category, x, y, z, volume, pitch, seed);
                 }
@@ -428,18 +442,31 @@ public final class PerceptionGate {
 
     // Status ------------------------------------------------------------------------------------------------------
 
-    /** The {@code /revival status} line. Any thread; the counters are read without locking. */
-    public static String status() {
+    /**
+     * The gate's load for {@code /revival status}, summed over every world thread. Any thread: the counters are
+     * plain fields read without locking, which is fine for a display, and nothing is tested.
+     */
+    public static Stats stats() {
         final int last = MinecraftServer.currentTick - 1;
-        long tests = 0;
-        long lookups = 0;
-        final long[] poolTests = new long[POOLS];
-        final long[] poolLookups = new long[POOLS];
-        long frozenPairs = 0;
+        int tests = 0;
+        int lookups = 0;
+        final int[] poolTests = new int[POOLS];
+        final int[] poolLookups = new int[POOLS];
+        int frozenPairs = 0;
+        int gatedEntities = 0;
+        final long[] events = new long[EVENTS];
+        long decisions = 0;
+        long hidden = 0;
         for (final State state : STATES) {
+            for (int kind = 0; kind < EVENTS; kind++) {
+                events[kind] += state.events[kind];
+            }
+            decisions += state.decisions;
+            hidden += state.hidden;
             final boolean current = state.tick == last;
             if (current || state.lastTick == last) {
                 frozenPairs += current ? state.frozenPairs : state.lastFrozenPairs;
+                gatedEntities += current ? state.gatedEntities : state.lastGatedEntities;
                 tests += current ? state.tests : state.lastTests;
                 lookups += current ? state.lookups : state.lastLookups;
                 for (int pool = 0; pool < POOLS; pool++) {
@@ -448,11 +475,35 @@ public final class PerceptionGate {
                 }
             }
         }
-        return "Perception gate: " + (Revival.settings().perceptionGate().enabled() ? "on" : "off") + "; last tick " + tests + " line-of-sight tests, "
-            + lookups + " block lookups; block budget ran out " + BUDGET_RUNOUTS.get() + " times since start; gated entities: last tick "
-            + poolTests[POOL_ENTITIES] + " tests, " + poolLookups[POOL_ENTITIES] + " block lookups, their cap ran out " + POOL_RUNOUTS[POOL_ENTITIES].get() + " times"
-            + "; frozen view: " + frozenPairs + " frozen pairs, last tick " + poolTests[POOL_FROZEN] + " tests, " + poolLookups[POOL_FROZEN]
-            + " block lookups, its cap ran out " + POOL_RUNOUTS[POOL_FROZEN].get() + " times";
+        return new Stats(tests, lookups, BUDGET_RUNOUTS.get(), events[EVENT_TOTEM], events[EVENT_SOUND], events[EVENT_SPLASH], events[EVENT_PICKUP], decisions, hidden,
+            gatedEntities, poolTests[POOL_ENTITIES], poolLookups[POOL_ENTITIES], POOL_RUNOUTS[POOL_ENTITIES].get(),
+            frozenPairs, poolTests[POOL_FROZEN], poolLookups[POOL_FROZEN], POOL_RUNOUTS[POOL_FROZEN].get());
+    }
+
+    /**
+     * What the gate did. "Last tick" values are the last completed tick on each world thread, summed.
+     *
+     * @param tests line-of-sight tests last tick, every pool included
+     * @param lookups block lookups last tick, every pool included
+     * @param budgetRunouts times since start {@code block-checks-per-tick} ran out
+     * @param totemPops totem pops the gate handled since start
+     * @param sounds eating, drinking, burp and potion-throw sounds the gate handled since start
+     * @param splashes potion splashes the gate handled since start
+     * @param pickups gated item pickups the gate handled since start
+     * @param decisions per-viewer decisions for those events since start
+     * @param hidden decisions where the viewer did not perceive the source, and got the blurred or no version
+     * @param gatedEntities thrown potions and dropped items tracked by the gate last tick
+     * @param entityTests gated-entity tests last tick
+     * @param entityLookups gated-entity block lookups last tick
+     * @param entityRunouts times since start {@code entities.block-checks-per-tick} ran out
+     * @param frozenPairs (player, viewer) pairs frozen view held back last tick
+     * @param frozenTests frozen-view retests last tick
+     * @param frozenLookups frozen-view block lookups last tick
+     * @param frozenRunouts times since start {@code frozen-view.block-checks-per-tick} ran out
+     */
+    public record Stats(int tests, int lookups, long budgetRunouts, long totemPops, long sounds, long splashes, long pickups, long decisions, long hidden,
+                        int gatedEntities, int entityTests, int entityLookups, long entityRunouts,
+                        int frozenPairs, int frozenTests, int frozenLookups, long frozenRunouts) {
     }
 
     /** One world thread's cache, budget and scratch space for the current tick. */
@@ -471,6 +522,12 @@ public final class PerceptionGate {
         final int[] lastPoolLookups = new int[POOLS];
         int frozenPairs;
         int lastFrozenPairs;
+        int gatedEntities;
+        int lastGatedEntities;
+        /** Since start: gated events by kind, and the per-viewer decisions for them. */
+        final long[] events = new long[EVENTS];
+        long decisions;
+        long hidden;
         /** (source, viewer) to {@link #PERCEIVED} or {@link #HIDDEN}, this tick. */
         final Long2ByteOpenHashMap seen = new Long2ByteOpenHashMap();
         /** Hashed (block, viewer) to {@link #PERCEIVED} or {@link #HIDDEN}, this tick. */
@@ -492,6 +549,8 @@ public final class PerceptionGate {
                 java.util.Arrays.fill(this.poolLookups, 0);
                 this.lastFrozenPairs = this.frozenPairs;
                 this.frozenPairs = 0;
+                this.lastGatedEntities = this.gatedEntities;
+                this.gatedEntities = 0;
                 if (!this.seen.isEmpty()) {
                     this.seen.clear();
                 }
@@ -545,6 +604,15 @@ public final class PerceptionGate {
             final byte answer = visible ? PERCEIVED : HIDDEN;
             cache.put(key, answer);
             return answer;
+        }
+
+        /** Counts one viewer's answer for a gated event, for /revival status, and returns it. */
+        boolean decided(final boolean perceived) {
+            this.decisions++;
+            if (!perceived) {
+                this.hidden++;
+            }
+            return perceived;
         }
 
         /** Records a line-of-sight test that cost {@code lookups} block lookups, and returns its answer. */
