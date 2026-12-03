@@ -119,7 +119,31 @@ public final class PerceptionGate {
         return state.record(key, visible, occluder.lookups);
     }
 
-    private static boolean seesEveryone(final ServerPlayer viewer) {
+    /**
+     * A line-of-sight test from the viewer to an entity's box, on this tick's shared budget: {@link #PERCEIVED} or
+     * {@link #HIDDEN}, or {@link #TEST} when the budget has run out and there is no answer. The caller handles the
+     * viewers who need no test.
+     */
+    static byte testBox(final ServerPlayer viewer, final Entity entity, final double minX, final double minY, final double minZ, final double maxX, final double maxY, final double maxZ,
+                        final RevivalSettings settings) {
+        final int tick = MinecraftServer.currentTick;
+        final State state = state(tick);
+        final long key = key(entity.getId(), viewer.getId());
+        final byte cached = state.seen.get(key);
+        if (cached != TEST) {
+            return cached;
+        }
+        final int budget = settings.perceptionGate().blockChecksPerTick();
+        if (budget > 0 && state.lookups >= budget) {
+            BUDGET_RUNOUTS.incrementAndGet();
+            return TEST;
+        }
+        final LineOfSight.LevelOccluder occluder = state.occluder.reset((ServerLevel) entity.level());
+        final boolean visible = PlayerObfuscator.visible(occluder, minX, minY, minZ, maxX, maxY, maxZ, viewer, settings.playerObfuscator(), tick, state.ends);
+        return state.record(key, visible, occluder.lookups) ? PERCEIVED : HIDDEN;
+    }
+
+    static boolean seesEveryone(final ServerPlayer viewer) {
         return PlayerObfuscator.seesEveryone(viewer.gameMode(), viewer.revivalObfuscator.bypass);
     }
 

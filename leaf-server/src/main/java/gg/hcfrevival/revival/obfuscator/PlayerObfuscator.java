@@ -36,9 +36,16 @@ public final class PlayerObfuscator {
     private PlayerObfuscator() {
     }
 
-    /** Whether the tracker may pair the viewer with this entity. Any thread: one volatile read. */
+    /**
+     * Whether the tracker may pair the viewer with this entity: a player the obfuscator withholds, or an entity the
+     * perception gate does ({@link GatedEntities}), is not. Any thread: a field read and at most one volatile read.
+     */
     public static boolean canSee(final ServerPlayer viewer, final Entity tracked) {
-        return !(tracked instanceof ServerPlayer target) || !target.revivalObfuscator.hides(viewer.getId());
+        if (tracked instanceof final ServerPlayer target) {
+            return !target.revivalObfuscator.hides(viewer.getId());
+        }
+        final GatedEntity gate = tracked.revivalGate;
+        return gate == null || gate.pairs(viewer.getId());
     }
 
     /** Once per tick, on the player's world thread, from {@code ServerPlayer.tick()}. */
