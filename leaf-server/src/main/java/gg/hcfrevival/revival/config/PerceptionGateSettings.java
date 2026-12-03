@@ -13,8 +13,8 @@ import net.minecraft.resources.Identifier;
  *
  * @param enabled whether the gate runs; off, every event is sent exactly as before
  * @param nearRadius viewers this close to the source always perceive it, without a line-of-sight test
- * @param blockChecksPerTick block lookups the gate may spend per tick on each world thread; past it, viewers beyond
- *     {@code nearRadius} are treated as not perceiving. 0 is no limit
+ * @param blockChecksPerTick block lookups the gate may spend per tick on each world thread; past it there is no test
+ *     and viewers are treated as perceiving. 0 is no limit
  * @param totemPop gate the totem-of-undying pop
  * @param consumeSounds gate every eating and drinking sound and every burp a player makes
  * @param thrownPotions gate the throw sound and the splash of splash and lingering potions

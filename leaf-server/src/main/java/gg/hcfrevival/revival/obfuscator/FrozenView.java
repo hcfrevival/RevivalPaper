@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
@@ -48,6 +47,9 @@ import org.jspecify.annotations.Nullable;
  *   <li>A frozen viewer is retested every 2 ticks within 16 blocks, every 4 within 32 and every 10 beyond (twice that
  *       when only particles are frozen), at once after either player teleports, and never beyond {@code max-distance}.
  *       On the first clear test it gets the real values as ordinary packets.</li>
+ *   <li>A test that has no budget left counts as seeing: the viewer gets the real values, and nobody stays frozen on
+ *       an old answer.</li>
+ *   <li>A hand swap goes out as two hand changes, not as the swap event every tracker would get.</li>
  *   <li>A newly paired viewer who can't see the player gets neutral values: no listed hand items, no using bits, no
  *       particles.</li>
  * </ul>
@@ -83,8 +85,6 @@ public final class FrozenView {
     /** Moving farther than this in one tick counts as a teleport. */
     private static final double TELEPORT_SQ = 8.0 * 8.0;
 
-    /** Levels that have state to release when frozen view is turned off. */
-    private static final Set<ServerLevel> LEVELS = ConcurrentHashMap.newKeySet();
     private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
 
     private FrozenView() {
@@ -111,16 +111,13 @@ public final class FrozenView {
     public static void tick(final ServerLevel level) {
         final RevivalSettings settings = Revival.settings();
         final FrozenViewSettings view = active(settings);
+        final List<ServerPlayer> players = level.players();
         if (view == null) {
-            if (!LEVELS.isEmpty() && LEVELS.remove(level)) {
-                final List<ServerPlayer> players = level.players();
-                for (int i = 0; i < players.size(); i++) {
-                    release(players.get(i));
-                }
+            for (int i = 0; i < players.size(); i++) {
+                release(players.get(i), true); // nothing to do for a player with no state
             }
             return;
         }
-        final List<ServerPlayer> players = level.players();
         if (players.isEmpty()) {
             return;
         }
@@ -129,7 +126,7 @@ public final class FrozenView {
             final ServerPlayer player = players.get(i);
             final Target target = player.revivalObfuscator.frozen;
             if (!player.isAlive() || player.isRemoved()) {
-                release(player);
+                release(player, false);
             } else if (target == null || target.level != level) {
                 target(player, level);
             } else {
@@ -178,26 +175,23 @@ public final class FrozenView {
                     continue;
                 }
                 if (distanceSq > maxSq) {
-                    pair.pending = false; // not retested beyond max-distance
-                    continue;
+                    continue; // not retested beyond max-distance
                 }
-                final int tier = pair.pending ? 0 : 1 + tier(distanceSq);
                 final Target viewerTarget = viewer.revivalObfuscator.frozen;
-                if (pair.pending || target.teleported || viewerTarget != null && viewerTarget.teleported
+                if (target.teleported || viewerTarget != null && viewerTarget.teleported
                     || due(tick, viewer.getId(), interval(distanceSq, pair.mask == PARTICLES))) {
-                    scratch.due[tier].add(pair);
+                    scratch.due[tier(distanceSq)].add(pair);
                 }
             }
             frozen += target.pairs.size();
         }
-        // Pending pairs first, then nearest first, so a short budget is spent where a line opens soonest
+        // Nearest first: when the budget is short, it is the far pairs that are caught up without a test
         for (int tier = 0; tier < scratch.due.length; tier++) {
             final ObjectArrayList<Viewer> due = scratch.due[tier];
             for (int k = 0; k < due.size(); k++) {
                 final Viewer pair = due.get(k);
                 final byte answer = PerceptionGate.testPlayer(pair.viewer, pair.target.player, settings, PerceptionGate.POOL_FROZEN, view.blockChecksPerTick());
-                pair.pending = answer == PerceptionGate.TEST;
-                if (answer == PerceptionGate.PERCEIVED) {
+                if (answer != PerceptionGate.HIDDEN) { // seen, or out of budget: never left frozen on an old answer
                     catchUp(pair.target, pair, pair.mask);
                     pair.target.pairs.remove(pair.viewer.getId());
                     frozen--;
@@ -206,6 +200,15 @@ public final class FrozenView {
             due.clear();
         }
         PerceptionGate.state(tick).frozenPairs += frozen;
+    }
+
+    /**
+     * From {@code LivingEntity.handleHandSwap}: whether a hand swap goes out as two hand changes through
+     * {@link #sendEquipment}. Vanilla's swap event reaches every tracker, frozen or not, and skips the equipment
+     * change this class keeps its record of the hands from. Entity's world thread.
+     */
+    public static boolean sendsSwapAsSlots(final LivingEntity entity) {
+        return entity instanceof ServerPlayer && active(Revival.settings()) != null;
     }
 
     /**
@@ -301,11 +304,8 @@ public final class FrozenView {
                     pair.mask &= ~slotBit;
                 }
             }
-            if (pair != null) {
-                pair.pending |= answer == PerceptionGate.TEST;
-                if (pair.mask == 0) {
-                    target.pairs.remove(viewer.getId());
-                }
+            if (pair != null && pair.mask == 0) {
+                target.pairs.remove(viewer.getId());
             }
             if (withheld == 0) {
                 connection.send(packets[0]);
@@ -361,7 +361,6 @@ public final class FrozenView {
         if (mask != 0) {
             final Viewer pair = new Viewer(target, viewer);
             pair.mask = mask;
-            pair.pending = answer == PerceptionGate.TEST;
             target.pairs.put(viewer.getId(), pair);
         }
         final List<SynchedEntityData.DataValue<?>> result = new ArrayList<>(values == null ? 3 : values.size() + 1);
@@ -449,7 +448,8 @@ public final class FrozenView {
     /**
      * Whether the viewer can see the player: {@link PerceptionGate#PERCEIVED} when it sees everyone or is within
      * {@code near-radius}, {@link PerceptionGate#HIDDEN} beyond {@code max-distance}, otherwise the perception gate's
-     * line-of-sight test on frozen view's cap ({@link PerceptionGate#TEST} when out of budget).
+     * line-of-sight test on frozen view's cap. Out of budget is {@link PerceptionGate#PERCEIVED}: nothing is frozen
+     * without a test.
      */
     private static byte decide(final ServerPlayer viewer, final ServerPlayer player, final FrozenViewSettings view, final RevivalSettings settings) {
         if (PerceptionGate.seesEveryone(viewer)) {
@@ -463,7 +463,8 @@ public final class FrozenView {
         if (distanceSq > maxDistanceSq(view)) {
             return PerceptionGate.HIDDEN;
         }
-        return PerceptionGate.testPlayer(viewer, player, settings, PerceptionGate.POOL_FROZEN, view.blockChecksPerTick());
+        return PerceptionGate.testPlayer(viewer, player, settings, PerceptionGate.POOL_FROZEN, view.blockChecksPerTick()) == PerceptionGate.HIDDEN
+            ? PerceptionGate.HIDDEN : PerceptionGate.PERCEIVED;
     }
 
     /** {@link #decide}'s exits that need no test: {@link PerceptionGate#PERCEIVED}, else {@link PerceptionGate#HIDDEN}. */
@@ -477,7 +478,6 @@ public final class FrozenView {
     private static Target target(final ServerPlayer player, final ServerLevel level) {
         final Target target = new Target(player, level);
         player.revivalObfuscator.frozen = target;
-        LEVELS.add(level);
         final ClientboundSetEntityDataPacket baseline = new ClientboundSetEntityDataPacket(player.getId(), List.of(
             SynchedEntityData.DataValue.create(Data.FLAGS, target.flags),
             SynchedEntityData.DataValue.create(Data.PARTICLES, target.particles),
@@ -486,8 +486,8 @@ public final class FrozenView {
         return target;
     }
 
-    /** Catches every frozen viewer up and forgets the player's state. */
-    private static void release(final ServerPlayer player) {
+    /** Catches every frozen viewer up and forgets the player's state. {@code off}: frozen view was turned off. */
+    private static void release(final ServerPlayer player, final boolean off) {
         final Target target = player.revivalObfuscator.frozen;
         if (target == null) {
             return;
@@ -499,8 +499,15 @@ public final class FrozenView {
             }
         }
         target.pairs.clear();
-        // Changes since the last tick were taken out of the dirty flush
         final SynchedEntityData data = player.getEntityData();
+        if (off) {
+            // The tracker's own flush is back: it sends these, and refreshes the values it pairs new viewers with
+            data.markDirty(Data.FLAGS);
+            data.markDirty(Data.PARTICLES);
+            data.markDirty(Data.AMBIENCE);
+            return;
+        }
+        // Changes since the last tick were taken out of the dirty flush
         broadcast(player, new ClientboundSetEntityDataPacket(player.getId(), List.of(
             SynchedEntityData.DataValue.create(Data.FLAGS, data.get(Data.FLAGS)),
             SynchedEntityData.DataValue.create(Data.PARTICLES, data.get(Data.PARTICLES)),
@@ -597,7 +604,6 @@ public final class FrozenView {
                         pair.ambient = target.ambient;
                     }
                     pair.mask = (pair.mask | freeze) & ~unfreeze;
-                    pair.pending |= answer == PerceptionGate.TEST;
                     if (pair.mask == 0) {
                         target.pairs.remove(viewer.getId());
                     }
@@ -697,8 +703,6 @@ public final class FrozenView {
         final Target target;
         final ServerPlayer viewer;
         int mask;
-        /** Out of budget at the last test: retested first on the next tick. */
-        boolean pending;
         byte using;
         List<ParticleOptions> particles = List.of();
         boolean ambient;
@@ -725,9 +729,9 @@ public final class FrozenView {
 
     private static final class Scratch {
 
-        /** Pairs due a test this tick: pending, then the near, middle and far tiers. */
+        /** Pairs due a test this tick: the near, middle and far tiers. */
         @SuppressWarnings("unchecked")
-        final ObjectArrayList<Viewer>[] due = new ObjectArrayList[] {new ObjectArrayList<>(), new ObjectArrayList<>(), new ObjectArrayList<>(), new ObjectArrayList<>()};
+        final ObjectArrayList<Viewer>[] due = new ObjectArrayList[] {new ObjectArrayList<>(), new ObjectArrayList<>(), new ObjectArrayList<>()};
         /** An equipment change's packets by the hand slots left out. */
         final ClientboundSetEquipmentPacket[] equipment = new ClientboundSetEquipmentPacket[HANDS + 1];
     }

@@ -37,13 +37,20 @@ class PerceptionGateTest {
     }
 
     @Test
-    void outOfBudgetFailsClosedAndIsCounted() {
+    void outOfBudgetIsShownAndCounted() {
         final PerceptionGate.State state = fresh(1);
         state.record(PerceptionGate.key(1, 2), true, 10);
         final long before = PerceptionGate.budgetRunouts();
-        assertEquals(PerceptionGate.HIDDEN, state.precheck(KEY, false, false, 400.0, NEAR, 10));
+        assertEquals(PerceptionGate.PERCEIVED, state.precheck(KEY, false, false, 400.0, NEAR, 10), "no test, so the real event is sent");
         assertEquals(before + 1, PerceptionGate.budgetRunouts());
-        assertEquals(PerceptionGate.HIDDEN, state.precheck(KEY, false, false, 400.0, NEAR, 0), "cached for the rest of the tick");
+        assertEquals(PerceptionGate.TEST, state.precheck(KEY, false, false, 400.0, NEAR, 0), "a guess is never cached as an answer");
+    }
+
+    @Test
+    void aSplashDoesNotShareTheFlyingPotionsAnswer() {
+        final PerceptionGate.State state = fresh(1);
+        state.count(state.seen, PerceptionGate.key(7, 3), false, PerceptionGate.POOL_ENTITIES, 5); // the potion's box, hidden
+        assertEquals(PerceptionGate.TEST, state.precheck(PerceptionGate.splashKey(7, 3), false, false, 400.0, NEAR, 0), "the cloud is a bigger box and gets its own test");
     }
 
     @Test

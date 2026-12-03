@@ -41,7 +41,8 @@ import org.jspecify.annotations.Nullable;
  * <ul>
  *   <li>A viewer perceives a source when it is the source, sees everyone (creative, spectator or the obfuscator's
  *       bypass permission), is within {@code near-radius}, or has a line of sight sampled exactly as the player
- *       obfuscator samples it. Past the per-tick block budget, a viewer beyond {@code near-radius} does not.</li>
+ *       obfuscator samples it. Past the per-tick block budget there is no test and the viewer perceives too, so
+ *       nobody is left without the real event for lack of budget.</li>
  *   <li>A viewer who perceives the source gets exactly the packets it always did.</li>
  *   <li>A listener who doesn't still hears the sound, from a point in the same cell of a grid that is different for
  *       every source, listener and 10 seconds, so the point doesn't follow the player and can't be traced to one.</li>
@@ -113,7 +114,7 @@ public final class PerceptionGate {
         final PerceptionGateSettings gate = settings.perceptionGate();
         final int tick = MinecraftServer.currentTick;
         final State state = state(tick);
-        final long key = key(potionId, viewer.getId());
+        final long key = splashKey(potionId, viewer.getId());
         final byte pre = state.precheck(key, viewer == owner, seesEveryone(viewer), viewer.distanceToSqr(x, y, z), gate.nearRadius(), gate.blockChecksPerTick());
         if (pre != TEST) {
             return pre == PERCEIVED;
@@ -127,8 +128,8 @@ public final class PerceptionGate {
     /**
      * A line-of-sight test from the viewer to an entity's box, cached for the tick per (entity, viewer), on the shared
      * budget and the {@code pool}'s own {@code cap} of block lookups (0 is no cap): {@link #PERCEIVED} or
-     * {@link #HIDDEN}, or {@link #TEST} when either has run out and there is no answer. The caller handles the viewers
-     * who need no test.
+     * {@link #HIDDEN}, or {@link #TEST} when either has run out and there is no answer, which the caller treats as
+     * seeing. The caller handles the viewers who need no test.
      */
     static byte testBox(final ServerPlayer viewer, final Entity entity, final double minX, final double minY, final double minZ, final double maxX, final double maxY, final double maxZ,
                         final RevivalSettings settings, final int pool, final int cap) {
@@ -187,6 +188,11 @@ public final class PerceptionGate {
 
     static long key(final int sourceId, final int viewerId) {
         return ((long) sourceId << 32) | (viewerId & 0xFFFFFFFFL);
+    }
+
+    /** A splash's cache key: entity ids are positive, so it is never the flying potion's own ({@link #testBox}), which answers for a smaller box. */
+    static long splashKey(final int potionId, final int viewerId) {
+        return key(-potionId, viewerId);
     }
 
     static State state(final int tick) {
@@ -499,7 +505,8 @@ public final class PerceptionGate {
 
         /**
          * The answer without a line-of-sight test, in order: the source itself, a viewer who sees everyone and a viewer
-         * within {@code nearRadius} perceive; a cached answer stands; out of budget does not perceive. Otherwise {@link #TEST}.
+         * within {@code nearRadius} perceive; a cached answer stands; out of budget perceives too (and isn't cached),
+         * so nobody is left without the real event for lack of a test. Otherwise {@link #TEST}.
          */
         byte precheck(final long key, final boolean self, final boolean seesEveryone, final double distanceSq, final double nearRadius, final int budget) {
             if (self || seesEveryone || distanceSq <= nearRadius * nearRadius) {
@@ -511,8 +518,7 @@ public final class PerceptionGate {
             }
             if (budget > 0 && this.lookups >= budget) {
                 BUDGET_RUNOUTS.incrementAndGet();
-                this.seen.put(key, HIDDEN);
-                return HIDDEN;
+                return PERCEIVED;
             }
             return TEST;
         }
