@@ -254,7 +254,7 @@ index 039fc3ced4e06a97346264b52375ddd298fb8422..8619679be2e983c92129e8121d9628c8
              player.getInventory().removeItem(projectile);
          }
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index 9e164a54a0713268e99f4a0696b8699a4873a500..4007fb9305078949ad194cd29c386049e28690fc 100644
+index 4acabc74bf74a85c769dbe0d0569a96ce7e02f7b..78d7cf1c6c6f422129edd364a98593398f9cd8cc 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
 @@ -172,6 +172,7 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl

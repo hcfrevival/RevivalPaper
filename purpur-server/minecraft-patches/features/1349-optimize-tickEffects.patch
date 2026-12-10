@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hayanesuru <hayanesuru@outlook.jp>
+Date: Sat, 30 Aug 2025 20:30:37 +0900
+Subject: [PATCH] optimize tickEffects
+
+
+diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
+index 00017346aeb488de0f3b6db42c34ddbed2c05459..3dfea4168ec8b5beff1da74bca263e30b92e9d74 100644
+--- a/net/minecraft/world/entity/LivingEntity.java
++++ b/net/minecraft/world/entity/LivingEntity.java
+@@ -952,6 +952,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+ 
+     protected void tickEffects() {
+         if (this.level() instanceof ServerLevel serverLevel) {
++            if (!this.activeEffects.isEmpty()) { // Leaf - optimize tickEffects
+             Iterator<Holder<MobEffect>> iterator = this.activeEffects.keySet().iterator();
+ 
+             this.tickingEffects = true; // CraftBukkit
+@@ -976,6 +977,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+             }
+             // CraftBukkit start
+             this.tickingEffects = false;
++            } // Leaf - optimize tickEffects
+             Runnable task;
+             while ((task = this.deferredEffectUpdates.poll()) != null) {
+                 task.run();

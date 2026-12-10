@@ -5,7 +5,7 @@ Subject: [PATCH] Avoid registry access lookup on every random tick
 
 
 diff --git a/net/minecraft/world/level/block/SpreadingSnowyBlock.java b/net/minecraft/world/level/block/SpreadingSnowyBlock.java
-index aa5ca5ef216ea08f70629824b87d73b31c1493ce..658e4a7c0901b236e9c1bc5da7d3361a6443d20a 100644
+index 905a4da00ac9f4e88776f1504e4b033cf9b5a0b9..fc8d070b53efb1e6869b0f6be2a8d4f0a62b3616 100644
 --- a/net/minecraft/world/level/block/SpreadingSnowyBlock.java
 +++ b/net/minecraft/world/level/block/SpreadingSnowyBlock.java
 @@ -56,7 +56,7 @@ public abstract class SpreadingSnowyBlock extends SnowyBlock {

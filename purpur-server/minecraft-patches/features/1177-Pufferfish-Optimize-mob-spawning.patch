@@ -26,7 +26,7 @@ and, in my opinion, worth the low risk of minor mob-spawning-related
 inconsistencies.
 
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index a51a5c067669e21078bc9e1026267d816b8ac28c..52c13972846958095a0a365716da07ed9781781e 100644
+index f18de6a921731e9c94a27eb5fd218e6e629c8e5b..50ae8655b4d2ef297c8534cd6e60ceae534e4ec8 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -337,6 +337,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa

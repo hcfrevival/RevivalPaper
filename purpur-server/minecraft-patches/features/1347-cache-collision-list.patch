@@ -1,0 +1,91 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hayanesuru <hayanesuru@outlook.jp>
+Date: Mon, 11 Aug 2025 02:19:59 +0900
+Subject: [PATCH] cache collision list
+
+
+diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
+index 276f277112808ab0d3609a7c5be6ff4d77b9acd4..c101639e09dc2115516bc72557fa4ac139a2868a 100644
+--- a/net/minecraft/server/level/ServerLevel.java
++++ b/net/minecraft/server/level/ServerLevel.java
+@@ -1054,6 +1054,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+     private final gg.hcfr.revival.perf.world.DespawnMap despawnMap = new gg.hcfr.revival.perf.world.DespawnMap(); // Leaf - optimize despawn
+     public final gg.hcfr.revival.perf.world.NatureSpawnChunkMap natureSpawnChunkMap = new gg.hcfr.revival.perf.world.NatureSpawnChunkMap(); // Leaf - optimize mob spawning
+     public final gg.hcfr.revival.perf.world.RandomTickSystem randomTickSystem = new gg.hcfr.revival.perf.world.RandomTickSystem(); // Leaf - optimize random tick
++    public final gg.hcfr.revival.perf.world.EntityCollisionCache entityCollisionCache = new gg.hcfr.revival.perf.world.EntityCollisionCache(); // Leaf - cache collision list
+     public void tickChunk(final LevelChunk chunk, final int tickSpeed) {
+         final ca.spottedleaf.moonrise.common.util.SimpleThreadUnsafeRandom simpleRandom = this.simpleRandom; // Paper - optimise random ticking
+         ChunkPos chunkPos = chunk.getPos();
+diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
+index c7ab39eba235f9f2538d4218b22b87b5061f2c05..a2c185acef6663f96ff1dafc8958bb3f78eddd69 100644
+--- a/net/minecraft/world/entity/Entity.java
++++ b/net/minecraft/world/entity/Entity.java
+@@ -1686,8 +1686,8 @@ public abstract class Entity
+ 
+         final AABB currentBox = this.getBoundingBox();
+ 
+-        final List<VoxelShape> potentialCollisionsVoxel = new ArrayList<>();
+-        final List<AABB> potentialCollisionsBB = new ArrayList<>();
++        // final List<VoxelShape> potentialCollisionsVoxel = new ArrayList<>(); // Leaf - cache collision list
++        // final List<AABB> potentialCollisionsBB = new ArrayList<>(); // Leaf - cache collision list
+ 
+         final AABB initialCollisionBox;
+         if (xZero & zZero) {
+@@ -1699,22 +1699,22 @@ public abstract class Entity
+             initialCollisionBox = currentBox.expandTowards(movement);
+         }
+ 
+-        final List<AABB> entityAABBs = new ArrayList<>();
++        gg.hcfr.revival.perf.world.EntityCollisionCache entityCollisionCache = ((ServerLevel) this.level).entityCollisionCache; // Leaf - cache collision list
+         // Vanilla expands the entity query by maxUpStep: the step logic below tests raised positions, so
+         // entities fully above this entity's hitbox must be fetched for those checks (MC-310289). When
+         // there is no horizontal movement the step logic cannot run, so keep the smaller query.
+         final AABB entityQueryBox = (xZero & zZero) ? initialCollisionBox
+             : initialCollisionBox.expandTowards(0.0, (double)this.maxUpStep(), 0.0);
+         ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.getEntityHardCollisions(
+-            this.level, (Entity)(Object)this, entityQueryBox, entityAABBs, 0, null
++            this.level, (Entity)(Object)this, entityQueryBox, entityCollisionCache.entityAABBs(), 0, null // Leaf - cache collision list
+         );
+ 
+         ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.getCollisionsForBlocksOrWorldBorder(
+-            this.level, (Entity)(Object)this, initialCollisionBox, potentialCollisionsVoxel, potentialCollisionsBB,
++            this.level, (Entity)(Object)this, initialCollisionBox, entityCollisionCache.potentialCollisionsVoxel(), entityCollisionCache.potentialCollisionsBB(), // Leaf - cache collision list
+             ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.COLLISION_FLAG_CHECK_BORDER, null
+         );
+-        potentialCollisionsBB.addAll(entityAABBs);
+-        final Vec3 collided = ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.performCollisions(movement, currentBox, potentialCollisionsVoxel, potentialCollisionsBB);
++        entityCollisionCache.potentialCollisionsBB().addAll(entityCollisionCache.entityAABBs()); // Leaf - cache collision list
++        final Vec3 collided = ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.performCollisions(movement, currentBox, entityCollisionCache.potentialCollisionsVoxel(), entityCollisionCache.potentialCollisionsBB()); // Leaf - cache collision list
+ 
+         final boolean collidedX = collided.x != movement.x;
+         final boolean collidedY = collided.y != movement.y;
+@@ -1725,6 +1725,7 @@ public abstract class Entity
+         final double stepHeight;
+ 
+         if ((!collidedDownwards && !this.onGround()) || (!collidedX && !collidedZ) || (stepHeight = (double)this.maxUpStep()) <= 0.0) {
++            entityCollisionCache.clear(); // Leaf - cache collision list
+             return collided;
+         }
+ 
+@@ -1735,7 +1736,7 @@ public abstract class Entity
+         }
+ 
+         final List<VoxelShape> stepVoxels = new ArrayList<>();
+-        final List<AABB> stepAABBs = entityAABBs;
++        final List<AABB> stepAABBs = entityCollisionCache.entityAABBs(); // Leaf // Leaf - cache collision list
+ 
+         ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.getCollisionsForBlocksOrWorldBorder(
+             this.level, (Entity)(Object)this, stepRetrievalBox, stepVoxels, stepAABBs,
+@@ -1745,10 +1746,12 @@ public abstract class Entity
+         for (final float step : calculateStepHeights(collidedYBox, stepVoxels, stepAABBs, (float)stepHeight, (float)collided.y)) {
+             final Vec3 stepResult = ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.performCollisions(new Vec3(movement.x, (double)step, movement.z), collidedYBox, stepVoxels, stepAABBs);
+             if (stepResult.horizontalDistanceSqr() > collided.horizontalDistanceSqr()) {
++                entityCollisionCache.clear(); // Leaf - cache collision list
+                 return stepResult.add(0.0, collidedYBox.minY - currentBox.minY, 0.0);
+             }
+         }
+ 
++        entityCollisionCache.clear(); // Leaf - cache collision list
+         return collided;
+         // Paper end - optimise collisions
+     }

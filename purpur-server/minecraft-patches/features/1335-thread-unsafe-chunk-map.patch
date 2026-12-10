@@ -5,7 +5,7 @@ Subject: [PATCH] thread unsafe chunk map
 
 
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
-index 4b9b5b4cb02f28978a907cc8dc5ea612e7f077bf..cac0703cc40b393e886922c17208b8e3f06c3f78 100644
+index 8d0fc4df60a1afbae31a6b222ff217624d4471c8..3df63e1e570dda38e1129d28224f9aad6ece9a02 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
 @@ -82,6 +82,7 @@ public final class ChunkHolderManager {
@@ -81,7 +81,7 @@ index 4b9b5b4cb02f28978a907cc8dc5ea612e7f077bf..cac0703cc40b393e886922c17208b8e3
  
      // note: never call while inside the chunk system, this will absolutely break everything
 diff --git a/net/minecraft/server/level/ServerChunkCache.java b/net/minecraft/server/level/ServerChunkCache.java
-index 885b90985594986ba34889b9edf67b2987c38096..b3c20e63c80845c2189f98ef4aa77877aa9f1e52 100644
+index 94e4969a2b47fea873183a7da7d51ffee6721930..fbe92f6f48a27438d01fcd2f32279430b08bbff2 100644
 --- a/net/minecraft/server/level/ServerChunkCache.java
 +++ b/net/minecraft/server/level/ServerChunkCache.java
 @@ -59,7 +59,7 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
@@ -175,7 +175,7 @@ index 885b90985594986ba34889b9edf67b2987c38096..b3c20e63c80845c2189f98ef4aa77877
              return ret;
          }
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index 4007fb9305078949ad194cd29c386049e28690fc..d366be5a3c4e4debfd9e46eadc2713dec487d1d2 100644
+index 78d7cf1c6c6f422129edd364a98593398f9cd8cc..7726e06cb842be20cf1c5ec4cd16afea5fd554d2 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
 @@ -1013,6 +1013,16 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl

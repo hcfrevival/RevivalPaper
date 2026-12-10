@@ -1,0 +1,19 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hayanesuru <hayanesuru@outlook.jp>
+Date: Sat, 28 Feb 2026 14:42:29 +0900
+Subject: [PATCH] reduce computeSpeed Vec3 allocations
+
+
+diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
+index a2a9beabeafe6ee8c8a824abcd9f079a24e874f7..5b682233575cb3b7d2b3f57ecb8154b928065108 100644
+--- a/net/minecraft/world/entity/Entity.java
++++ b/net/minecraft/world/entity/Entity.java
+@@ -1033,7 +1033,7 @@ public abstract class Entity
+             this.lastKnownPosition = this.position();
+         }
+ 
+-        this.lastKnownSpeed = this.position().subtract(this.lastKnownPosition);
++        this.lastKnownSpeed = this.position().equals(this.lastKnownPosition) ? Vec3.ZERO : this.position().subtract(this.lastKnownPosition); // Leaf - reduce computeSpeed Vec3 allocations
+         this.lastKnownPosition = this.position();
+     }
+ 

@@ -5,7 +5,7 @@ Subject: [PATCH] optimize entity activation
 
 
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
-index 79312998298683f77251fed5b71d47a9492c668f..c16319284d6fca9a935be9719dcfce2e01a40eac 100644
+index 8e623c3bf93c1df1d9a2287a14d63f9b1ad3aa12..a58274f21ce56cf789812f5d50bbceb7f92482ca 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
 @@ -214,6 +214,16 @@ public final class ChunkEntitySlices {
@@ -26,7 +26,7 @@ index 79312998298683f77251fed5b71d47a9492c668f..c16319284d6fca9a935be9719dcfce2e
          return this.entities.size() == 0;
      }
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
-index 85c2d2fe2f3606a26e3c67435e90f92b00eff99d..84e14b4b7d0cb41341d76a0f016f8ecd7b3a374a 100644
+index 2334958f5892caf79a9be160cf781d58110ac2a0..384b93d748c1d1d85df5da047821c58246410b37 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
 @@ -607,6 +607,48 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
@@ -164,10 +164,10 @@ index 7c9dbe527f4c124a905287e5feb049c13e720816..c5471818c815f312779173d73a6380cd
          }
      }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index ca4f27e872ba458947d0c525fabc955c4310c30c..59ac0766a2a29f8ff7ea0efb4eae26ee03decb3e 100644
+index 8f5355d8772d2dd8611557a43f1c908e2b922de6..ce691250d6e805b6aa549ff7972d766430f1f713 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -905,12 +905,12 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -906,12 +906,12 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
                  profiler.pop();
              }
  
@@ -182,19 +182,19 @@ index ca4f27e872ba458947d0c525fabc955c4310c30c..59ac0766a2a29f8ff7ea0efb4eae26ee
                          if (!entity.isRemoved()) {
                              if (!tickRateManager.isEntityFrozen(entity)) {
                                  profiler.push("checkDespawn");
-@@ -1042,6 +1042,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
-     private final gg.hcfr.revival.perf.world.DespawnMap despawnMap = new gg.hcfr.revival.perf.world.DespawnMap(); // Leaf - optimize despawn
+@@ -1056,6 +1056,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      public final gg.hcfr.revival.perf.world.NatureSpawnChunkMap natureSpawnChunkMap = new gg.hcfr.revival.perf.world.NatureSpawnChunkMap(); // Leaf - optimize mob spawning
      public final gg.hcfr.revival.perf.world.RandomTickSystem randomTickSystem = new gg.hcfr.revival.perf.world.RandomTickSystem(); // Leaf - optimize random tick
+     public final gg.hcfr.revival.perf.world.EntityCollisionCache entityCollisionCache = new gg.hcfr.revival.perf.world.EntityCollisionCache(); // Leaf - cache collision list
 +    public final gg.hcfr.revival.perf.world.EntityActivation entityActivation = new gg.hcfr.revival.perf.world.EntityActivation(); // Leaf - optimize entity activation
      public void tickChunk(final LevelChunk chunk, final int tickSpeed) {
          final ca.spottedleaf.moonrise.common.util.SimpleThreadUnsafeRandom simpleRandom = this.simpleRandom; // Paper - optimise random ticking
          ChunkPos chunkPos = chunk.getPos();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 1c9884220ddd7a968e58d08642a7c68863c2244e..3c9220a6b2547a52aa08724947c1522d0fcd6abf 100644
+index 29bc7b1ed30fb140fad998eb903fabfbf0140bd2..6d6eb212aa240558347212af4dfe877acb90ded6 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -386,7 +386,7 @@ public abstract class Entity
+@@ -388,7 +388,7 @@ public abstract class Entity
      public final int despawnTime; // Paper - entity despawn time limit // Leaf - Rewrite entity despawn time - private -> public
      public int totalEntityAge; // Paper - age-like counter for all entities
      private int lastTickTime; // Leaf - Rewrite entity despawn time
