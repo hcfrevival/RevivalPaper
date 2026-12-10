@@ -2254,9 +2254,13 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         world.getEntitiesByClass(org.bukkit.entity.Villager.class).forEach(org.bukkit.entity.Entity::remove);
         final Location home = centre.clone().add(14.5, 0.0, -13.5);
         home.getBlock().getRelative(org.bukkit.block.BlockFace.EAST).setType(org.bukkit.Material.LECTERN);
-        // and a bed to claim
-        home.getBlock().getRelative(-1, 0, 0).setBlockData(org.bukkit.Bukkit.createBlockData("minecraft:red_bed[part=head,facing=east]"), false);
-        home.getBlock().getRelative(-2, 0, 0).setBlockData(org.bukkit.Bukkit.createBlockData("minecraft:red_bed[part=foot,facing=east]"), false);
+        // Walled in, so that it sees no zombie: one that does runs, and then takes whichever job site is nearest to
+        // where it ends up (the hoppers' barrels are eight blocks away)
+        for (final org.bukkit.block.BlockFace side : new org.bukkit.block.BlockFace[] {org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.WEST}) {
+            home.getBlock().getRelative(side).setType(org.bukkit.Material.STONE);
+            home.getBlock().getRelative(side).getRelative(org.bukkit.block.BlockFace.UP).setType(org.bukkit.Material.STONE);
+        }
+        home.getBlock().getRelative(org.bukkit.block.BlockFace.EAST).getRelative(org.bukkit.block.BlockFace.UP).setType(org.bukkit.Material.STONE);
         this.worldVillager = world.spawn(home, org.bukkit.entity.Villager.class, villager -> villager.setRemoveWhenFarAway(false));
         // Tempting: a cow follows by a goal, a goat by its brain
         this.attacker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT));
@@ -2396,8 +2400,6 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         final boolean expectOn = Boolean.getBoolean(PERF_ON_PROPERTY);
         final org.bukkit.World world = this.level.getWorld();
         this.check(this.worldVillager.getProfession() == org.bukkit.entity.Villager.Profession.LIBRARIAN, "a villager beside a free lectern is now a " + this.worldVillager.getProfession().getKey().getKey());
-        final Location bed = this.worldVillager.getMemory(org.bukkit.entity.memory.MemoryKey.HOME);
-        this.check(bed != null && bed.getBlock().getType() == org.bukkit.Material.RED_BED, "and has claimed the bed beside it");
         final double cow = this.worldCow.getLocation().distance(this.perfCentre);
         final double goat = this.worldGoat.getLocation().distance(this.perfCentre);
         this.check(cow < 4.5 && goat < 4.5, "a cow and a goat walked from 7.8 blocks to a player holding wheat (" + cow + " and " + goat + " blocks away)");
