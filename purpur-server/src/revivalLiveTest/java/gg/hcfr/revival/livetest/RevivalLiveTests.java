@@ -1998,6 +1998,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
 
     private static final int PERF_TICKS = 600;
     private static final double PERF_RING = 20.0;
+    private static final int PERF_RANDOM_TICK_SPEED = 24;
     private int naturalSpawns;
     private final List<org.bukkit.entity.Entity> perfZombies = new java.util.ArrayList<>();
     private Location perfCentre;
@@ -2052,13 +2053,17 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.perfFarZombie = world.spawnEntity(far, org.bukkit.entity.EntityType.ZOMBIE);
             this.check(this.perfFarZombie.isValid() && this.perfZombies.stream().allMatch(org.bukkit.entity.Entity::isValid), "20 zombies, 20 villagers and 20 cows stand " + PERF_RING + " blocks from the player");
 
-            // Random ticks: cactus grows one block per 16 random ticks, whatever the light. At this speed each gets about 50
-            this.level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.RANDOM_TICK_SPEED, 300, this.level);
-            for (int i = 0; i < 8; i++) {
-                final org.bukkit.block.Block sand = this.perfCentre.clone().add(i * 2 - 7, -1.0, 6.0).getBlock();
+            // A creeper next to the cacti or the furnace would decide the result
+            this.level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.MOB_GRIEFING, false, this.level);
+            // Random ticks: a cactus ages by one per random tick, whatever the light, so 64 of them count the ticks they
+            // got. The speed is raised from 3 to make the count comparable, and kept low so that few reach age 8, where
+            // a cactus may flower and stop. They fill the chunk two over from the player's, out of the zombies' way
+            this.level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.RANDOM_TICK_SPEED, PERF_RANDOM_TICK_SPEED, this.level);
+            for (int i = 0; i < 64; i++) {
+                final org.bukkit.block.Block sand = this.perfCentre.clone().add(24 + (i % 8) * 2 + 1, -1.0, 24 + (i / 8) * 2 + 1).getBlock();
                 sand.setType(org.bukkit.Material.SAND);
                 sand.getRelative(org.bukkit.block.BlockFace.UP).setType(org.bukkit.Material.CACTUS);
-                this.perfCacti.add(sand.getRelative(org.bukkit.block.BlockFace.UP, 2));
+                this.perfCacti.add(sand.getRelative(org.bukkit.block.BlockFace.UP));
             }
             // Block entities: a furnace smelts one item per 200 ticks
             this.perfFurnace = this.perfCentre.clone().add(0.0, 0.0, -6.0).getBlock();
@@ -2079,8 +2084,15 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             // spawn-limits.monsters (70); a spawner that lost count puts several hundred here in this time. The margin
             // is for jockeys, whose rider is only counted the tick after it spawns.
             this.check(this.perfPeakMonsters > 0 && this.perfPeakMonsters <= 75, "at most " + this.perfPeakMonsters + " monsters counted against the player at once; the cap is 70");
-            final long grown = this.perfCacti.stream().filter(block -> block.getType() == org.bukkit.Material.CACTUS).count();
-            this.check(grown >= 4, grown + " of 8 cacti grew from random ticks");
+            int randomTicks = 0;
+            for (final org.bukkit.block.Block cactus : this.perfCacti) {
+                if (cactus.getBlockData() instanceof final org.bukkit.block.data.Ageable aged) {
+                    randomTicks += aged.getAge();
+                }
+            }
+            // About 10% either way is chance (more with optimize-random-tick, which ticks a chunk one tick in four)
+            final double vanilla = this.perfCacti.size() * PERF_TICKS * PERF_RANDOM_TICK_SPEED / 4096.0;
+            this.check(randomTicks > vanilla * 0.6 && randomTicks < vanilla * 1.4, "64 cacti got " + randomTicks + " random ticks in " + PERF_TICKS + " ticks; vanilla's rate gives " + Math.round(vanilla));
             final org.bukkit.inventory.ItemStack smelted = ((org.bukkit.block.Furnace) this.perfFurnace.getState(false)).getInventory().getResult();
             this.check(smelted != null && smelted.getType() == org.bukkit.Material.IRON_INGOT && smelted.getAmount() >= 2, "the furnace smelted " + (smelted == null ? 0 : smelted.getAmount()) + " iron in " + PERF_TICKS + " ticks");
         });
