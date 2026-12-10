@@ -21,15 +21,15 @@ class KnockbackProfileTest {
     }
 
     @Test
-    void defaultIsLegacy17AndPresetsStayInCode() throws InvalidConfigurationException {
+    void defaultIsHcfrAndPresetsStayInCode() throws InvalidConfigurationException {
         final ConfigReader reader = reader("");
         final RevivalSettings settings = RevivalConfig.read(reader);
 
-        assertSame(KnockbackProfile.LEGACY_1_7, settings.legacyCombat().knockback());
+        assertSame(KnockbackProfile.PRESETS.get("hcfr"), settings.legacyCombat().knockback());
         reader.config().options().copyDefaults(true);
         final YamlConfiguration saved = new YamlConfiguration();
         saved.loadFromString(reader.config().saveToString());
-        assertEquals("legacy-1.7", saved.getString("world-settings.default.legacy-combat.knockback-profile"));
+        assertEquals("hcfr", saved.getString("world-settings.default.legacy-combat.knockback-profile"));
         assertTrue(saved.getConfigurationSection("knockback-profiles").getKeys(false).isEmpty());
     }
 
@@ -86,7 +86,7 @@ class KnockbackProfileTest {
         assertEquals(1.0, kohi.jumpHorizontal());
         assertEquals(MotionModel.SPORTBUKKIT, kohi.motionModel());
         assertEquals(0.0, kohi.groundPredictionDistance());
-        assertSame(KnockbackProfile.LEGACY_1_7, settings.legacyCombat().knockback());
+        assertSame(KnockbackProfile.PRESETS.get("hcfr"), settings.legacyCombat().knockback());
     }
 
     @Test
@@ -105,7 +105,7 @@ class KnockbackProfileTest {
         final RevivalSettings settings = RevivalConfig.read(reader);
 
         assertEquals(4, reader.problems().size());
-        assertEquals("legacy-1.7", settings.legacyCombat().knockbackProfileName());
-        assertSame(KnockbackProfile.LEGACY_1_7, settings.legacyCombat().knockback());
+        assertEquals("hcfr", settings.legacyCombat().knockbackProfileName());
+        assertSame(KnockbackProfile.PRESETS.get("hcfr"), settings.legacyCombat().knockback());
     }
 }

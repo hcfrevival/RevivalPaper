@@ -118,7 +118,7 @@ public record LegacyCombatSettings(
         if (profile == null) {
             reader.problem(ConfigReader.worldPath(world, PATH + "knockback-profile"), profileName, "a preset or a profile under " + KnockbackProfile.PROFILES, KnockbackProfile.DEFAULT);
             profileName = KnockbackProfile.DEFAULT;
-            profile = KnockbackProfile.LEGACY_1_7;
+            profile = KnockbackProfile.PRESETS.get(KnockbackProfile.DEFAULT);
         }
 
         return new LegacyCombatSettings(

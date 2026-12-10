@@ -14,7 +14,8 @@ import org.junit.jupiter.api.Test;
 class SprintLedgerTest {
 
     private static final KnockbackProfile LEGACY = KnockbackProfile.LEGACY_1_7;
-    private static final KnockbackProfile HCFR = KnockbackProfile.PRESETS.get("hcfr");
+    // Core's old sprint rules, which no preset uses any more: 0.8 held, 1.3 armed, armed only from the ground
+    private static final KnockbackProfile HELD = LEGACY.with("sprint-armed-level", "1.3").with("sprint-held-level", "0.8").with("sprint-arm-requires-ground", "true");
 
     @Test
     void oneSprintKnockPerSprintStart() {
@@ -39,7 +40,7 @@ class SprintLedgerTest {
         final SprintLedger ledger = new SprintLedger();
         ledger.start(true);
         assertEquals(0.0, ledger.level(false, LEGACY));
-        assertEquals(0.0, ledger.level(false, HCFR));
+        assertEquals(0.0, ledger.level(false, HELD));
     }
 
     @Test
@@ -61,16 +62,16 @@ class SprintLedgerTest {
 
     /** Core's SwordProfile.sprintLevel with mechanics.yml: 0.8 while sprinting, plus 0.5 after a sprint start on the ground. */
     @Test
-    void hcfrSprintLevelsMatchCore() {
+    void heldSprintLevelsMatchCore() {
         final SprintLedger ledger = new SprintLedger();
         ledger.start(true);
-        assertEquals(1.3, ledger.level(true, HCFR));
+        assertEquals(1.3, ledger.level(true, HELD));
         ledger.consume();
-        assertEquals(0.8, ledger.level(true, HCFR));
+        assertEquals(0.8, ledger.level(true, HELD));
 
         ledger.stop();
         ledger.start(false); // core's ground-check: a sprint started in the air doesn't arm
-        assertEquals(0.8, ledger.level(true, HCFR));
+        assertEquals(0.8, ledger.level(true, HELD));
         assertEquals(1.0, ledger.level(true, LEGACY)); // 1.7.10 had no ground check
     }
 
