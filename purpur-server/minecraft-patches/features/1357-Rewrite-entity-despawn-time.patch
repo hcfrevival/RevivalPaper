@@ -31,7 +31,7 @@ prominent legal notice accompanying the corresponding source:
 Original patch by HaHaWTH <102713261+HaHaWTH@users.noreply.github.com>
 
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
-index 9ed8c79c68754b03d9979719b9b36c7495b7ea05..8e623c3bf93c1df1d9a2287a14d63f9b1ad3aa12 100644
+index b893c0501d9c6d6d835204cf63f591481c1ee81f..da729119eb74c7f15d829203c598d8aba47a2363 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
 @@ -183,6 +183,7 @@ public final class ChunkEntitySlices {
@@ -43,7 +43,7 @@ index 9ed8c79c68754b03d9979719b9b36c7495b7ea05..8e623c3bf93c1df1d9a2287a14d63f9b
                  PlatformHooks.get().unloadEntity(entity);
                  if (entity.isVehicle()) {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 2bb8008dfb6034a1fdad6523755a6af7c20ecf4f..24c6c84380b1fd554e3e9956f4663224054ab3f2 100644
+index 775aa4641da0eda072dc47a685ee3cc8ba4e57d4..18d67c4791f08b9da6e7395bc191bf4f3cc0180e 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -384,8 +384,9 @@ public abstract class Entity
@@ -65,7 +65,7 @@ index 2bb8008dfb6034a1fdad6523755a6af7c20ecf4f..24c6c84380b1fd554e3e9956f4663224
  
      @Override
      public final boolean moonrise$isHardColliding() {
-@@ -613,6 +615,7 @@ public abstract class Entity
+@@ -627,6 +629,7 @@ public abstract class Entity
          this.setPos(0.0, 0.0, 0.0);
          this.eyeHeight = this.dimensions.eyeHeight();
          this.despawnTime = level == null || type == EntityTypes.PLAYER ? -1 : level.paperConfig().entities.spawning.despawnTime.getOrDefault(type, io.papermc.paper.configuration.type.number.IntOr.Disabled.DISABLED).or(-1); // Paper - entity despawn time limit
@@ -73,7 +73,7 @@ index 2bb8008dfb6034a1fdad6523755a6af7c20ecf4f..24c6c84380b1fd554e3e9956f4663224
      }
  
      public boolean isColliding(final BlockPos pos, final BlockState state) {
-@@ -893,7 +896,7 @@ public abstract class Entity
+@@ -907,7 +910,7 @@ public abstract class Entity
  
      public void tick() {
          // Paper start - entity despawn time limit
@@ -82,7 +82,7 @@ index 2bb8008dfb6034a1fdad6523755a6af7c20ecf4f..24c6c84380b1fd554e3e9956f4663224
              this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DESPAWN);
              return;
          }
-@@ -912,9 +915,56 @@ public abstract class Entity
+@@ -926,9 +929,56 @@ public abstract class Entity
          }
  
          this.tickCount++;
@@ -140,7 +140,7 @@ index 2bb8008dfb6034a1fdad6523755a6af7c20ecf4f..24c6c84380b1fd554e3e9956f4663224
      // CraftBukkit start
      public void postTick() {
          // No clean way to break out of ticking once the entity has been copied to a new world, so instead we move the portalling later in the tick cycle
-@@ -2814,7 +2864,7 @@ public abstract class Entity
+@@ -2837,7 +2887,7 @@ public abstract class Entity
              if (this.maxAirTicks != this.getDefaultMaxAirSupply() && this.getDefaultMaxAirSupply() != this.level().purpurConfig.drowningAirTicks) { // Purpur - Drowning Settings
                  output.putInt("Bukkit.MaxAirSupply", this.getMaxAirSupply());
              }
@@ -149,7 +149,7 @@ index 2bb8008dfb6034a1fdad6523755a6af7c20ecf4f..24c6c84380b1fd554e3e9956f4663224
              // CraftBukkit end
              output.storeNullable("CustomName", ComponentSerialization.CODEC, this.getCustomName());
              if (this.isCustomNameVisible()) {
-@@ -5542,7 +5592,8 @@ public abstract class Entity
+@@ -5565,7 +5615,8 @@ public abstract class Entity
      public boolean shouldBeSaved() {
          return (this.removalReason == null || this.removalReason.shouldSave())
              && !this.isPassenger()

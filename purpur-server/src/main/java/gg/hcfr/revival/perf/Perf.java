@@ -33,6 +33,16 @@ public final class Perf {
     public static double dabActivationDistMod = 8.0;
     public static boolean dabDontEnableIfInWater;
     public static boolean optimizeEntityActivation;
+    // Gale's intervals and limits. These start at vanilla's values, which is what code that runs before apply needs
+    public static int checkStuckInWallInterval = 1;
+    public static int villagerItemRepickup = -1;
+    public static int updateEntityLineOfSightInterval = 1;
+    public static int increaseTimeStatisticsInterval = 1;
+    public static int projectileChunkLoadsPerTick = -1;
+    public static int projectileChunkLoadsPerProjectile = -1;
+    public static boolean projectileResetMovementAtLimit;
+    public static boolean projectileRemoveAtLimit;
+    public static boolean loadChunksToSpawnPhantoms = true;
     /** By {@link MobCategory} ordinal: failed attempts in a row before a chunk is throttled, -1 for never. */
     public static long[] throttleMinFailed = new long[MobCategory.values().length];
     /** By {@link MobCategory} ordinal: the share of attempts a throttled chunk still makes, as a fraction of {@link Integer#MAX_VALUE}. */
@@ -56,6 +66,16 @@ public final class Perf {
         dabActivationDistMod = settings.dab().activationDistMod();
         dabDontEnableIfInWater = settings.dab().dontEnableIfInWater();
         optimizeEntityActivation = settings.optimizeEntityActivation();
+        final PerformanceSettings.Intervals intervals = settings.intervals();
+        checkStuckInWallInterval = intervals.checkStuckInWall();
+        villagerItemRepickup = intervals.villagerItemRepickup();
+        updateEntityLineOfSightInterval = intervals.updateEntityLineOfSight();
+        increaseTimeStatisticsInterval = Math.max(1, intervals.increaseTimeStatistics()); // a player's tick divides by it
+        projectileChunkLoadsPerTick = intervals.projectileChunkLoadsPerTick();
+        projectileChunkLoadsPerProjectile = intervals.projectileChunkLoadsPerProjectile();
+        projectileResetMovementAtLimit = intervals.projectileResetMovementAtLimit();
+        projectileRemoveAtLimit = intervals.projectileRemoveAtLimit();
+        loadChunksToSpawnPhantoms = intervals.loadChunksToSpawnPhantoms();
         Arrays.fill(throttleMinFailed, -1L);
         settings.spawnThrottles().forEach((category, throttle) -> {
             throttleMinFailed[category.ordinal()] = throttle.minFailed();

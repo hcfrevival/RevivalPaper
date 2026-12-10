@@ -5,10 +5,10 @@ Subject: [PATCH] reduce computeSpeed Vec3 allocations
 
 
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index a2a9beabeafe6ee8c8a824abcd9f079a24e874f7..5b682233575cb3b7d2b3f57ecb8154b928065108 100644
+index 39581313b46a37be2a01c18186de5144a8f9135f..5c15423adb229d078e96fa608196abc3edb50c87 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -1033,7 +1033,7 @@ public abstract class Entity
+@@ -1047,7 +1047,7 @@ public abstract class Entity
              this.lastKnownPosition = this.position();
          }
  

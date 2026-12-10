@@ -95,10 +95,10 @@ index 885b90985594986ba34889b9edf67b2987c38096..94e4969a2b47fea873183a7da7d51ffe
              profiler.popPush("tickSpawningChunks");
  
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index a6d2b03945e9ec4708e95858eafb15fed92fc0c7..276f277112808ab0d3609a7c5be6ff4d77b9acd4 100644
+index ea2aee38b3e17b48ab7565e1bc2d625cc60183cc..e1b828ae88f5f77693e0a69892940d9321ace25b 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -1470,26 +1470,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1474,26 +1474,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
  
      }
  
@@ -125,7 +125,7 @@ index a6d2b03945e9ec4708e95858eafb15fed92fc0c7..276f277112808ab0d3609a7c5be6ff4d
          ProfilerFiller profiler = Profiler.get();
          profiler.push(entity.typeHolder()::getRegisteredName);
          profiler.incrementCounter("tickNonPassenger");
-@@ -1504,13 +1486,6 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1508,13 +1490,6 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          for (Entity passenger : entity.getPassengers()) {
              this.tickPassenger(entity, passenger, isActive); // Paper - EAR 2
          }
@@ -153,10 +153,10 @@ index 995f2336dc9c10b871d92db912a6ef584f5d8b8c..f2ac7bd5c584a6533bab0fb027eaef39
          }
      }
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 93a0f1cf523e63a93aaa0752dd726aa6d7ec2959..ba4340737c2afa8c3face7019099c7a105bd6f33 100644
+index 5d313f36c208e13786342ead8d7339e2ef3bdc9e..ddd377e6a1bd86785b799828a5208ed4f3503274 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -1171,13 +1171,6 @@ public abstract class Entity
+@@ -1185,13 +1185,6 @@ public abstract class Entity
      // Paper start - detailed watchdog information
      public final Object posLock = new Object(); // Paper - log detailed entity tick information
  
@@ -170,7 +170,7 @@ index 93a0f1cf523e63a93aaa0752dd726aa6d7ec2959..ba4340737c2afa8c3face7019099c7a1
      public void move(final MoverType moverType, Vec3 delta) {
          if (DevUtil.IS_RUNNING_IN_IDE && !moverType.isServerAndClientSimulated() && !this.canSimulateMovement()) {
              throw (IllegalStateException)DevUtil.pauseInIde(
-@@ -1186,16 +1179,7 @@ public abstract class Entity
+@@ -1200,16 +1193,7 @@ public abstract class Entity
          }
  
          final Vec3 originalMovement = delta; // Paper - Expose pre-collision velocity
@@ -187,7 +187,7 @@ index 93a0f1cf523e63a93aaa0752dd726aa6d7ec2959..ba4340737c2afa8c3face7019099c7a1
          if (this.noPhysics) {
              this.setPos(this.getX() + delta.x, this.getY() + delta.y, this.getZ() + delta.z);
              this.recordMovement(moverType, delta);
-@@ -1321,13 +1305,6 @@ public abstract class Entity
+@@ -1335,13 +1319,6 @@ public abstract class Entity
              // Gale end - skip negligible planar movement multiplication
              profiler.pop();
          }
@@ -201,7 +201,7 @@ index 93a0f1cf523e63a93aaa0752dd726aa6d7ec2959..ba4340737c2afa8c3face7019099c7a1
      }
  
      public void recordMovement(final MoverType moverType, final Vec3 movement) {
-@@ -5187,9 +5164,7 @@ public abstract class Entity
+@@ -5210,9 +5187,7 @@ public abstract class Entity
  
      public void setDeltaMovement(final Vec3 deltaMovement) {
          if (deltaMovement.isFinite()) {
@@ -211,7 +211,7 @@ index 93a0f1cf523e63a93aaa0752dd726aa6d7ec2959..ba4340737c2afa8c3face7019099c7a1
          }
      }
  
-@@ -5298,9 +5273,7 @@ public abstract class Entity
+@@ -5321,9 +5296,7 @@ public abstract class Entity
          }
          // Paper end - Block invalid positions and bounding box
          if (this.position.x != x || this.position.y != y || this.position.z != z) {
@@ -488,7 +488,7 @@ index 6824ba4f2d489cfe3293a7c35c95865598f551e1..f7969376edfad9cb127a129ef3d46247
                  BlockState neighbourState = level.getBlockState(neightbourPos);
                  Direction opposite = dir.getOpposite();
 diff --git a/net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.java b/net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.java
-index 1b55f5fcfd9120569c73a6000708122cd11703f1..375e316d5c73ff589c4a5c74d21efb4d9e3ff339 100644
+index 67b126954d017fcc71f6658480822101162a403c..9b60379e84632e4bde731ed5d18dfc1061dd9dd1 100644
 --- a/net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.java
 @@ -262,7 +262,7 @@ public class TheEndGatewayBlockEntity extends TheEndPortalBlockEntity {

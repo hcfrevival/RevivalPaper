@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MrlingXD <90316914+wling-art@users.noreply.github.com>
+Date: Tue, 23 Jun 2026 08:40:09 +0800
+Subject: [PATCH] Optimize getLeashHolder
+
+
+diff --git a/net/minecraft/world/entity/Leashable.java b/net/minecraft/world/entity/Leashable.java
+index 107d81bd60c5129ffb2f651df8f7fdb84f5dccef..e7a9f96cb4ca2f64310b50cf6971483d13e7673c 100644
+--- a/net/minecraft/world/entity/Leashable.java
++++ b/net/minecraft/world/entity/Leashable.java
+@@ -372,11 +372,7 @@ public interface Leashable {
+             return null;
+         }
+ 
+-        Entity ntt = entity.level().getEntity(leashData.delayedLeashHolderId);
+-        if (leashData.delayedLeashHolderId != 0 && entity.level().isClientSide() && ntt != null) {
+-            leashData.setLeashHolder(ntt);
+-        }
+-
++        // Leaf - Optimize getLeashHolder - drop client-only delayed leash resolution (isClientSide() always false on a dedicated server)
+         return leashData.leashHolder;
+     }
+ 

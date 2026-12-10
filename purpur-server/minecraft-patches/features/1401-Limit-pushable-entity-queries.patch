@@ -18,7 +18,7 @@ prominent legal notice accompanying the corresponding source:
 Original patch by HaHaWTH <102713261+HaHaWTH@users.noreply.github.com>
 
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
-index a58274f21ce56cf789812f5d50bbceb7f92482ca..5f740b7977520df254efa9af5646749fbdf76211 100644
+index 3a76b65fcb9c24203592e037fd860c2b630959ca..1b86cd821b6cafd79936993e7c1c99cc52d6ab7f 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
 @@ -339,6 +339,12 @@ public final class ChunkEntitySlices {
@@ -34,7 +34,7 @@ index a58274f21ce56cf789812f5d50bbceb7f92482ca..5f740b7977520df254efa9af5646749f
      public boolean getEntities(final Entity except, final AABB box, final List<Entity> into, final Predicate<? super Entity> predicate,
                                 final int maxCount) {
          return this.allEntities.getEntitiesLimited(except, box, into, predicate, maxCount);
-@@ -643,5 +649,59 @@ public final class ChunkEntitySlices {
+@@ -660,5 +666,59 @@ public final class ChunkEntitySlices {
  
              return false;
          }
@@ -95,10 +95,10 @@ index a58274f21ce56cf789812f5d50bbceb7f92482ca..5f740b7977520df254efa9af5646749f
      }
  }
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
-index 384b93d748c1d1d85df5da047821c58246410b37..2538ae41fbb9e7e3b648288d99244568785a6500 100644
+index ad63d5ad22e9875ebe214b5386f3db5f49fc3828..0ffdcc15e11c30598b2a576c3552d5b56fe1418e 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
-@@ -649,6 +649,47 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
+@@ -665,6 +665,47 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
      }
      // Leaf end - optimize entity activation
  
@@ -147,10 +147,10 @@ index 384b93d748c1d1d85df5da047821c58246410b37..2538ae41fbb9e7e3b648288d99244568
          final int minChunkX = (Mth.floor(box.minX) - 2) >> 4;
          final int minChunkZ = (Mth.floor(box.minZ) - 2) >> 4;
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 73c75f69d7183014b395251058f27bbbb7a37a19..3f99a6e6a71e99b88e261225f6df6b03174520e6 100644
+index 462cbdeadf19730d1755b79c6087b03e3e95e5b5..18ae2b76c59f1757769028d074e7785101bb4145 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -4058,34 +4058,32 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4067,34 +4067,32 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
              return;
          }
  
@@ -205,7 +205,7 @@ index 73c75f69d7183014b395251058f27bbbb7a37a19..3f99a6e6a71e99b88e261225f6df6b03
                      break;
                  }
  
-@@ -4095,7 +4093,14 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4104,7 +4102,14 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
                  this.doPush(entity);
              }
          }
@@ -221,10 +221,10 @@ index 73c75f69d7183014b395251058f27bbbb7a37a19..3f99a6e6a71e99b88e261225f6df6b03
      protected void checkAutoSpinAttack(final AABB old, final AABB current) {
          AABB minmax = old.minmax(current);
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index 02b5d74cdd44a4fb37ddeba2aaecac6b40c47611..32d17fa38741a1941998b7ae7f00ac281c3dda28 100644
+index f8baa83789f2a823042ea00ec3cc339f06dbf1d9..9a2894c3988f14f2d12175bdc2bff59a356d33e4 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -1854,6 +1854,28 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -1852,6 +1852,28 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
          // Paper end - rewrite chunk system
      }
  

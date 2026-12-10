@@ -99,7 +99,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0065 | Global-EULA-file | - | Gameplay or admin feature, not performance |
 | 0066 | 5-second-TPS-average | - | Gameplay or admin feature, not performance |
 | 0067 | Measure-last-tick-time | - | Gameplay or admin feature, not performance |
-| 0068 | Increase-time-statistics-in-intervals | world | Setting: `reduced-intervals.increase-time-statistics` |
+| 0068 | Increase-time-statistics-in-intervals | world | Setting: `reduced-intervals.increase-time-statistics`. Read from `Perf` in the player's tick; Gale's static on `ServerPlayer` is left out |
 | 0069 | For-collision-check-has-physics-before-same-vehicle | player |  |
 | 0070 | Skip-negligible-planar-movement-multiplication | player | 26.4: applied to the flattened tail of `Entity.move` |
 | 0071 | Optimize-matching-item-checks | player |  |
@@ -118,13 +118,13 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0084 | Remove-UseItemOnPacket-Too-Far-check | - | Gameplay or admin feature, not performance |
 | 0085 | Remove-change-non-editable-sign-warning | - | Gameplay or admin feature, not performance |
 | 0086 | KeYi-Add-an-option-for-spigot-item-merging-mechanism | - | Gameplay or admin feature, not performance |
-| 0087 | Carpet-Fixes-Optimized-getBiome-method | world |  |
+| 0087 | Carpet-Fixes-Optimized-getBiome-method | world | 26.4 rewrote `BiomeManager` for per-block biomes; Leaf's method body is put into 26.4's `getBiome`, and `BiomeLookupTest` compares it with vanilla's |
 | 0088 | Carpet-Fixes-Use-optimized-RecipeManager | world |  |
 | 0089 | Akarin-Save-Json-list-asynchronously | - | Not ported: saves the ban, op and whitelist files on another thread with no switch, which can lose the last change at shutdown; it runs on a ban or op change, not per tick |
 | 0090 | Slice-Smooth-Teleports | - | Gameplay or admin feature, not performance |
 | 0091 | Parchment-Make-FixLight-use-action-bar | - | Gameplay or admin feature, not performance |
 | 0092 | Petal-Async-Pathfinding | 1d | Switch: `async-pathfinding` |
-| 0093 | Petal-reduce-work-done-by-game-event-system | world | Changes behaviour: game events are dropped in sections with no listener |
+| 0093 | Petal-reduce-work-done-by-game-event-system | world | Changes behaviour: a listener more than 32 blocks above or below the world's height limits (an allay flown that high) hears nothing, and adding or removing a listener in a chunk section while that section is handing out an event throws instead of waiting for it to finish (a plugin that removes a sculk sensor from inside `BlockReceiveGameEvent` would hit this) |
 | 0094 | Reduce-canSee-work | tracker |  |
 | 0095 | Fix-sprint-glitch | fix | Combat: a health update no longer resends attributes, which reset the client's sprint |
 | 0096 | Configurable-movement-speed-of-more-entities | - | Gameplay or admin feature, not performance |
@@ -196,7 +196,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0162 | SparklyPaper-Skip-dirty-stats-copy-when-requesting-p | - | Not ported: Minecraft 26.4 already sends the dirty stats without copying them |
 | 0163 | SparklyPaper-Reset-dirty-flag-when-loading-maps-from | world |  |
 | 0164 | Optimize-checking-nearby-players-for-spawning | 1a |  |
-| 0165 | Optimize-baby-villager-sensor | world |  |
+| 0165 | Optimize-baby-villager-sensor | world | `NearestVisibleLivingEntities.nearbyEntities` and `lineOfSightTest` are made public here, as `leaf.at` has them |
 | 0166 | Only-player-pushable | - | Gameplay or admin feature, not performance |
 | 0167 | Remove-iterators-from-Inventory | player |  |
 | 0168 | optimize-mob-despawn | 1a | Switch: `optimize-mob-despawn`. `Entity.position` and `LivingEntity.noActionTime` are made public here (Leaf: `leaf.at`) |
@@ -210,7 +210,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0176 | Paper-PR-Fix-cancelled-Projectile-Events-still-consu | fix | A cancelled bow or crossbow shot keeps its arrow. Widens `CrossbowItem.getShotPitch` |
 | 0177 | Optimize-SetLookAndInteract-and-NearestVisibleLiving | world |  |
 | 0178 | rewrite-InsideBrownianWalk | world |  |
-| 0179 | Use-BFS-on-getSlopeDistance | world |  |
+| 0179 | Use-BFS-on-getSlopeDistance | world | 26.4: `canPassThrough` no longer takes the fluid |
 | 0180 | Paper-PR-Throttle-failed-spawn-attempts | 1a | Paper's `spawning-throttle` world setting, off unless set. 0208 and 0210 build on it. 26.4: the plugin-compatibility constructor of `SerializableChunkData` takes the new record components; Leaf's Secure Seed lines are left out |
 | 0181 | Improve-BlockEntity-ticking-isRemoved-check | world |  |
 | 0182 | Raytrace-AntiXray-SDK-integration | - | Gameplay or admin feature, not performance |
@@ -247,14 +247,14 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0213 | Use-UUID-for-cure-reputation | - | Gameplay or admin feature, not performance |
 | 0214 | Fix-crash-during-parsing-unknown-command-message | - | Bug fix, not performance |
 | 0215 | optimize-random-tick | 1b | Switch: `optimize-random-tick`. Its helper leaves out two Leaf settings we don't port: `ice-and-snow-chance` (vanilla's 48 is used) and `reuse-random-ticking-blockpos` |
-| 0216 | cache-biome-zoom-seed | world |  |
+| 0216 | cache-biome-zoom-seed | - | Not ported: 26.4 no longer hashes the seed in the three places the patch cached it (the spawn packet and the world generation region dropped it) |
 | 0217 | Replace-EntitySelectorOptions-map-with-optimized-col | gen |  |
 | 0218 | optimize-no-action-time | - | Leaf feature that was off in production |
 | 0219 | optimize-waypoint | - | Leaf feature that was off in production |
 | 0220 | Paw-optimization | player | 26.4 rewrote FrostedIceBlock, TreeFeature.updateLeaves and the desert pyramid sand list, which already do what its hunks there did; those three are left as 26.4 has them. Removes Paper's detailed watchdog bookkeeping around entity and connection ticks, as on Leaf. `Direction.VALUES` is made public here (Leaf: `leaf.at`) |
 | 0221 | Skip-inactive-entity-for-execute | - | Leaf feature that was off in production |
 | 0222 | Optimise-getEntities | player |  |
-| 0223 | Re-route-SetClosestHomeAsWalkTarget-s-poi-finding-to | world |  |
+| 0223 | Re-route-SetClosestHomeAsWalkTarget-s-poi-finding-to | world | 26.4: `PoiTypeIds.HOME`. The async pathfinding lines around it come with 1d |
 | 0224 | optimize-checkInsideBlocks-calls | player | 26.4: keeps the `BooleanSupplier` form of `onInsideBlock` and the fluid interaction object |
 | 0225 | Do-not-create-fire-if-explosion-was-cancelled | - | Bug fix, not performance |
 | 0226 | Skip-BlockPhysicsEvent-if-no-listeners | world |  |
@@ -272,7 +272,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0238 | remove-shouldTickBlocksAt-check | world |  |
 | 0239 | optimize-PalettedContainer-get | player |  |
 | 0240 | optimize-LevelChunk-getBlockStateFinal | player |  |
-| 0241 | Pluto-don-t-load-chunks-to-spread-grass | world |  |
+| 0241 | Pluto-don-t-load-chunks-to-spread-grass | world | Changes behaviour: grass and mycelium don't spread into a chunk that isn't loaded |
 | 0242 | optimize-fluid-state-access | player |  |
 | 0243 | optimize-applyMovementEmissionAndPlaySound | player |  |
 | 0244 | optimize-isStateClimbable | player |  |
@@ -281,11 +281,11 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0247 | cache-collision-list | player |  |
 | 0248 | fast-bit-radix-sort | world |  |
 | 0249 | optimize-tickEffects | player |  |
-| 0250 | Pluto-Expose-Direction-Plane-s-faces | world |  |
+| 0250 | Pluto-Expose-Direction-Plane-s-faces | world | 26.4 rewrote the desert sound check without the loop, so that hunk is left out |
 | 0251 | Pluto-reduce-allocation | world |  |
 | 0252 | Only-update-frozen-ticks-if-changed | player | 26.4: around the rewritten freeze condition |
 | 0253 | Prevent-executing-commands-if-server-stopped | - | Bug fix, not performance |
-| 0254 | optimize-canHoldAnyFluid | world |  |
+| 0254 | optimize-canHoldAnyFluid | world | 26.4: `canHoldFluid` takes the `FluidState` |
 | 0255 | Multithreaded-Tracker | - | Leaf's async entity tracker, pinned off in production: knockback packets must stay on the main thread |
 | 0256 | optimize-collidedAlongVector | player | 26.4: Leaf's overloads call the `BooleanSupplier` form of `onInsideBlock` |
 | 0257 | Rewrite-entity-despawn-time | fix | Paper's `despawn-time` counts ticks an entity was loaded but not ticked. Leaf 26.3 put the whole patch behind its experimental `proactive-weak-loading-despawn` (off by default); on Leaf 26.2, which production ran, only the sweep of weak-loaded entities was optional. Ported as 26.2 had it: the counting is always on and the sweep is left out |
@@ -295,7 +295,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0261 | Reduce-optimiseRandomTick-new-BlockPos-instance-crea | - | Leaf feature that was off in production |
 | 0262 | configurable-goal-update-interval | - | Gameplay or admin feature, not performance |
 | 0263 | Prevent-entities-from-moving-into-weak-loaded-chunks | - | Leaf feature that was off in production |
-| 0264 | Don-t-load-POI-for-competitor-scan | world |  |
+| 0264 | Don-t-load-POI-for-competitor-scan | world | Changes behaviour: the scan skips a job site whose POI data isn't loaded |
 | 0265 | optimize-PathNavigation-followThePath | 1d |  |
 | 0266 | reduce-enchantment-allocations | player |  |
 | 0267 | Reduce-AbstractContainerMenu-allocations | player |  |
@@ -394,14 +394,14 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0041 | Faster-CraftServer-getworlds-list-creation | player |  |
 | 0042 | Cache-chunk-key | player |  |
 | 0043 | PlayerInventoryOverflowEvent | - | Gameplay or admin feature, not performance |
-| 0044 | Paper-PR-Fix-MC-117075-Block-Entities-Unload-Lag-Spi | world |  |
+| 0044 | Paper-PR-Fix-MC-117075-Block-Entities-Unload-Lag-Spi | world | Its `BlockEntityTickersListTest` runs in our test suite, tagged `@RevivalTest` in place of Leaf's `@LeafTest` |
 | 0045 | SparklyPaper-Parallel-world-ticking | - | Leaf feature that was off in production |
 | 0046 | Fish-Parallel-World-Ticking-API | - | Leaf feature that was off in production |
 | 0047 | Paper-PR-Throttle-failed-spawn-attempts | 1a |  |
 | 0048 | Async-playerdata-saving | - | Leaf feature that was off in production |
 | 0049 | Optimise-player-movement-checks | 1b |  |
 | 0050 | optimise-ReferenceList | player |  |
-| 0051 | cache-getBiome | world |  |
+| 0051 | cache-getBiome | - | Not ported: goes with Minecraft patch 0207 (cache biome), which is not ported |
 | 0052 | Dump-pwt-thread | - | Leaf feature that was off in production |
 | 0053 | Paw-optimization | player |  |
 | 0054 | optimize-despawn | 1a | Applied onto 26.4's rewritten `WorldConfiguration.Spawning` |
@@ -415,7 +415,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0062 | Create-tag-instance-for-pdc-view-only-when-necessary | player |  |
 | 0063 | Optimize-block-entities-count | 1b | With the switch on, `World#getTileEntityCount()` counts ticking block entities only |
 | 0064 | Forge-like-startup-world-migration | - | Gameplay or admin feature, not performance |
-| 0065 | cache-biome-zoom-seed | world |  |
+| 0065 | cache-biome-zoom-seed | - | Not ported: goes with Minecraft patch 0216, which 26.4 leaves nothing to do for |
 | 0066 | Fix-Pufferfish-and-Purpur-patches | - | Bug fix, not performance |
 | 0067 | GUI-theme | - | Leaf branding, config or commands |
 | 0068 | propagate-block-destruction-cancellation | - | Gameplay or admin feature, not performance |

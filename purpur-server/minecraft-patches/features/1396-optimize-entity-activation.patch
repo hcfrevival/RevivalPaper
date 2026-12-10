@@ -5,7 +5,7 @@ Subject: [PATCH] optimize entity activation
 
 
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
-index 8e623c3bf93c1df1d9a2287a14d63f9b1ad3aa12..a58274f21ce56cf789812f5d50bbceb7f92482ca 100644
+index da729119eb74c7f15d829203c598d8aba47a2363..3a76b65fcb9c24203592e037fd860c2b630959ca 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
 @@ -214,6 +214,16 @@ public final class ChunkEntitySlices {
@@ -26,10 +26,10 @@ index 8e623c3bf93c1df1d9a2287a14d63f9b1ad3aa12..a58274f21ce56cf789812f5d50bbceb7
          return this.entities.size() == 0;
      }
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
-index 2334958f5892caf79a9be160cf781d58110ac2a0..384b93d748c1d1d85df5da047821c58246410b37 100644
+index bbb925b9c6421ea30dc9fda1b17eff322ab35e25..ad63d5ad22e9875ebe214b5386f3db5f49fc3828 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
-@@ -607,6 +607,48 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
+@@ -623,6 +623,48 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
          }
      }
  
@@ -164,16 +164,17 @@ index 7c9dbe527f4c124a905287e5feb049c13e720816..c5471818c815f312779173d73a6380cd
          }
      }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 8f5355d8772d2dd8611557a43f1c908e2b922de6..ce691250d6e805b6aa549ff7972d766430f1f713 100644
+index ec20fb8455ca292c8c7a9635d74ad2ef4d93a906..557ecbbaa2f0c9f8d3ca0f946015835092d3e4d5 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -906,12 +906,12 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -906,13 +906,13 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
                  profiler.pop();
              }
  
 -            io.papermc.paper.entity.activation.ActivationRange.activateEntities(this); // Paper - EAR
 +            if (gg.hcfr.revival.perf.Perf.optimizeEntityActivation) { entityActivation.activateEntities(this); } else { io.papermc.paper.entity.activation.ActivationRange.activateEntities(this); } // Paper - EAR // Leaf - optimize entity activation
              boolean didDespawn = tickRateManager.runsNormally() && despawnMap.tick(this, this.entityTickList); // Leaf - optimize despawn
+             this.globalTemptationLookup.tick(this); // Paper - optimise temptation lookups - reset global cache prior to next entity tick // Leaf - Paper PR: Optimise temptation lookups changes
              this.entityTickList
                  .forEach(
                      entity -> {
@@ -182,16 +183,16 @@ index 8f5355d8772d2dd8611557a43f1c908e2b922de6..ce691250d6e805b6aa549ff7972d7664
                          if (!entity.isRemoved()) {
                              if (!tickRateManager.isEntityFrozen(entity)) {
                                  profiler.push("checkDespawn");
-@@ -1056,6 +1056,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
-     public final gg.hcfr.revival.perf.world.NatureSpawnChunkMap natureSpawnChunkMap = new gg.hcfr.revival.perf.world.NatureSpawnChunkMap(); // Leaf - optimize mob spawning
+@@ -1058,6 +1058,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      public final gg.hcfr.revival.perf.world.RandomTickSystem randomTickSystem = new gg.hcfr.revival.perf.world.RandomTickSystem(); // Leaf - optimize random tick
      public final gg.hcfr.revival.perf.world.EntityCollisionCache entityCollisionCache = new gg.hcfr.revival.perf.world.EntityCollisionCache(); // Leaf - cache collision list
+     public final gg.hcfr.revival.perf.util.FastBitRadixSort fastBitRadixSort = new gg.hcfr.revival.perf.util.FastBitRadixSort(); // Leaf - fast bit radix sort
 +    public final gg.hcfr.revival.perf.world.EntityActivation entityActivation = new gg.hcfr.revival.perf.world.EntityActivation(); // Leaf - optimize entity activation
      public void tickChunk(final LevelChunk chunk, final int tickSpeed) {
          final ca.spottedleaf.moonrise.common.util.SimpleThreadUnsafeRandom simpleRandom = this.simpleRandom; // Paper - optimise random ticking
          ChunkPos chunkPos = chunk.getPos();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 29bc7b1ed30fb140fad998eb903fabfbf0140bd2..6d6eb212aa240558347212af4dfe877acb90ded6 100644
+index 75c6f0bba1c24678af0d506921bff7d974163cee..86cdf41b18ad6ce64cb93d38610e9714f0fe412f 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -388,7 +388,7 @@ public abstract class Entity

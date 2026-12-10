@@ -34,7 +34,7 @@ index 36fc56c0f3abac541b23f94f22be4bbfcf16ac87..805c3b4740b970efc641d74666bdae2f
          final ca.spottedleaf.moonrise.common.util.SimpleThreadUnsafeRandom simpleRandom = this.simpleRandom; // Paper - optimise random ticking
          ChunkPos chunkPos = chunk.getPos();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index b6140b1ab6c11a407663012e3a6a7ec8121e3960..99f1f2254a755c071fc44c38a55a85eed826df00 100644
+index e57182d11d9d867beb3eee73c0222dc11f9eacb3..793663b5f84d1b58593d8b6643a3968fbd4852d5 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -272,7 +272,7 @@ public abstract class Entity
@@ -47,7 +47,7 @@ index b6140b1ab6c11a407663012e3a6a7ec8121e3960..99f1f2254a755c071fc44c38a55a85ee
      private ChunkPos chunkPosition;
      private Vec3 deltaMovement = Vec3.ZERO;
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 4fb59080cf7e0e42730d4fac9e8df80b802ba342..695160e00a9ad9a26c205aaf5fbb6c16b8437af4 100644
+index 41766c257c3aca3509d34109404b3adffff849ea..6b126abfeddb978c3cfcdf09a3640577d169fb9b 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -254,7 +254,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin

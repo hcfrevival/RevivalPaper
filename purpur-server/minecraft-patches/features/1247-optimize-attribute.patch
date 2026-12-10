@@ -18,7 +18,7 @@ index 35d10ad68fc41798283ed2b54f2b08c6d19d06f7..c3502d5c03a4fe54c2c783237eb749b7
      }
  
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index d17ba4f13900f1baa3c6b0ecd07b95fdf6730edd..4fb59080cf7e0e42730d4fac9e8df80b802ba342 100644
+index b5bc542f766dcd0aa72309556594e93bbff213e2..41766c257c3aca3509d34109404b3adffff849ea 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -386,7 +386,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
@@ -30,7 +30,7 @@ index d17ba4f13900f1baa3c6b0ecd07b95fdf6730edd..4fb59080cf7e0e42730d4fac9e8df80b
  
      @Override
      protected void checkFallDamage(final boolean onGround, final BlockState onState, final BlockPos pos) {
-@@ -1349,13 +1349,13 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -1352,13 +1352,13 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
      }
  
      private void refreshDirtyAttributes() {

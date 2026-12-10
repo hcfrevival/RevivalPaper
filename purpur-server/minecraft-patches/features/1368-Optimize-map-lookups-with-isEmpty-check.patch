@@ -5,7 +5,7 @@ Subject: [PATCH] Optimize map lookups with isEmpty check
 
 
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 24c6c84380b1fd554e3e9956f4663224054ab3f2..a2a9beabeafe6ee8c8a824abcd9f079a24e874f7 100644
+index 18d67c4791f08b9da6e7395bc191bf4f3cc0180e..39581313b46a37be2a01c18186de5144a8f9135f 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -266,6 +266,7 @@ public abstract class Entity
@@ -25,7 +25,7 @@ index 24c6c84380b1fd554e3e9956f4663224054ab3f2..a2a9beabeafe6ee8c8a824abcd9f079a
              return false;
          }
          return this.getIndirectPassengersStream().anyMatch((entity) -> entity instanceof Player);
-@@ -3631,7 +3632,7 @@ public abstract class Entity
+@@ -3654,7 +3655,7 @@ public abstract class Entity
              throw new IllegalStateException("Use x.startRiding(y), not y.addPassenger(x)");
          }
  
@@ -34,7 +34,7 @@ index 24c6c84380b1fd554e3e9956f4663224054ab3f2..a2a9beabeafe6ee8c8a824abcd9f079a
              this.passengers = ImmutableList.of(passenger);
          } else {
              List<Entity> newPassengers = new ArrayList<>(this.passengers);
-@@ -3708,7 +3709,7 @@ public abstract class Entity
+@@ -3731,7 +3732,7 @@ public abstract class Entity
      }
  
      protected boolean canAddPassenger(final Entity passenger) {
@@ -43,7 +43,7 @@ index 24c6c84380b1fd554e3e9956f4663224054ab3f2..a2a9beabeafe6ee8c8a824abcd9f079a
      }
  
      protected boolean couldAcceptPassenger() {
-@@ -3872,7 +3873,7 @@ public abstract class Entity
+@@ -3895,7 +3896,7 @@ public abstract class Entity
      }
  
      public boolean isVehicle() {
@@ -52,7 +52,7 @@ index 24c6c84380b1fd554e3e9956f4663224054ab3f2..a2a9beabeafe6ee8c8a824abcd9f079a
      }
  
      public boolean dismountsUnderwater() {
-@@ -4979,11 +4980,11 @@ public abstract class Entity
+@@ -5002,11 +5003,11 @@ public abstract class Entity
      }
  
      public @Nullable Entity getFirstPassenger() {
@@ -66,7 +66,7 @@ index 24c6c84380b1fd554e3e9956f4663224054ab3f2..a2a9beabeafe6ee8c8a824abcd9f079a
      }
  
      public boolean hasPassenger(final Predicate<Entity> test) {
-@@ -4997,19 +4998,19 @@ public abstract class Entity
+@@ -5020,19 +5021,19 @@ public abstract class Entity
      }
  
      private Stream<Entity> getIndirectPassengersStream() {
@@ -89,7 +89,7 @@ index 24c6c84380b1fd554e3e9956f4663224054ab3f2..a2a9beabeafe6ee8c8a824abcd9f079a
          return Stream.concat(this.passengers.stream().flatMap(Entity::getPassengersAndSelf), Stream.of(this));
      }
  
-@@ -5017,7 +5018,7 @@ public abstract class Entity
+@@ -5040,7 +5041,7 @@ public abstract class Entity
          // Paper start - optimise entity tracker
          final List<Entity> ret = new ArrayList<>();
  
@@ -98,7 +98,7 @@ index 24c6c84380b1fd554e3e9956f4663224054ab3f2..a2a9beabeafe6ee8c8a824abcd9f079a
              return ret;
          }
  
-@@ -5032,7 +5033,7 @@ public abstract class Entity
+@@ -5055,7 +5056,7 @@ public abstract class Entity
      }
  
      public boolean hasExactlyOnePlayerPassenger() {
@@ -108,10 +108,10 @@ index 24c6c84380b1fd554e3e9956f4663224054ab3f2..a2a9beabeafe6ee8c8a824abcd9f079a
      }
  
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 6051faf99428bf971f7430a5ff5a0c58b39a8ba9..73c75f69d7183014b395251058f27bbbb7a37a19 100644
+index 4fc7268cf6cd12289f0efde18c74f3bb44d3aa38..462cbdeadf19730d1755b79c6087b03e3e95e5b5 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -1150,7 +1150,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -1153,7 +1153,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
      }
  
      public boolean hasEffect(final Holder<MobEffect> effect) {
@@ -120,7 +120,7 @@ index 6051faf99428bf971f7430a5ff5a0c58b39a8ba9..73c75f69d7183014b395251058f27bbb
      }
  
      public @Nullable MobEffectInstance getEffect(final Holder<MobEffect> effect) {
-@@ -4252,7 +4252,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4261,7 +4261,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
      // CraftBukkit start - collidable API
      @Override
      public boolean canCollideWithBukkit(Entity entity) {

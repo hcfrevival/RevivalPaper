@@ -74,10 +74,10 @@ index 21ae7b62ea1f9a0f71b614ccb8c2db949bae26f0..2e699554d02454364b8366031c16f761
 +    // Leaf end - Cache block state tags
  }
 diff --git a/net/minecraft/world/level/block/state/BlockBehaviour.java b/net/minecraft/world/level/block/state/BlockBehaviour.java
-index 45b36b7c593aa39b031b05f72ad5ad8782de4adc..c859218136ff755aca570980ba7d390a76a0de8a 100644
+index 5ef9c74fa86d9dd50adbcfc42d83cd5427a246a1..3045f854492a5c2d24e9e8a96aaafb22106049fa 100644
 --- a/net/minecraft/world/level/block/state/BlockBehaviour.java
 +++ b/net/minecraft/world/level/block/state/BlockBehaviour.java
-@@ -498,6 +498,8 @@ public abstract class BlockBehaviour implements FeatureElement {
+@@ -499,6 +499,8 @@ public abstract class BlockBehaviour implements FeatureElement {
          private boolean emptyConstantCollisionShape;
          private VoxelShape constantCollisionShape;
          private boolean isSpecialCollidingBlock;
@@ -86,7 +86,7 @@ index 45b36b7c593aa39b031b05f72ad5ad8782de4adc..c859218136ff755aca570980ba7d390a
  
          private static boolean isSpecialCollidingBlock(final net.minecraft.world.level.block.state.BlockBehaviour.BlockStateBase block) {
              // note: cannot reference Blocks here, as Blocks#<clinit> initialises the state caches in parallel
-@@ -690,6 +692,15 @@ public abstract class BlockBehaviour implements FeatureElement {
+@@ -691,6 +693,15 @@ public abstract class BlockBehaviour implements FeatureElement {
              // Paper end - optimise collisions
          }
  
@@ -103,10 +103,10 @@ index 45b36b7c593aa39b031b05f72ad5ad8782de4adc..c859218136ff755aca570980ba7d390a
              return this.blockOwner; // Paper - optimise TypedInstance
          }
 diff --git a/net/minecraft/world/level/material/FlowingFluid.java b/net/minecraft/world/level/material/FlowingFluid.java
-index fb538662310b4b5053e87da63957a8ca4bd95d7c..0b72dba29e573a9d9569ead60a397d26ad001b3d 100644
+index 43e02d56404d6980e3026f1b1df75945e1f71925..6aecffe4390641e664a849acde31437e556982ad 100644
 --- a/net/minecraft/world/level/material/FlowingFluid.java
 +++ b/net/minecraft/world/level/material/FlowingFluid.java
-@@ -464,7 +464,7 @@ public abstract class FlowingFluid extends Fluid {
+@@ -556,7 +556,7 @@ public abstract class FlowingFluid extends Fluid {
          return result;
      }
  

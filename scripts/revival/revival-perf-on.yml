@@ -15,3 +15,14 @@ performance:
   dab:
     enabled: true
   optimize-entity-activation: true
+  # Gale's intervals and limits, at Gale's defaults (increase-time-statistics is 1 there; 20 so that it does something)
+  reduced-intervals:
+    check-stuck-in-wall: 10
+    villager-item-repickup: 100
+    update-entity-line-of-sight: 4
+    increase-time-statistics: 20
+  max-projectile-chunk-loads:
+    per-tick: 10
+    per-projectile:
+      max: 10
+  load-chunks-to-spawn-phantoms: false
