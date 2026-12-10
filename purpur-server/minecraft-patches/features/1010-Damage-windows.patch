@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Thu, 15 Oct 2026 20:02:14 -0700
+Subject: [PATCH] Damage windows
+
+Melee, projectile, mob and other damage each get their own damage window
+when legacy-combat.damage-windows is on, so a sword combo no longer
+swallows fire, poison, arrows or mob hits. hurtServer swaps the channel's
+window into invulnerableTime/lastHurt around the vanilla body. The logic
+lives in gg.hcfr.revival.combat.DamageWindows; this patch only calls
+into it.
+
+diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
+index b849f3337e719ac306e5c5280759141ae046c9af..58dec8e9b5de7443789c787330423655724618e6 100644
+--- a/net/minecraft/world/entity/LivingEntity.java
++++ b/net/minecraft/world/entity/LivingEntity.java
+@@ -256,6 +256,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+     protected boolean dead;
+     protected int noActionTime;
+     public float lastHurt;
++    public gg.hcfr.revival.combat.@org.jspecify.annotations.Nullable DamageWindows revivalDamageWindows; // Revival - Damage windows
+     protected boolean jumping;
+     public float xxa; public float getStrafeMot() { return xxa; } public void setStrafeMot(float strafe) { xxa = strafe; } // Purpur - OBFHELPER
+     public float yya; public float getVerticalMot() { return yya; } public void setVerticalMot(float vertical) { yya = vertical; } // Purpur - OBFHELPER
+@@ -1483,6 +1484,17 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+ 
+     @Override
+     public boolean hurtServer(final ServerLevel level, final DamageSource source, float damage) {
++        // Revival start - Damage windows
++        final int revivalWindow = gg.hcfr.revival.combat.DamageWindows.enter(this, source);
++        try {
++            return this.revivalHurtServer(level, source, damage);
++        } finally {
++            gg.hcfr.revival.combat.DamageWindows.exit(this, revivalWindow);
++        }
++    }
++
++    private boolean revivalHurtServer(final ServerLevel level, final DamageSource source, float damage) {
++        // Revival end - Damage windows
+         if (this.isInvulnerableTo(level, source)) {
+             return false;
+         }
+@@ -1591,7 +1603,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+                 level.broadcastDamageEvent(this, source);
+             }
+ 
+-            if (!source.is(DamageTypeTags.NO_IMPACT) && !blocked) { // CraftBukkit - Prevent marking hurt if the damage is blocked
++            if (!source.is(DamageTypeTags.NO_IMPACT) && !blocked && gg.hcfr.revival.combat.DamageWindows.sendsVelocity(this, source)) { // CraftBukkit - Prevent marking hurt if the damage is blocked // Revival - Damage windows
+                 this.markHurt();
+             }
+ 

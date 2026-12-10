@@ -89,6 +89,9 @@ its group, or the reason it is skipped.
   spawning counts mobs off the main thread, async pathfinding finds paths on a pool). Everything under "Performance, threading, compatibility" still holds
   for our own code.
 - `scripts/revival/markers.txt` has one generated line per ported patch, so a port dropped by a rebase fails CI.
+- **A hook of ours inside a method a port adds** goes in that port's patch, because ours apply first and the method
+  isn't there yet. It is the one kind of `// Revival` line a port carries, and it is listed in `markers.txt` like any
+  hook. Today there is one: `couldPossiblyBeHurt` in `1118`, for damage windows.
 
 `scripts/revival/patches.py` does the work:
 

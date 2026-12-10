@@ -108,7 +108,7 @@ index 18d67c4791f08b9da6e7395bc191bf4f3cc0180e..39581313b46a37be2a01c18186de5144
      }
  
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 7f8ebf223e7bfdec8796e0e6c4f1f0dfc03c9960..f884bd0158de3f3b13db01e01c6c305c62ed4816 100644
+index 9c8847d5701275235cf8e54e9497f0691fc0ac2e..3dbe1d1725d03a26d3e85b3ab41e4284980defde 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -1153,7 +1153,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
@@ -120,7 +120,7 @@ index 7f8ebf223e7bfdec8796e0e6c4f1f0dfc03c9960..f884bd0158de3f3b13db01e01c6c305c
      }
  
      public @Nullable MobEffectInstance getEffect(final Holder<MobEffect> effect) {
-@@ -4278,7 +4278,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4290,7 +4290,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
      // CraftBukkit start - collidable API
      @Override
      public boolean canCollideWithBukkit(Entity entity) {
