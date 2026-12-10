@@ -37,7 +37,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0003 | Gale-configuration | - | Leaf branding, config or commands |
 | 0004 | Leaf-config | - | Leaf branding, config or commands |
 | 0005 | Leaf-Commands | - | Leaf branding, config or commands |
-| 0006 | Configurable-vanilla-profiler | player | JVM flag: `-Drevival.disable-vanilla-profiler=true` |
+| 0006 | Configurable-vanilla-profiler | player | JVM flag: `-Drevival.disable-vanilla-profiler=true` (Leaf: `-DLeaf.disable-vanilla-profiler`). The message `/debug` and `/perf` print then points at our README |
 | 0007 | Faster-floating-point-positive-modulo | player |  |
 | 0008 | Simpler-ShapelessRecipe-comparison-for-vanilla | world |  |
 | 0009 | Reduce-projectile-chunk-loading | world | Setting: `max-projectile-chunk-loads` |
@@ -71,15 +71,15 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0037 | Fix-MC-238526 | - | Bug fix, not performance |
 | 0038 | Fix-MC-121706 | - | Bug fix, not performance |
 | 0039 | Make-logging-login-locations-configurable | - | Logging option |
-| 0040 | Reduce-array-allocations | player |  |
+| 0040 | Reduce-array-allocations | player | Leaves Purpur's own `PurpurCommand` alone |
 | 0041 | Optimize-sun-burn-tick | world |  |
 | 0042 | Reduce-lambda-and-Optional-allocation-in-EntityBased | world |  |
 | 0043 | Replace-throttle-tracker-map-with-optimized-collecti | player |  |
 | 0044 | Cache-ShapePairKey-hash | world |  |
 | 0045 | Replace-division-by-multiplication-in-CubePointRange | player |  |
 | 0046 | Replace-parts-by-size-in-CubePointRange | player |  |
-| 0047 | Check-frozen-ticks-before-landing-block | player |  |
-| 0048 | Update-boss-bar-within-tick | player |  |
+| 0047 | Check-frozen-ticks-before-landing-block | - | Not ported: 26.4 rewrote the frost slowdown and no longer looks at the block under the entity, so there is nothing to reorder |
+| 0048 | Update-boss-bar-within-tick | player | 26.4: the health fraction is clamped with `Math.clamp` |
 | 0049 | Cache-world-generator-sea-level | gen |  |
 | 0050 | Skip-secondary-POI-sensor-if-absent | world |  |
 | 0051 | Skip-entity-move-if-movement-is-zero | player | Changes behaviour: an entity asked to move by zero is not moved |
@@ -90,7 +90,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0056 | Skip-cloning-advancement-criteria | player |  |
 | 0057 | Reduce-block-destruction-packet-allocations | player |  |
 | 0058 | Spread-out-sending-all-player-info | fix | Tab ping updates go out a few players per tick. Widens `PlayerList.SEND_PLAYER_INFO_INTERVAL` |
-| 0059 | Skip-PlayerCommandSendEvent-if-there-are-no-listener | player |  |
+| 0059 | Skip-PlayerCommandSendEvent-if-there-are-no-listener | - | Not ported: Purpur 26.4 already skips the event when nothing listens |
 | 0060 | Send-multiple-keep-alive-packets | - | Gameplay or admin feature, not performance |
 | 0061 | Make-slow-login-timeout-configurable | - | Gameplay or admin feature, not performance |
 | 0062 | Don-t-load-chunks-to-spawn-phantoms | world | Setting: `load-chunks-to-spawn-phantoms` |
@@ -101,7 +101,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0067 | Measure-last-tick-time | - | Gameplay or admin feature, not performance |
 | 0068 | Increase-time-statistics-in-intervals | world | Setting: `reduced-intervals.increase-time-statistics` |
 | 0069 | For-collision-check-has-physics-before-same-vehicle | player |  |
-| 0070 | Skip-negligible-planar-movement-multiplication | player |  |
+| 0070 | Skip-negligible-planar-movement-multiplication | player | 26.4: applied to the flattened tail of `Entity.move` |
 | 0071 | Optimize-matching-item-checks | player |  |
 | 0072 | Pre-compute-VarLong-sizes | player |  |
 | 0073 | Optimize-VarInt-write-and-VarLong-write | player |  |
@@ -120,7 +120,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0086 | KeYi-Add-an-option-for-spigot-item-merging-mechanism | - | Gameplay or admin feature, not performance |
 | 0087 | Carpet-Fixes-Optimized-getBiome-method | world |  |
 | 0088 | Carpet-Fixes-Use-optimized-RecipeManager | world |  |
-| 0089 | Akarin-Save-Json-list-asynchronously | player |  |
+| 0089 | Akarin-Save-Json-list-asynchronously | - | Not ported: saves the ban, op and whitelist files on another thread with no switch, which can lose the last change at shutdown; it runs on a ban or op change, not per tick |
 | 0090 | Slice-Smooth-Teleports | - | Gameplay or admin feature, not performance |
 | 0091 | Parchment-Make-FixLight-use-action-bar | - | Gameplay or admin feature, not performance |
 | 0092 | Petal-Async-Pathfinding | 1d | Switch: `async-pathfinding` |
@@ -157,14 +157,14 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0123 | Remove-stream-in-PlayerSensor | world |  |
 | 0124 | Remove-stream-in-GolemSensor | world |  |
 | 0125 | Remove-stream-in-GateBehavior | world |  |
-| 0126 | Remove-stream-in-matchingSlot | player |  |
+| 0126 | Remove-stream-in-matchingSlot | player | 26.4: `EquipmentSlotGroup` builds its codec from the enum itself, so only the cached array is added |
 | 0127 | Remove-stream-in-villagers | world |  |
 | 0128 | Remove-stream-on-updateConnectedPlayersWithinRange | world |  |
 | 0129 | Remove-stream-on-PlayerDetector | world |  |
 | 0130 | Remove-stream-in-MobSensor | world |  |
 | 0131 | Remove-stream-in-TemptingSensor | world |  |
 | 0132 | Remove-stream-in-CraftWorld-spawnParticle | player |  |
-| 0133 | Replace-Entity-active-effects-map-with-optimized-col | player |  |
+| 0133 | Replace-Entity-active-effects-map-with-optimized-col | - | Not ported: Leaf's own patch leaves the change commented out; it adds only comments |
 | 0134 | Replace-criterion-map-with-optimized-collection | player |  |
 | 0135 | Replace-brain-with-optimized-collection | world |  |
 | 0136 | Use-caffeine-cache-for-kickPermission-instead-of-usi | - | Needs Caffeine, which Purpur doesn't ship |
@@ -178,22 +178,22 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0144 | Paper-PR-Prevent-zombie-reinforcements-loading-chunk | - | Bug fix, not performance |
 | 0145 | Paper-PR-Fix-some-beacon-event-issues | - | Bug fix, not performance |
 | 0146 | Dont-send-useless-entity-packets | - | Leaf feature that was off in production |
-| 0147 | optimize-attribute | player | Combat-adjacent: attribute modifiers are stored in arrays |
+| 0147 | optimize-attribute | player | Combat-adjacent: attribute modifiers are stored in arrays. The helper's activity table belongs to a patch of the `world` group and is left out until then |
 | 0148 | Nitori-Async-playerdata-saving | - | Leaf feature that was off in production |
 | 0149 | Optimize-nearby-alive-players-for-spawning | 1a |  |
-| 0150 | Cache-blockstate-cache-array | player |  |
+| 0150 | Cache-blockstate-cache-array | player | 26.4: `largeCollisionShape` stays final |
 | 0151 | Optimize-Entity-distanceToSqr | player | JVM flag: `-Drevival.enable-fma=true` |
 | 0152 | EMC-Don-t-use-snapshots-for-TileEntity-getOwner | - | Leaf feature that was off in production; it also changes what `getState()` returns to plugins |
 | 0153 | Cache-tile-entity-position | world |  |
 | 0154 | C2ME-Reduce-Allocations | gen |  |
 | 0155 | Lithium-fast-util | player |  |
 | 0156 | Lithium-cached-iterate-outwards | world |  |
-| 0157 | Use-faster-and-thread-safe-ban-list-date-format-pars | player |  |
+| 0157 | Use-faster-and-thread-safe-ban-list-date-format-pars | player | `BanListEntry.DATE_FORMAT` is gone, as on Leaf; `BanDateTest` reads dates in vanilla's format |
 | 0158 | Cache-chunk-key | player |  |
 | 0159 | Configurable-tripwire-dupe | - | Gameplay or admin feature, not performance |
 | 0160 | Paper-PR-Fix-MC-117075-Block-Entities-Unload-Lag-Spi | world |  |
 | 0161 | Sepals-Rearrange-the-attackable-conditions | world |  |
-| 0162 | SparklyPaper-Skip-dirty-stats-copy-when-requesting-p | player |  |
+| 0162 | SparklyPaper-Skip-dirty-stats-copy-when-requesting-p | - | Not ported: Minecraft 26.4 already sends the dirty stats without copying them |
 | 0163 | SparklyPaper-Reset-dirty-flag-when-loading-maps-from | world |  |
 | 0164 | Optimize-checking-nearby-players-for-spawning | 1a |  |
 | 0165 | Optimize-baby-villager-sensor | world |  |
@@ -223,7 +223,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0189 | Optimise-chunkUnloads | world |  |
 | 0190 | Optimize-BlockEntityType-isValid | world |  |
 | 0191 | Paper-PR-Add-ticket-on-player-join-to-avoid-chunk-lo | player | Changes behaviour: a joining player holds a chunk ticket until loaded |
-| 0192 | Sakura-Optimise-check-inside-blocks-and-traverse-blo | player |  |
+| 0192 | Sakura-Optimise-check-inside-blocks-and-traverse-blo | player | 26.4: `Math.clamp` where `Mth.clamp` was |
 | 0193 | Sakura-copy-EntityList-implementation-to-BasicEntity | world |  |
 | 0194 | Protocol-Core | - | Gameplay or admin feature, not performance |
 | 0195 | Async-switch-connection-state | - | Leaf feature that was off in production |
@@ -234,7 +234,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0200 | Add-configurable-death-item-drop-knockback-settings | - | Gameplay or admin feature, not performance |
 | 0201 | Optimize-getScaledTrackingDistance | tracker |  |
 | 0202 | Optimize-SynchedEntityData-packDirty | tracker |  |
-| 0203 | Cache-block-state-tags | player |  |
+| 0203 | Cache-block-state-tags | player | `FlowingFluid.canHoldAnyFluid` is made public here (Leaf: `leaf.at`) |
 | 0204 | optimize-getEntityStatus | world |  |
 | 0205 | Rail-Optimization-optimized-PoweredRailBlock-logic | - | Leaf feature that was off in production |
 | 0206 | optimise-ChunkGenerator-getMobsAt | 1a | 26.4: a missing structure start is `null`, there is no `isValid()` |
@@ -251,14 +251,14 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0217 | Replace-EntitySelectorOptions-map-with-optimized-col | gen |  |
 | 0218 | optimize-no-action-time | - | Leaf feature that was off in production |
 | 0219 | optimize-waypoint | - | Leaf feature that was off in production |
-| 0220 | Paw-optimization | player |  |
+| 0220 | Paw-optimization | player | 26.4 rewrote FrostedIceBlock, TreeFeature.updateLeaves and the desert pyramid sand list, which already do what its hunks there did; those three are left as 26.4 has them. Removes Paper's detailed watchdog bookkeeping around entity and connection ticks, as on Leaf. `Direction.VALUES` is made public here (Leaf: `leaf.at`) |
 | 0221 | Skip-inactive-entity-for-execute | - | Leaf feature that was off in production |
 | 0222 | Optimise-getEntities | player |  |
 | 0223 | Re-route-SetClosestHomeAsWalkTarget-s-poi-finding-to | world |  |
-| 0224 | optimize-checkInsideBlocks-calls | player |  |
+| 0224 | optimize-checkInsideBlocks-calls | player | 26.4: keeps the `BooleanSupplier` form of `onInsideBlock` and the fluid interaction object |
 | 0225 | Do-not-create-fire-if-explosion-was-cancelled | - | Bug fix, not performance |
 | 0226 | Skip-BlockPhysicsEvent-if-no-listeners | world |  |
-| 0227 | Lithium-equipment-tracking | player | Masking-adjacent: equipment change detection |
+| 0227 | Lithium-equipment-tracking | player | Masking-adjacent: equipment change detection. `ArmorStand.noTickEquipmentDirty` is made public here (Leaf: `leaf.at`) |
 | 0228 | Add-io_uring-support | - | Needs a JVM feature we don't run (SIMD, virtual threads, io_uring) |
 | 0229 | Paper-PR-Optimise-temptation-lookups | world |  |
 | 0230 | Paper-PR-Optimise-temptation-lookups-changes | world |  |
@@ -283,15 +283,15 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0249 | optimize-tickEffects | player |  |
 | 0250 | Pluto-Expose-Direction-Plane-s-faces | world |  |
 | 0251 | Pluto-reduce-allocation | world |  |
-| 0252 | Only-update-frozen-ticks-if-changed | player |  |
+| 0252 | Only-update-frozen-ticks-if-changed | player | 26.4: around the rewritten freeze condition |
 | 0253 | Prevent-executing-commands-if-server-stopped | - | Bug fix, not performance |
 | 0254 | optimize-canHoldAnyFluid | world |  |
 | 0255 | Multithreaded-Tracker | - | Leaf's async entity tracker, pinned off in production: knockback packets must stay on the main thread |
-| 0256 | optimize-collidedAlongVector | player |  |
+| 0256 | optimize-collidedAlongVector | player | 26.4: Leaf's overloads call the `BooleanSupplier` form of `onInsideBlock` |
 | 0257 | Rewrite-entity-despawn-time | fix | Paper's `despawn-time` counts ticks an entity was loaded but not ticked. Leaf 26.3 put the whole patch behind its experimental `proactive-weak-loading-despawn` (off by default); on Leaf 26.2, which production ran, only the sweep of weak-loaded entities was optional. Ported as 26.2 had it: the counting is always on and the sweep is left out |
 | 0258 | Cache-world-border | player |  |
 | 0259 | Optimize-PatchedDataComponentMap-equals | player |  |
-| 0260 | optimize-movement-vector-normalization | player |  |
+| 0260 | optimize-movement-vector-normalization | - | Not ported: 26.4 removed the fall-distance ray cast in Entity.move that it sped up |
 | 0261 | Reduce-optimiseRandomTick-new-BlockPos-instance-crea | - | Leaf feature that was off in production |
 | 0262 | configurable-goal-update-interval | - | Gameplay or admin feature, not performance |
 | 0263 | Prevent-entities-from-moving-into-weak-loaded-chunks | - | Leaf feature that was off in production |
@@ -316,14 +316,14 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0282 | Leaves-Lithium-Sleeping-Block-Entity | - | Leaf feature that was off in production |
 | 0283 | fixup-Leaves-Lithium-Sleeping-Block-Entity | - | Leaf feature that was off in production |
 | 0284 | Leaves-Vanilla-hopper | - | Gameplay or admin feature, not performance |
-| 0285 | Reduce-debug-subscribers-overhead | player | JVM flag: `-Drevival.disable-vanilla-debug-feature=true` |
+| 0285 | Reduce-debug-subscribers-overhead | player | JVM flag: `-Drevival.disable-vanilla-debug-feature=true` (Leaf: `-DLeaf.disable-vanilla-debug-feature`). Changes behaviour with the flag off too: debug subscriptions are refreshed every 20 ticks, not every tick |
 | 0286 | Pre-authenticate-event | - | Gameplay or admin feature, not performance |
 | 0287 | Optimize-getLeashHolder | world |  |
 | 0288 | reduce-computeSpeed-Vec3-allocations | player |  |
 | 0289 | Cache-XP-orb-merge-parameters | world |  |
 | 0290 | Short-circuit-isOnFire-checks | player |  |
 | 0291 | optimize-ClientboundCommandsPacket-enumerateNodes | player |  |
-| 0292 | Replace-entity-tracker-by-fluid-map | player |  |
+| 0292 | Replace-entity-tracker-by-fluid-map | - | Not ported: 26.4 rewrote EntityFluidInteraction around a list of trackers; the map keyed by fluid tag that it replaced is gone |
 | 0293 | Short-circuit-InventoryChangeTrigger-without-listene | player |  |
 | 0294 | optimize-PathNavigation-shouldRecomputePath | 1d |  |
 | 0295 | Optimize-PoiAccess-visited-section-tracking | world |  |
@@ -332,12 +332,12 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0298 | Replace-ServerClockManager-map-with-optimized-collec | world |  |
 | 0299 | Avoid-registry-access-lookup-on-every-random-tick | 1b |  |
 | 0300 | Skip-firing-GenericGameEvent-if-no-listeners | world |  |
-| 0301 | Limit-pushable-entity-queries | player | Combat-adjacent: entity pushing |
+| 0301 | Limit-pushable-entity-queries | player | Combat-adjacent: entity pushing and cramming, same rules, the search stops once it has enough entities. Without the branch for Leaf's only-player-pushable option and the parallel-world-ticking thread check, which are not ported. 26.4: `Math.clamp` where `Mth.clamp` was |
 | 0302 | Lithium-Cache-retracting-piston-collision-shapes | world |  |
 | 0303 | Lithium-optimize-non-POI-block-searches | world |  |
 | 0304 | Configurable-locator-bar-max-distance | - | Gameplay or admin feature, not performance |
 | 0305 | reduce-PalettedContainer-lookup-in-collisions | player |  |
-| 0306 | Move-ClientboundCommandsPacket-creation-off-the-main | player | Builds the command list packet off the main thread |
+| 0306 | Move-ClientboundCommandsPacket-creation-off-the-main | - | Not ported: 26.4 rebuilt command sending around SuggestionBox, and the patch moves work to another thread with no switch; it runs once per join, not per tick |
 | 0307 | Lithium-Reduce-Brain-memories-lookup | world |  |
 | 0308 | Optimize-SpreadingSnowyBlock-light-retrieval | world |  |
 | 0309 | Use-legacy-tracker-ticking | - | Leaf feature that was off in production |
@@ -372,7 +372,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0019 | Including-5s-in-getTPS | - | Gameplay or admin feature, not performance |
 | 0020 | Last-tick-time-API | - | Gameplay or admin feature, not performance |
 | 0021 | Show-last-tick-time-in-tps-command | - | Gameplay or admin feature, not performance |
-| 0022 | Pre-compute-VarLong-sizes | player |  |
+| 0022 | Pre-compute-VarLong-sizes | player | Its test (`VarIntLongTest`) carries our test tag in place of Leaf's and runs with `runRevivalTests` |
 | 0023 | Optimize-VarInt-write-and-VarLong-write | player |  |
 | 0024 | Virtual-thread-support | - | Needs a JVM feature we don't run (SIMD, virtual threads, io_uring) |
 | 0025 | Virtual-thread-support-for-chat-executor | - | Needs a JVM feature we don't run (SIMD, virtual threads, io_uring) |

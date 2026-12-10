@@ -1,0 +1,153 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dreeam <61569423+Dreeam-qwq@users.noreply.github.com>
+Date: Thu, 8 Jan 2026 04:31:53 -0500
+Subject: [PATCH] Configurable vanilla profiler
+
+License: MIT (https://opensource.org/licenses/MIT)
+Gale - https://galemc.org
+
+Co-authored-by: Martijn Muijsers <martijnmuijsers@live.nl>
+
+This patch is based on the following patch:
+"Remove Mojang Profiler"
+By: BillyGalbreath <blake.galbreath@gmail.com>
+As part of: Purpur (https://github.com/PurpurMC/Purpur)
+Licensed under: MIT (https://opensource.org/licenses/MIT)
+
+* Purpur copyright *
+
+MIT License
+
+Copyright (c) 2019-2022 PurpurMC
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
+index a51a5c067669e21078bc9e1026267d816b8ac28c..f18de6a921731e9c94a27eb5fd218e6e629c8e5b 100644
+--- a/net/minecraft/server/MinecraftServer.java
++++ b/net/minecraft/server/MinecraftServer.java
+@@ -1362,7 +1362,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+ 
+                 // Paper - improve tick loop - done above
+ 
+-                try (Profiler.Scope ignored = Profiler.use(this.createProfiler())) {
++                try (Profiler.Scope ignored = gg.hcfr.revival.perf.util.LeafConstants.DISABLE_VANILLA_PROFILER ? null : Profiler.use(this.createProfiler())) { // Leaf - Configurable vanilla profiler
+                     this.processPacketsAndTick(sprinting);
+                     ProfilerFiller profiler = Profiler.get();
+                     profiler.push("nextTickWait");
+diff --git a/net/minecraft/server/ReloadableServerResources.java b/net/minecraft/server/ReloadableServerResources.java
+index 6f1adda197ac593841bc565d1ca3db30ac1b6b69..76422da454caec27457f6b1c6008e28aa31ffd23 100644
+--- a/net/minecraft/server/ReloadableServerResources.java
++++ b/net/minecraft/server/ReloadableServerResources.java
+@@ -119,7 +119,7 @@ public class ReloadableServerResources {
+                                     backgroundExecutor,
+                                     mainThreadExecutor,
+                                     DATA_RELOAD_INITIAL_TASK,
+-                                    LOGGER.isDebugEnabled()
++                                    !gg.hcfr.revival.perf.util.LeafConstants.DISABLE_VANILLA_PROFILER // Leaf - Configurable vanilla profiler
+                                 )
+                                 .done()
+                                 .thenApply(ignore -> result);
+diff --git a/net/minecraft/server/commands/DebugCommand.java b/net/minecraft/server/commands/DebugCommand.java
+index a2e5f6318e0f9d48668ba381b1aaa302c5a7ab8f..55e5b3dbf1bd286643303a40ceeba11c6ca06f2c 100644
+--- a/net/minecraft/server/commands/DebugCommand.java
++++ b/net/minecraft/server/commands/DebugCommand.java
+@@ -71,6 +71,7 @@ public class DebugCommand {
+     }
+ 
+     private static int start(final CommandSourceStack source) throws CommandSyntaxException {
++        if (showRemovalWarning(source, "debug start")) return 0; // Leaf - Configurable vanilla profiler
+         MinecraftServer server = source.getServer();
+         if (server.isTimeProfilerRunning()) {
+             throw ERROR_ALREADY_RUNNING.create();
+@@ -82,6 +83,7 @@ public class DebugCommand {
+     }
+ 
+     private static int stop(final CommandSourceStack source) throws CommandSyntaxException {
++        if (showRemovalWarning(source, "debug stop")) return 0; // Leaf - Configurable vanilla profiler
+         MinecraftServer server = source.getServer();
+         if (!server.isTimeProfilerRunning()) {
+             throw ERROR_NOT_RUNNING.create();
+@@ -99,6 +101,21 @@ public class DebugCommand {
+         return (int)tps;
+     }
+ 
++    // Leaf start - Configurable vanilla profiler
++    public static boolean showRemovalWarning(final CommandSourceStack source, final String command) {
++        if (gg.hcfr.revival.perf.util.LeafConstants.DISABLE_VANILLA_PROFILER) {
++            net.kyori.adventure.text.minimessage.MiniMessage mm = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage();
++
++            source.getSender().sendMessage(mm.deserialize("<gold>/" + command + " command is unavailable, since Minecraft's vanilla profiler has been disabled."));
++            source.getSender().sendMessage(mm.deserialize("<gold>Please use <click:suggest_command:'/spark'><grey>/spark</grey></click> instead, or see the RevivalPaper README:"));
++            source.getSender().sendMessage(mm.deserialize("<gold><click:open_url:'" + gg.hcfr.revival.perf.util.LeafConstants.DISABLE_VANILLA_PROFILER_DOCS_URL + "'>" + gg.hcfr.revival.perf.util.LeafConstants.DISABLE_VANILLA_PROFILER_DOCS_URL + "</click>"));
++
++            return true;
++        }
++        return false;
++    }
++    // Leaf end - Configurable vanilla profiler
++
+     private static class TraceCustomExecutor
+         extends CustomCommandExecutor.WithErrorHandling<CommandSourceStack>
+         implements CustomCommandExecutor.CommandAdapter<CommandSourceStack> {
+diff --git a/net/minecraft/server/commands/PerfCommand.java b/net/minecraft/server/commands/PerfCommand.java
+index 8638a35517686bb18a256626858026884fcc6efe..6c0c3a214ca74354f2cb13e0b6f86f84f1bdaca3 100644
+--- a/net/minecraft/server/commands/PerfCommand.java
++++ b/net/minecraft/server/commands/PerfCommand.java
+@@ -43,6 +43,7 @@ public class PerfCommand {
+     }
+ 
+     private static int startProfilingDedicatedServer(final CommandSourceStack source) throws CommandSyntaxException {
++        if (net.minecraft.server.commands.DebugCommand.showRemovalWarning(source, "perf start")) return 0; // Leaf - Configurable vanilla profiler
+         MinecraftServer server = source.getServer();
+         if (server.isRecordingMetrics()) {
+             throw ERROR_ALREADY_RUNNING.create();
+@@ -56,6 +57,7 @@ public class PerfCommand {
+     }
+ 
+     private static int stopProfilingDedicatedServer(final CommandSourceStack source) throws CommandSyntaxException {
++        if (net.minecraft.server.commands.DebugCommand.showRemovalWarning(source, "perf stop")) return 0; // Leaf - Configurable vanilla profiler
+         MinecraftServer server = source.getServer();
+         if (!server.isRecordingMetrics()) {
+             throw ERROR_NOT_RUNNING.create();
+diff --git a/net/minecraft/server/packs/resources/ReloadableResourceManager.java b/net/minecraft/server/packs/resources/ReloadableResourceManager.java
+index 433a72f01d8d059ce6130f7c239f913a72fe18f2..11f22352120d8b1418c1e955fd15aa42e2a86afa 100644
+--- a/net/minecraft/server/packs/resources/ReloadableResourceManager.java
++++ b/net/minecraft/server/packs/resources/ReloadableResourceManager.java
+@@ -45,7 +45,7 @@ public class ReloadableResourceManager implements AutoCloseable, ResourceManager
+         LOGGER.info("Reloading ResourceManager: {}", LogUtils.defer(() -> resourcePacks.stream().map(PackResources::packId).collect(Collectors.joining(", "))));
+         this.resources.close();
+         this.resources = new MultiPackResourceManager(this.type, resourcePacks);
+-        return SimpleReloadInstance.create(this.resources, this.listeners, backgroundExecutor, mainThreadExecutor, initialTask, LOGGER.isDebugEnabled());
++        return SimpleReloadInstance.create(this.resources, this.listeners, backgroundExecutor, mainThreadExecutor, initialTask, !gg.hcfr.revival.perf.util.LeafConstants.DISABLE_VANILLA_PROFILER); // Leaf - Configurable vanilla profiler
+     }
+ 
+     @Override
+diff --git a/net/minecraft/util/profiling/Profiler.java b/net/minecraft/util/profiling/Profiler.java
+index ae5974d304abd7d240453f0376c5fd79359a9585..933c32c6433a50d4b67a4b3ba88903a082d67780 100644
+--- a/net/minecraft/util/profiling/Profiler.java
++++ b/net/minecraft/util/profiling/Profiler.java
+@@ -49,6 +49,7 @@ public final class Profiler {
+     }
+ 
+     public static ProfilerFiller get() {
++        if (gg.hcfr.revival.perf.util.LeafConstants.DISABLE_VANILLA_PROFILER) return InactiveProfiler.INSTANCE; // Leaf - Configurable vanilla profiler
+         return ACTIVE_COUNT.get() == 0 ? getDefaultFiller() : Objects.requireNonNullElseGet(ACTIVE.get(), Profiler::getDefaultFiller);
+     }
+ 

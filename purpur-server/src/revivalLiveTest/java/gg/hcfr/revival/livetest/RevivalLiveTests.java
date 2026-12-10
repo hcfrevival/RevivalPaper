@@ -2170,7 +2170,161 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.check(((org.bukkit.craftbukkit.entity.CraftEntity) this.perfStand).getHandle().getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.DISCARDED,
                 "it despawned once it was ticked again");
         });
+        // The optimisations ported from Leaf have no switch, so both runs check what they touch
+        this.after(1, "player path: setup", this::playerPathSetup);
+        this.after(60, "player path", this::playerPathChecks);
         this.next();
+    }
+
+    private final List<org.bukkit.entity.Cow> pathCows = new java.util.ArrayList<>();
+    private org.bukkit.block.Block pathPlate;
+    private org.bukkit.block.Block pathFence;
+    private int pathMark;
+    private double pathSpeed;
+
+    /** A cow that stays where physics puts it: no goals, so only a shove, a fall or water moves it. */
+    private org.bukkit.entity.Cow pathCow(final Location at) {
+        final org.bukkit.entity.Cow cow = (org.bukkit.entity.Cow) at.getWorld().spawnEntity(at, org.bukkit.entity.EntityType.COW);
+        cow.setAware(false);
+        this.pathCows.add(cow);
+        return cow;
+    }
+
+    private void playerPathSetup() {
+        final org.bukkit.World world = this.level.getWorld();
+        // Nothing else may walk into the fixtures below
+        this.level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SPAWN_MOBS, false, this.level);
+        world.getEntitiesByClass(org.bukkit.entity.Monster.class).stream().filter(monster -> !this.perfPiglins.contains(monster)).forEach(org.bukkit.entity.Entity::remove);
+        // An empty corner of the ticking area, opposite the cacti
+        final Location corner = this.perfCentre.getBlock().getLocation().add(-30.5, 0.0, -30.5);
+        // 0 and 1: two mobs standing in each other push apart (not from the very same spot: vanilla has no direction then)
+        this.pathCow(corner);
+        this.pathCow(corner.clone().add(0.2, 0.0, 0.0));
+        // 2: a mob on a pressure plate presses it
+        this.pathPlate = corner.clone().add(4.0, 0.0, 0.0).getBlock();
+        this.pathPlate.setType(org.bukkit.Material.STONE_PRESSURE_PLATE, false);
+        this.pathCow(corner.clone().add(4.0, 0.0, 0.0));
+        // 3: a mob dropped into a one-block pool is in water
+        corner.clone().add(8.0, -1.0, 0.0).getBlock().setType(org.bukkit.Material.WATER, false);
+        this.pathCow(corner.clone().add(8.0, 0.0, 0.0));
+        // 4: a mob inside a ladder block is climbing
+        corner.clone().add(12.0, 0.0, 0.0).getBlock().setType(org.bukkit.Material.LADDER, false);
+        this.pathCow(corner.clone().add(12.0, 0.0, 0.0));
+        // 5: a mob on a fence stands on the fence, not on the air block its feet are in
+        this.pathFence = corner.clone().add(16.0, 0.0, 0.0).getBlock();
+        this.pathFence.setType(org.bukkit.Material.OAK_FENCE, false);
+        this.pathCow(corner.clone().add(16.0, 1.5, 0.0));
+
+        this.pathMark = this.attackerConnection.sent.size();
+        // Equipment: the piglin 6 blocks away puts a helmet on, and the player has to be told
+        ((org.bukkit.entity.Piglin) this.perfPiglins.get(0)).getEquipment().setHelmet(new org.bukkit.inventory.ItemStack(org.bukkit.Material.GOLDEN_HELMET));
+        // Effects and attributes: speed adds 20% for two seconds
+        this.pathSpeed = this.attacker.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        this.attacker.addEffect(new MobEffectInstance(MobEffects.SPEED, 40, 0));
+        this.check(Math.abs(this.attacker.getAttributeValue(Attributes.MOVEMENT_SPEED) - this.pathSpeed * 1.2) < 1.0E-9, "a speed effect raises the player's speed by 20%");
+        // Inventory: 100 of an item fill a stack of 64 and one of 36, and a crafting table grants the first advancement
+        final net.minecraft.world.entity.player.Inventory inventory = this.attacker.getInventory();
+        inventory.clearContent();
+        inventory.add(new ItemStack(Items.COBBLESTONE, 100));
+        inventory.add(new ItemStack(Items.CRAFTING_TABLE));
+        this.check(inventory.getItem(0).getCount() == 64 && inventory.getItem(1).getCount() == 36 && inventory.countItem(Items.COBBLESTONE) == 100
+            && inventory.getItem(2).is(Items.CRAFTING_TABLE), "100 cobblestone fill a stack of 64 and one of 36");
+        // Block breaking progress goes to the players nearby
+        this.level.destroyBlockProgress(-7, this.attacker.blockPosition().below(), 5);
+        this.check(this.attackerConnection.sent.stream().skip(this.pathMark).anyMatch(net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket.class::isInstance),
+            "block breaking progress next to the player is sent to them");
+        // Plugin data on items (core keeps its item ids there)
+        final org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey(this, "path");
+        final org.bukkit.inventory.ItemStack plain = org.bukkit.craftbukkit.inventory.CraftItemStack.asBukkitMirror(new ItemStack(Items.STICK));
+        final org.bukkit.inventory.ItemStack tagged = plain.clone();
+        tagged.editPersistentDataContainer(data -> data.set(key, org.bukkit.persistence.PersistentDataType.STRING, "x"));
+        this.check(plain.getPersistentDataContainer().isEmpty() && !plain.getPersistentDataContainer().has(key)
+            && "x".equals(tagged.getPersistentDataContainer().get(key, org.bukkit.persistence.PersistentDataType.STRING))
+            && tagged.getPersistentDataContainer().getKeys().equals(java.util.Set.of(key)), "an item's plugin data reads back, and an item without any reads as empty");
+    }
+
+    private void playerPathChecks() {
+        final List<net.minecraft.world.entity.LivingEntity> cows = this.pathCows.stream()
+            .map(cow -> (net.minecraft.world.entity.LivingEntity) ((org.bukkit.craftbukkit.entity.CraftEntity) cow).getHandle()).toList();
+        this.check(this.pathCows.stream().allMatch(org.bukkit.entity.Entity::isValid), "the six cows are alive");
+        final double apart = this.pathCows.get(0).getLocation().distance(this.pathCows.get(1).getLocation());
+        this.check(apart > 0.5, "two cows spawned 0.2 blocks apart pushed each other " + apart + " blocks apart");
+        this.check(((org.bukkit.block.data.Powerable) this.pathPlate.getBlockData()).isPowered(), "a cow on a pressure plate presses it");
+        this.check(cows.get(3).isInWater() && !cows.get(2).isInWater(), "a cow in a pool is in water, one on land is not");
+        this.check(cows.get(4).onClimbable() && !cows.get(2).onClimbable(), "a cow in a ladder block is climbing, one on land is not");
+        final BlockPos fence = ((org.bukkit.craftbukkit.block.CraftBlock) this.pathFence).getPosition();
+        this.check(cows.get(5).onGround() && cows.get(5).getOnPosLegacy().equals(fence), "a cow on a fence stands on the fence at " + fence + ": " + cows.get(5).getOnPosLegacy());
+
+        final List<Packet<?>> since = this.attackerConnection.sent.subList(this.pathMark, this.attackerConnection.sent.size());
+        final int piglin = this.perfPiglins.get(0).getEntityId();
+        this.check(since.stream().anyMatch(packet -> packet instanceof final ClientboundSetEquipmentPacket equipment && equipment.getEntity() == piglin
+            && equipment.getSlots().stream().anyMatch(slot -> slot.getFirst() == EquipmentSlot.HEAD && slot.getSecond().is(Items.GOLDEN_HELMET))), "the player is sent a piglin's new helmet");
+        this.check(since.stream().anyMatch(packet -> packet instanceof final net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket attributes
+            && attributes.getValues().stream().anyMatch(value -> value.attribute().is(Attributes.MOVEMENT_SPEED) && !value.modifiers().isEmpty())), "the player is sent the speed effect's modifier");
+        this.check(!this.attacker.hasEffect(MobEffects.SPEED) && this.attacker.getAttributeValue(Attributes.MOVEMENT_SPEED) == this.pathSpeed
+            && since.stream().anyMatch(net.minecraft.network.protocol.game.ClientboundRemoveMobEffectPacket.class::isInstance), "the speed effect ran out after two seconds and took its 20% with it");
+        this.check(since.stream().anyMatch(packet -> packet instanceof final net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket slot && slot.getItem().is(Items.COBBLESTONE)),
+            "the player is sent the cobblestone put in their inventory");
+        final net.minecraft.advancements.AdvancementHolder root = this.server.getAdvancements().get(net.minecraft.resources.Identifier.withDefaultNamespace("story/root"));
+        this.check(root != null && this.attacker.getAdvancements().getOrStartProgress(root).isDone()
+            && since.stream().anyMatch(net.minecraft.network.protocol.game.ClientboundUpdateAdvancementsPacket.class::isInstance), "a crafting table in the inventory grants the first advancement");
+
+        // The wire. The fake player's packets are never encoded, so this does it: everything the player was sent is
+        // written with the real protocol, read back the way a client reads it, and written again. Three kinds hold sets
+        // and maps with no fixed order (on stock Purpur too), so for them the length has to match, not every byte
+        final java.util.Set<String> unordered = java.util.Set.of("ClientboundLoginPacket", "ClientboundUpdateAdvancementsPacket", "ClientboundUpdateRecipesPacket");
+        final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, Packet<? super net.minecraft.network.protocol.game.ClientGamePacketListener>> codec =
+            net.minecraft.network.protocol.game.GameProtocols.CLIENTBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(this.server.registryAccess())).codec();
+        final java.util.Set<String> kinds = new java.util.TreeSet<>();
+        final java.util.Set<String> wrong = new java.util.TreeSet<>();
+        int packets = 0;
+        for (final Packet<?> sent : this.attackerConnection.sent) {
+            for (final Packet<?> packet : sent instanceof final ClientboundBundlePacket bundle ? bundle.subPackets() : List.<Packet<?>>of(sent)) {
+                final String kind = packet.getClass().getSimpleName();
+                packets++;
+                kinds.add(kind);
+                try {
+                    final byte[] bytes = wire(codec, packet);
+                    final io.netty.buffer.ByteBuf buffer = Unpooled.wrappedBuffer(bytes);
+                    final Packet<?> read = codec.decode(buffer);
+                    final byte[] again = wire(codec, read);
+                    if (buffer.isReadable() || (unordered.contains(kind) ? again.length != bytes.length : !java.util.Arrays.equals(bytes, again))) {
+                        wrong.add(kind);
+                    }
+                } catch (final RuntimeException failure) {
+                    wrong.add(kind + " (" + failure + ")");
+                }
+            }
+        }
+        this.check(wrong.isEmpty() && kinds.size() >= 40, packets + " packets of " + kinds.size() + " kinds read back from the wire as they were written" + (wrong.isEmpty() ? "" : ", but not " + wrong));
+
+        // A chunk, block by block: the cactus chunk has stone, sand and cacti of every age
+        final net.minecraft.world.level.chunk.LevelChunk chunk = this.level.getChunkAt(((org.bukkit.craftbukkit.block.CraftBlock) this.perfCacti.get(0)).getPosition());
+        final net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket chunkPacket = (net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket) codec.decode(
+            Unpooled.wrappedBuffer(wire(codec, new net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket(chunk, this.level.getLightEngine(), null, null, false))));
+        final net.minecraft.network.FriendlyByteBuf sections = chunkPacket.chunkData().getReadBuffer();
+        final java.util.Set<net.minecraft.world.level.block.state.BlockState> states = new java.util.HashSet<>();
+        int differing = 0;
+        for (final net.minecraft.world.level.chunk.LevelChunkSection real : chunk.getSections()) {
+            final net.minecraft.world.level.chunk.LevelChunkSection read = new net.minecraft.world.level.chunk.LevelChunkSection(this.level.palettedContainerFactory());
+            read.read(sections);
+            for (int i = 0; i < 4096; i++) {
+                states.add(real.getBlockState(i & 15, i >> 8, i >> 4 & 15));
+                if (read.getBlockState(i & 15, i >> 8, i >> 4 & 15) != real.getBlockState(i & 15, i >> 8, i >> 4 & 15)) {
+                    differing++;
+                }
+            }
+        }
+        this.check(differing == 0 && !sections.isReadable() && states.size() >= 6, "a chunk of " + states.size() + " kinds of block reads back from its packet block for block (" + differing + " differ)");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static byte[] wire(final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, Packet<? super net.minecraft.network.protocol.game.ClientGamePacketListener>> codec, final Packet<?> packet) {
+        final io.netty.buffer.ByteBuf buffer = Unpooled.buffer();
+        codec.encode(buffer, (Packet<? super net.minecraft.network.protocol.game.ClientGamePacketListener>) packet);
+        final byte[] bytes = new byte[buffer.readableBytes()];
+        buffer.readBytes(bytes);
+        return bytes;
     }
 
     // Helpers ------------------------------------------------------------------------------------------------------

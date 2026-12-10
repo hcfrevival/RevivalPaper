@@ -1,0 +1,21 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dreeam <61569423+Dreeam-qwq@users.noreply.github.com>
+Date: Wed, 29 Oct 2025 02:13:18 -0400
+Subject: [PATCH] Remove stream in CraftWorld#spawnParticle
+
+
+diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
+index 67afe0a7f43daf3fddefee48d5a14f552f514b5d..0a60c9e70357d5c809513a83954127be9ebcc207 100644
+--- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
+@@ -1795,8 +1795,8 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+         if (data != null) {
+             Preconditions.checkArgument(particle.getDataType().isInstance(data), "data (%s) should be %s", data.getClass(), particle.getDataType());
+         }
+-        this.getHandle().sendParticlesSource(
+-            receivers == null ? this.getHandle().players() : Lists.transform(receivers, player -> ((CraftPlayer) player).getHandle()),
++        this.getHandle().sendParticlesSourceBukkit( // Leaf - Remove stream in CraftWorld#spawnParticle
++            receivers, // Leaf - Remove stream in CraftWorld#spawnParticle
+             sender != null ? ((CraftPlayer) sender).getHandle() : null,
+             CraftParticle.createParticleParam(particle, data),
+             force,

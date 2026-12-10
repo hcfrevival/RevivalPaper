@@ -55,8 +55,12 @@ jobs:
         run: |
           for config in stock perf-on; do
             mkdir boot-check-$config && cd boot-check-$config && echo "eula=true" > eula.txt
-            if [ $config = perf-on ]; then cp ../scripts/revival/revival-perf-on.yml revival.yml; fi
-            printf 'revival version\nrevival status performance\nstop\n' | timeout 600 java -Dpaper.disableMigrationDelay=true \
+            flags=""
+            if [ $config = perf-on ]; then
+              cp ../scripts/revival/revival-perf-on.yml revival.yml
+              flags="-Drevival.disable-vanilla-profiler=true -Drevival.disable-vanilla-debug-feature=true -Drevival.enable-fma=true"
+            fi
+            printf 'revival version\nrevival status performance\nstop\n' | timeout 600 java $flags -Dpaper.disableMigrationDelay=true \
               -Dterminal.jline=false -Dterminal.ansi=false -Xms512M -Xmx2G \
               -jar ../purpur-server/build/libs/purpur-paperclip-${{ env.MC_VERSION }}*.jar --nogui | tee server.log
             test -s revival.yml

@@ -31,7 +31,7 @@ prominent legal notice accompanying the corresponding source:
 Original patch by HaHaWTH <102713261+HaHaWTH@users.noreply.github.com>
 
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
-index 86cf7bd1d56210b1fdf09a23121020210b571af7..79312998298683f77251fed5b71d47a9492c668f 100644
+index 9ed8c79c68754b03d9979719b9b36c7495b7ea05..8e623c3bf93c1df1d9a2287a14d63f9b1ad3aa12 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
 @@ -183,6 +183,7 @@ public final class ChunkEntitySlices {
@@ -43,10 +43,10 @@ index 86cf7bd1d56210b1fdf09a23121020210b571af7..79312998298683f77251fed5b71d47a9
                  PlatformHooks.get().unloadEntity(entity);
                  if (entity.isVehicle()) {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index fac4c8d777efaf75b7b9dfea39a46182ea5a3142..1c9884220ddd7a968e58d08642a7c68863c2244e 100644
+index 2bb8008dfb6034a1fdad6523755a6af7c20ecf4f..24c6c84380b1fd554e3e9956f4663224054ab3f2 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -383,8 +383,9 @@ public abstract class Entity
+@@ -384,8 +384,9 @@ public abstract class Entity
      // Paper end
      public boolean freezeLocked = false; // Paper - Freeze Tick Lock API
      public boolean fixedPose = false; // Paper - Expand Pose API
@@ -57,7 +57,7 @@ index fac4c8d777efaf75b7b9dfea39a46182ea5a3142..1c9884220ddd7a968e58d08642a7c688
      public boolean activatedPriorityReset = false; // Pufferfish - DAB
      public int activatedPriority = 1; // Pufferfish - DAB (golf score)
      public final io.papermc.paper.entity.activation.ActivationType activationType = io.papermc.paper.entity.activation.ActivationType.activationTypeFor(this); // Paper - EAR 2/tracking ranges
-@@ -413,6 +414,7 @@ public abstract class Entity
+@@ -414,6 +415,7 @@ public abstract class Entity
      private int sectionY = Integer.MIN_VALUE;
      private int sectionZ = Integer.MIN_VALUE;
      private boolean updatingSectionStatus;
@@ -65,7 +65,7 @@ index fac4c8d777efaf75b7b9dfea39a46182ea5a3142..1c9884220ddd7a968e58d08642a7c688
  
      @Override
      public final boolean moonrise$isHardColliding() {
-@@ -612,6 +614,7 @@ public abstract class Entity
+@@ -613,6 +615,7 @@ public abstract class Entity
          this.setPos(0.0, 0.0, 0.0);
          this.eyeHeight = this.dimensions.eyeHeight();
          this.despawnTime = level == null || type == EntityTypes.PLAYER ? -1 : level.paperConfig().entities.spawning.despawnTime.getOrDefault(type, io.papermc.paper.configuration.type.number.IntOr.Disabled.DISABLED).or(-1); // Paper - entity despawn time limit
@@ -73,7 +73,7 @@ index fac4c8d777efaf75b7b9dfea39a46182ea5a3142..1c9884220ddd7a968e58d08642a7c688
      }
  
      public boolean isColliding(final BlockPos pos, final BlockState state) {
-@@ -892,7 +895,7 @@ public abstract class Entity
+@@ -893,7 +896,7 @@ public abstract class Entity
  
      public void tick() {
          // Paper start - entity despawn time limit
@@ -82,7 +82,7 @@ index fac4c8d777efaf75b7b9dfea39a46182ea5a3142..1c9884220ddd7a968e58d08642a7c688
              this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DESPAWN);
              return;
          }
-@@ -911,9 +914,56 @@ public abstract class Entity
+@@ -912,9 +915,56 @@ public abstract class Entity
          }
  
          this.tickCount++;
@@ -140,7 +140,7 @@ index fac4c8d777efaf75b7b9dfea39a46182ea5a3142..1c9884220ddd7a968e58d08642a7c688
      // CraftBukkit start
      public void postTick() {
          // No clean way to break out of ticking once the entity has been copied to a new world, so instead we move the portalling later in the tick cycle
-@@ -2793,7 +2843,7 @@ public abstract class Entity
+@@ -2814,7 +2864,7 @@ public abstract class Entity
              if (this.maxAirTicks != this.getDefaultMaxAirSupply() && this.getDefaultMaxAirSupply() != this.level().purpurConfig.drowningAirTicks) { // Purpur - Drowning Settings
                  output.putInt("Bukkit.MaxAirSupply", this.getMaxAirSupply());
              }
@@ -149,7 +149,7 @@ index fac4c8d777efaf75b7b9dfea39a46182ea5a3142..1c9884220ddd7a968e58d08642a7c688
              // CraftBukkit end
              output.storeNullable("CustomName", ComponentSerialization.CODEC, this.getCustomName());
              if (this.isCustomNameVisible()) {
-@@ -5504,7 +5554,8 @@ public abstract class Entity
+@@ -5542,7 +5592,8 @@ public abstract class Entity
      public boolean shouldBeSaved() {
          return (this.removalReason == null || this.removalReason.shouldSave())
              && !this.isPassenger()

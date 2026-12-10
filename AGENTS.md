@@ -80,7 +80,9 @@ its group, or the reason it is skipped.
 - **Switches** live under `performance` in `revival.yml` with Leaf's key names, default off, and are read once at
   startup into `Perf` (a reload leaves them alone and says so). A PR that adds one adds it to
   `PerformanceSettings.switches()`, the README table and `scripts/revival/revival-perf-on.yml`; the performance smoke
-  test fails when the last is missed. A Leaf patch with no switch on Leaf has none here.
+  test fails when the last is missed. A Leaf patch with no switch on Leaf has none here. A Leaf JVM flag becomes a
+  `-Drevival.*` flag in `perf.util.LeafConstants`, and goes in the README, in `PERF_ON_FLAGS` in `live-tests.py` and in
+  the CI boot check, so the runs with every switch on set it too.
 - **Threads.** A ported feature may use another thread only as Leaf does and only behind its switch (async mob
   spawning counts mobs off the main thread). Everything under "Performance, threading, compatibility" still holds
   for our own code.

@@ -1,0 +1,177 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hayanesuru <hayanesuru@outlook.jp>
+Date: Fri, 23 May 2025 12:01:42 +0900
+Subject: [PATCH] Cache block state tags
+
+Dreeam Note:
+Init path type under "ReloadableServerResources#updateStaticRegistryTags" on the server starts is too early,
+so that custom things injected by plugins, CraftEngine, for example, will not be applied to the cache.
+So we need to init it again after the plugin loads (Double init, but it doesn't matter)
+
+diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
+index 50ae8655b4d2ef297c8534cd6e60ceae534e4ec8..c1da6b81aa7f57cbdc0e7c87ecebca3f80b89441 100644
+--- a/net/minecraft/server/MinecraftServer.java
++++ b/net/minecraft/server/MinecraftServer.java
+@@ -1295,6 +1295,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+             org.spigotmc.WatchdogThread.tick();
+             // Paper end
+             org.spigotmc.WatchdogThread.hasStarted = true; // Paper
++            net.minecraft.world.level.block.Blocks.initPathType(); // Leaf - Cache block state tags
+             // Paper start - Add onboarding message for initial server start
+             if (io.papermc.paper.configuration.GlobalConfiguration.isFirstStart) {
+                 LOGGER.info("*************************************************************************************");
+diff --git a/net/minecraft/server/ReloadableServerResources.java b/net/minecraft/server/ReloadableServerResources.java
+index 76422da454caec27457f6b1c6008e28aa31ffd23..5e41eacc038616c14baaf137dada6f8fbb757853 100644
+--- a/net/minecraft/server/ReloadableServerResources.java
++++ b/net/minecraft/server/ReloadableServerResources.java
+@@ -131,5 +131,9 @@ public class ReloadableServerResources {
+     public void updateComponentsAndStaticRegistryTags() {
+         this.postponedTags.forEach(Registry.PendingTags::apply);
+         this.newComponents.forEach(DataComponentInitializers.PendingComponents::apply);
++        // Leaf start - Cache block state tags
++        net.minecraft.world.level.block.Blocks.initPathType();
++        net.minecraft.world.level.block.Blocks.initTagFlag();
++        // Leaf end - Cache block state tags
+     }
+ }
+diff --git a/net/minecraft/world/entity/vehicle/DismountHelper.java b/net/minecraft/world/entity/vehicle/DismountHelper.java
+index 0339abc100520ea971a81110b754e6f5a33381b9..07da278704d5d320843291944bc2eff3da7cd363 100644
+--- a/net/minecraft/world/entity/vehicle/DismountHelper.java
++++ b/net/minecraft/world/entity/vehicle/DismountHelper.java
+@@ -55,7 +55,7 @@ public class DismountHelper {
+ 
+     public static VoxelShape nonClimbableShape(final BlockGetter level, final BlockPos pos) {
+         BlockState blockState = level.getBlockState(pos);
+-        return !blockState.is(BlockTags.CLIMBABLE) && (!(blockState.getBlock() instanceof TrapDoorBlock) || !blockState.getValue(TrapDoorBlock.OPEN))
++        return ((blockState.tagFlag & (gg.hcfr.revival.perf.util.BlockMasks.TRAP_DOOR_CL_OPEN | gg.hcfr.revival.perf.util.BlockMasks.CLIMBABLE_TAG)) == 0) // Leaf - Cache block state tags
+             ? blockState.getCollisionShape(level, pos)
+             : Shapes.empty();
+     }
+diff --git a/net/minecraft/world/level/block/Blocks.java b/net/minecraft/world/level/block/Blocks.java
+index 21ae7b62ea1f9a0f71b614ccb8c2db949bae26f0..2e699554d02454364b8366031c16f7612c60ea5d 100644
+--- a/net/minecraft/world/level/block/Blocks.java
++++ b/net/minecraft/world/level/block/Blocks.java
+@@ -5920,4 +5920,21 @@ public class Blocks {
+             // Paper end - Perf: Optimize block state cache initialization
+         });
+     }
++
++    // Leaf start - Cache block state tags
++    public static void initTagFlag() {
++        for (Block block : BuiltInRegistries.BLOCK) {
++            for (BlockState blockState : block.getStateDefinition().getPossibleStates()) {
++                blockState.initTagFlag();
++            }
++        }
++    }
++    public static void initPathType() {
++        for (Block block : BuiltInRegistries.BLOCK) {
++            for (BlockState blockState : block.getStateDefinition().getPossibleStates()) {
++                blockState.initPathType();
++            }
++        }
++    }
++    // Leaf end - Cache block state tags
+ }
+diff --git a/net/minecraft/world/level/block/state/BlockBehaviour.java b/net/minecraft/world/level/block/state/BlockBehaviour.java
+index 45b36b7c593aa39b031b05f72ad5ad8782de4adc..c859218136ff755aca570980ba7d390a76a0de8a 100644
+--- a/net/minecraft/world/level/block/state/BlockBehaviour.java
++++ b/net/minecraft/world/level/block/state/BlockBehaviour.java
+@@ -498,6 +498,8 @@ public abstract class BlockBehaviour implements FeatureElement {
+         private boolean emptyConstantCollisionShape;
+         private VoxelShape constantCollisionShape;
+         private boolean isSpecialCollidingBlock;
++        public byte pathType; // Leaf - Cache block state tags
++        public int tagFlag; // Leaf - Cache block state tags
+ 
+         private static boolean isSpecialCollidingBlock(final net.minecraft.world.level.block.state.BlockBehaviour.BlockStateBase block) {
+             // note: cannot reference Blocks here, as Blocks#<clinit> initialises the state caches in parallel
+@@ -690,6 +692,15 @@ public abstract class BlockBehaviour implements FeatureElement {
+             // Paper end - optimise collisions
+         }
+ 
++        // Leaf start - Cache block state tags
++        public void initPathType() {
++            pathType = (byte) net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getPathTypeFromState(this.asState()).ordinal();
++        }
++        public void initTagFlag() {
++            tagFlag = gg.hcfr.revival.perf.util.BlockMasks.init(asState());
++        }
++        // Leaf end - Cache block state tags
++
+         public Block getBlock() {
+             return this.blockOwner; // Paper - optimise TypedInstance
+         }
+diff --git a/net/minecraft/world/level/material/FlowingFluid.java b/net/minecraft/world/level/material/FlowingFluid.java
+index fb538662310b4b5053e87da63957a8ca4bd95d7c..0b72dba29e573a9d9569ead60a397d26ad001b3d 100644
+--- a/net/minecraft/world/level/material/FlowingFluid.java
++++ b/net/minecraft/world/level/material/FlowingFluid.java
+@@ -464,7 +464,7 @@ public abstract class FlowingFluid extends Fluid {
+         return result;
+     }
+ 
+-    private static boolean canHoldAnyFluid(final BlockState state) {
++    public static boolean canHoldAnyFluid(final BlockState state) { // Leaf - Cache block state tags - public, as leaf.at has it
+         Block block = state.getBlock();
+         return block instanceof LiquidBlockContainer || state.is(BlockTags.WASHED_AWAY_BY_FLUIDS);
+     }
+diff --git a/net/minecraft/world/level/pathfinder/PathTypeCache.java b/net/minecraft/world/level/pathfinder/PathTypeCache.java
+index 1a50ec0d56bb4b9c3b0958a0281028c8eff1000c..24c97627f3d6848729a6985d253838747e1ad2d1 100644
+--- a/net/minecraft/world/level/pathfinder/PathTypeCache.java
++++ b/net/minecraft/world/level/pathfinder/PathTypeCache.java
+@@ -23,7 +23,7 @@ public class PathTypeCache {
+     }
+ 
+     private PathType compute(final BlockGetter level, final BlockPos pos, final int index, final long key) {
+-        PathType pathType = WalkNodeEvaluator.getPathTypeFromState(level, pos);
++        PathType pathType = WalkNodeEvaluator.leaf$pathType(level, pos); // Leaf - Cache block state tags
+         this.positions[index] = key;
+         this.pathTypes[index] = pathType;
+         return pathType;
+diff --git a/net/minecraft/world/level/pathfinder/PathfindingContext.java b/net/minecraft/world/level/pathfinder/PathfindingContext.java
+index 64e1a34de133beccb90486f247e7e74d6535941f..5c1e5ff7c688a026e09d2a8c274f514f2c507d33 100644
+--- a/net/minecraft/world/level/pathfinder/PathfindingContext.java
++++ b/net/minecraft/world/level/pathfinder/PathfindingContext.java
+@@ -26,7 +26,7 @@ public class PathfindingContext {
+ 
+     public PathType getPathTypeFromState(final int x, final int y, final int z) {
+         BlockPos pos = this.mutablePos.set(x, y, z);
+-        return this.cache == null ? WalkNodeEvaluator.getPathTypeFromState(this.level, pos) : this.cache.getOrCompute(this.level, pos);
++        return this.cache == null ? WalkNodeEvaluator.leaf$pathType(this.level, pos) : this.cache.getOrCompute(this.level, pos); // Leaf - Cache block state tags
+     }
+ 
+     public BlockState getBlockState(final BlockPos pos) {
+diff --git a/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java b/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
+index 293b6eab5ea5396f2e5ff6ffb0fb78d83bfdbeec..9900927f285918bbe922e57ae6f737435a10363a 100644
+--- a/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
++++ b/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
+@@ -508,6 +508,17 @@ public class WalkNodeEvaluator extends NodeEvaluator {
+         return blockPathType;
+     }
+ 
++    // Leaf start - Cache block state tags
++    private static final PathType[] PATH_TYPES = PathType.values();
++    public static PathType leaf$pathType(final BlockGetter level, final BlockPos pos) {
++        BlockState blockState = level.getBlockStateIfLoaded(pos);
++        if (blockState == null) {
++            return PathType.BLOCKED;
++        }
++        return PATH_TYPES[blockState.pathType];
++    }
++    // Leaf end - Cache block state tags
++
+     protected static PathType getPathTypeFromState(final BlockGetter level, final BlockPos pos) {
+         // Paper start - Do not load chunks during pathfinding
+         BlockState blockState = level.getBlockStateIfLoaded(pos);
+@@ -515,6 +526,11 @@ public class WalkNodeEvaluator extends NodeEvaluator {
+             return PathType.BLOCKED;
+         }
+         // Paper end
++        // Leaf start - Cache block state tags
++        return getPathTypeFromState(blockState);
++    }
++    public static PathType getPathTypeFromState(final BlockState blockState) {
++        // Leaf end - Cache block state tags
+         Block block = blockState.getBlock();
+ 
+         // Purpur start - Stonecutter damage

@@ -7,7 +7,7 @@ Just use `getTickableTileEntityCount` for `getTileEntityCount` to be simpler, to
 statistics calls.
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-index 67afe0a7f43daf3fddefee48d5a14f552f514b5d..033b69dfee5255580a292dd45ae1548d026ca321 100644
+index 0a60c9e70357d5c809513a83954127be9ebcc207..7569d42b5c29894cd9a62f3703c4cd6dc1f61b53 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 @@ -226,6 +226,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {

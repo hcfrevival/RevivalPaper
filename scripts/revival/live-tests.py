@@ -30,6 +30,8 @@ LIBS = ROOT / "purpur-server/build/libs"
 CACHE = ROOT / "purpur-server/build/revival-live"
 TIMEOUT = 600
 PERF_ON = pathlib.Path(__file__).with_name("revival-perf-on.yml")
+# The switches that are JVM flags rather than revival.yml keys; the perf-on run sets them too
+PERF_ON_FLAGS = ["-Drevival.disable-vanilla-profiler=true", "-Drevival.disable-vanilla-debug-feature=true", "-Drevival.enable-fma=true"]
 
 
 def free_port() -> int:
@@ -63,7 +65,8 @@ def run(server_jar: pathlib.Path, plugin: pathlib.Path, suite: str = "combat", p
         try:
             subprocess.run(
                 ["java", f"-Drevival.livetest.nonce={nonce}", f"-Drevival.livetest.suite={suite}",
-                 f"-Drevival.livetest.perf-on={str(perf_on).lower()}", "-Dpaper.disableMigrationDelay=true",
+                 f"-Drevival.livetest.perf-on={str(perf_on).lower()}", *(PERF_ON_FLAGS if perf_on else []),
+                 "-Dpaper.disableMigrationDelay=true",
                  "-Dterminal.jline=false", "-Dterminal.ansi=false", "-Xms512M", "-Xmx2G",
                  "-jar", str(server_jar), "--nogui"],
                 cwd=server, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,

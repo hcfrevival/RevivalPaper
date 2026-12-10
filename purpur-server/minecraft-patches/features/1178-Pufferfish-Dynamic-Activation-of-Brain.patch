@@ -71,7 +71,7 @@ index 699783e23a2cb71dcf4dab517556aa863dd37fdf..7c9dbe527f4c124a905287e5feb049c1
              }
          }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index ee395bcf866479f5c1f585139f3da38673a1e187..8012306ef3969ecad6f710d1e0f81b61602d5ad5 100644
+index 2099d164e8bf8ebfe28faa70861706ff8754ad63..a62ec23bd234c79e7cc81bd927f4a7f80a1de09f 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -909,6 +909,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -83,10 +83,10 @@ index ee395bcf866479f5c1f585139f3da38673a1e187..8012306ef3969ecad6f710d1e0f81b61
                              if (!tickRateManager.isEntityFrozen(entity)) {
                                  profiler.push("checkDespawn");
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index b95f1181e961205d60671444653e1ec61fb2fc70..771be0b9d961ae5d49c24660d22d3d611efe12db 100644
+index 83c106ff1b477cc19c7ee8b3cbf469ccf279ba40..b8f203dc86d3b0f21c65b343b2bbe3df1cd0d9a7 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -385,6 +385,8 @@ public abstract class Entity
+@@ -386,6 +386,8 @@ public abstract class Entity
      public boolean fixedPose = false; // Paper - Expand Pose API
      private final int despawnTime; // Paper - entity despawn time limit
      public int totalEntityAge; // Paper - age-like counter for all entities

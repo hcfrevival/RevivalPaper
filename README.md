@@ -327,9 +327,13 @@ and says so when the file no longer matches what is running, and `/revival statu
 | `optimize-entity-activation` | `false` | Decide which entities are active from one index of the players built per tick, instead of a box search around every player. The range becomes a circle around the nearest player rather than a square, so entities in the corners of the old square go inactive. |
 
 Some of the ported code has no switch, as on Leaf. Most of it is faster lookups that give the same result as
-Purpur's; the few that change a detail (when lightning strikes, when villagers check for a golem) are flagged in the list.
+Purpur's; the few that change a detail (when lightning strikes, when villagers check for a golem, a move by zero
+blocks being skipped, a joining player holding a chunk ticket until their chunks load) are flagged in the list.
 [`docs/revival/leaf-ports.md`](docs/revival/leaf-ports.md) lists every Leaf patch, which ones are ported and why the
 rest are not.
+
+The largest group, 85 patches, is on the path every player takes each tick: packet and chunk encoding, movement and
+collisions, block and chunk lookups, inventories, effects, attributes and advancements.
 
 Four fixes come with them, also without a switch:
 
@@ -339,12 +343,17 @@ Four fixes come with them, also without a switch:
   parked in a chunk that doesn't tick still times out.
 - Tab ping updates go to each player in its own tick of every 600, instead of to everyone in the same tick.
 
-And two things outside `revival.yml`:
+And four things outside `revival.yml`:
 
 - Paper's world config gains `entities.spawning.spawning-throttle` (a Paper pull request Leaf carries), off by
   default. Chunks remember their failed spawn attempts for it, in an extra tag older servers ignore.
 - `-Drevival.enable-fma=true` on the command line uses fused multiply-add for the nearest-player distance math
   (Leaf's `-DLeaf.enableFMA`).
+- `-Drevival.disable-vanilla-profiler=true` turns off Minecraft's own profiler, which does a little work in every
+  section of a tick even when nobody is profiling. `/debug` and `/perf` then say so; spark is not affected
+  (Leaf's `-DLeaf.disable-vanilla-profiler`).
+- `-Drevival.disable-vanilla-debug-feature=true` turns off the debug overlays a 26.x client can subscribe to
+  (Leaf's `-DLeaf.disable-vanilla-debug-feature`).
 
 ### Knockback profiles
 

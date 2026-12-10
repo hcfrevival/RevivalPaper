@@ -5,7 +5,7 @@ Subject: [PATCH] optimize mob despawn
 
 
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 8012306ef3969ecad6f710d1e0f81b61602d5ad5..a7c1ada7ffcf285dfa10564501c409ea2d688d48 100644
+index 36fc56c0f3abac541b23f94f22be4bbfcf16ac87..805c3b4740b970efc641d74666bdae2fcf7dbe4c 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -906,6 +906,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -25,7 +25,7 @@ index 8012306ef3969ecad6f710d1e0f81b61602d5ad5..a7c1ada7ffcf285dfa10564501c409ea
                                  profiler.pop();
                                  if (true) { // Paper - rewrite chunk system
                                      Entity vehicle = entity.getVehicle();
-@@ -1038,6 +1039,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1050,6 +1051,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      }
      // Paper end - optimise random ticking
  
@@ -34,7 +34,7 @@ index 8012306ef3969ecad6f710d1e0f81b61602d5ad5..a7c1ada7ffcf285dfa10564501c409ea
          final ca.spottedleaf.moonrise.common.util.SimpleThreadUnsafeRandom simpleRandom = this.simpleRandom; // Paper - optimise random ticking
          ChunkPos chunkPos = chunk.getPos();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 771be0b9d961ae5d49c24660d22d3d611efe12db..759665c8b194cc9561e0bea940f8780cb17d7de7 100644
+index b6140b1ab6c11a407663012e3a6a7ec8121e3960..99f1f2254a755c071fc44c38a55a85eed826df00 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -272,7 +272,7 @@ public abstract class Entity
@@ -47,7 +47,7 @@ index 771be0b9d961ae5d49c24660d22d3d611efe12db..759665c8b194cc9561e0bea940f8780c
      private ChunkPos chunkPosition;
      private Vec3 deltaMovement = Vec3.ZERO;
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 79341e1e390e97e971daade26978fb4587b465f8..664e37d1c069779665f44fea26bf61f054d7e4e6 100644
+index 4fb59080cf7e0e42730d4fac9e8df80b802ba342..695160e00a9ad9a26c205aaf5fbb6c16b8437af4 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -254,7 +254,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
