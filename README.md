@@ -19,7 +19,7 @@ plugin API) stays vanilla 26.x. All of it is configured in one file, `revival.ym
 > [!IMPORTANT]
 > **The port to 26.4 is in progress.** This repository replaced the Leaf-based fork, now
 > [RevivalPaper-Legacy](https://github.com/hcfrevival/RevivalPaper-Legacy) (Minecraft 26.2), because Leaf has no
-> 26.4 build. So far `revival.yml`, `/revival` and the mob spawning switches under [`performance`](#performance)
+> 26.4 build. So far `revival.yml`, `/revival` and the first switches under [`performance`](#performance)
 > work here; the rest of Leaf's performance work follows in [#2](https://github.com/hcfrevival/RevivalPaper/issues/2).
 > The combat and masking hooks described below are being ported in
 > [#3](https://github.com/hcfrevival/RevivalPaper/issues/3); until they land, every hit plays as it does on Purpur,
@@ -315,6 +315,9 @@ and says so when the file no longer matches what is running, and `/revival statu
 | `throttle-mob-spawning.enabled` | `false` | Skip most spawn attempts in a chunk where they keep failing. |
 | `throttle-mob-spawning.<category>.min-failed` | `8` | Failed attempts in a row before a chunk is throttled for that category: `monster`, `creature`, `ambient`, `axolotls`, `underground_water_creature`, `water_creature` or `water_ambient`. `-1` never throttles it. |
 | `throttle-mob-spawning.<category>.spawn-chance` | `25.0` | Percentage of attempts a throttled chunk still makes. |
+| `optimize-random-tick` | `false` | Pick the blocks to random tick across all ticking chunks at once, weighted by how many tickable blocks each chunk has, instead of visiting every chunk section. The same number of random ticks on average, in a different order. |
+| `optimize-player-movement` | `false` | Skip the server's own edge back-off when it applies a move (the client has already done it for its own player), and skip area map updates while a player stays in the same chunk. |
+| `optimize-block-entities` | `false` | Keep each chunk's ticking block entities in a faster map. `World#getTileEntityCount()` then returns the block entities that tick (furnaces, hoppers) rather than all of them (chests, signs), without walking the chunks. |
 
 Some of the ported code has no switch, as on Leaf: faster lookups that give the same result as Purpur's.
 [`docs/revival/leaf-ports.md`](docs/revival/leaf-ports.md) lists every Leaf patch, which ones are ported and why the

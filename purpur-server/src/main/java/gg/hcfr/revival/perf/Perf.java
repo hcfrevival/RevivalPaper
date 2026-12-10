@@ -24,6 +24,9 @@ public final class Perf {
     public static boolean optimizeMobSpawning;
     public static boolean optimizeMobDespawn;
     public static boolean throttleMobSpawning;
+    public static boolean optimizeRandomTick;
+    public static boolean optimizePlayerMovement;
+    public static boolean optimizeBlockEntities;
     /** By {@link MobCategory} ordinal: failed attempts in a row before a chunk is throttled, -1 for never. */
     public static long[] throttleMinFailed = new long[MobCategory.values().length];
     /** By {@link MobCategory} ordinal: the share of attempts a throttled chunk still makes, as a fraction of {@link Integer#MAX_VALUE}. */
@@ -38,6 +41,9 @@ public final class Perf {
         optimizeMobSpawning = settings.optimizeMobSpawning();
         optimizeMobDespawn = settings.optimizeMobDespawn();
         throttleMobSpawning = settings.throttleMobSpawning();
+        optimizeRandomTick = settings.optimizeRandomTick();
+        optimizePlayerMovement = settings.optimizePlayerMovement();
+        optimizeBlockEntities = settings.optimizeBlockEntities();
         Arrays.fill(throttleMinFailed, -1L);
         settings.spawnThrottles().forEach((category, throttle) -> {
             throttleMinFailed[category.ordinal()] = throttle.minFailed();

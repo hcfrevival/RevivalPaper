@@ -81,7 +81,7 @@ index 4b9b5b4cb02f28978a907cc8dc5ea612e7f077bf..cac0703cc40b393e886922c17208b8e3
  
      // note: never call while inside the chunk system, this will absolutely break everything
 diff --git a/net/minecraft/server/level/ServerChunkCache.java b/net/minecraft/server/level/ServerChunkCache.java
-index ec53c248dfe89d4ccda36018616d47fdf4e68655..d391182d741a706eaeaca6296109aef8839e253d 100644
+index 885b90985594986ba34889b9edf67b2987c38096..b3c20e63c80845c2189f98ef4aa77877aa9f1e52 100644
 --- a/net/minecraft/server/level/ServerChunkCache.java
 +++ b/net/minecraft/server/level/ServerChunkCache.java
 @@ -59,7 +59,7 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
@@ -175,10 +175,10 @@ index ec53c248dfe89d4ccda36018616d47fdf4e68655..d391182d741a706eaeaca6296109aef8
              return ret;
          }
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index 5d870b7ddd950de026fd983741700d3e26f41b49..cc4d32cdb233fc13b5813fd152a4142bb4f8ff43 100644
+index 9e164a54a0713268e99f4a0696b8699a4873a500..263acf193ec54357ea9ebb6bd33fce8e85c43a27 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -1011,6 +1011,16 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -1012,6 +1012,16 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
          // Paper end - Perf: make sure loaded chunks get the inlined variant of this function
      }
  

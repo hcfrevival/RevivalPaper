@@ -39,7 +39,7 @@ RevivalPaper did with it (issue #2). `scripts/revival/patches.py leaf-port <grou
 | 0009 | Reduce-projectile-chunk-loading | world | Setting: `max-projectile-chunk-loads` |
 | 0010 | Predict-Halloween | world |  |
 | 0011 | Move-random-tick-random | 1b |  |
-| 0012 | Optimize-random-calls-in-chunk-ticking | 1b |  |
+| 0012 | Optimize-random-calls-in-chunk-ticking | 1b | No switch: each chunk draws its next lightning strike time instead of rolling every tick (same average rate). 26.4: the thunder chance comes from Paper's world config, not Spigot's |
 | 0013 | Check-targeting-range-before-getting-visibility | world |  |
 | 0014 | Make-EntityCollisionContext-a-live-representation | player |  |
 | 0015 | Remove-lambda-from-ticking-guard | player |  |
@@ -223,10 +223,10 @@ RevivalPaper did with it (issue #2). `scripts/revival/patches.py leaf-port <grou
 | 0193 | Sakura-copy-EntityList-implementation-to-BasicEntity | world |  |
 | 0194 | Protocol-Core | - | Gameplay or admin feature, not performance |
 | 0195 | Async-switch-connection-state | - | Leaf feature that was off in production |
-| 0196 | Optimize-BlockEntities-tickersInLevel | 1b | Switch: `optimize-block-entities` |
+| 0196 | Optimize-BlockEntities-tickersInLevel | 1b | Switch: `optimize-block-entities`. 26.4: the map it replaces is `new HashMap<>()` |
 | 0197 | Pluto-Check-if-the-cactus-can-even-survive-being-pla | - | Leaf feature that was off in production |
 | 0198 | Only-tick-items-at-hand | - | Leaf feature that was off in production |
-| 0199 | Optimise-player-movement-checks | 1b | Switch: `optimize-player-movement`. Skips the server-side sneak edge check |
+| 0199 | Optimise-player-movement-checks | 1b | Switch: `optimize-player-movement`. Skips the server-side sneak edge check. The Gale lines around its one changed line belong to 0014 and arrive with the `player` group |
 | 0200 | Add-configurable-death-item-drop-knockback-settings | - | Gameplay or admin feature, not performance |
 | 0201 | Optimize-getScaledTrackingDistance | tracker |  |
 | 0202 | Optimize-SynchedEntityData-packDirty | tracker |  |
@@ -242,7 +242,7 @@ RevivalPaper did with it (issue #2). `scripts/revival/patches.py leaf-port <grou
 | 0212 | Old-Blast-Protection-explosion-knockback | - | Gameplay or admin feature, not performance |
 | 0213 | Use-UUID-for-cure-reputation | - | Gameplay or admin feature, not performance |
 | 0214 | Fix-crash-during-parsing-unknown-command-message | - | Bug fix, not performance |
-| 0215 | optimize-random-tick | 1b | Switch: `optimize-random-tick` |
+| 0215 | optimize-random-tick | 1b | Switch: `optimize-random-tick`. Its helper leaves out two Leaf settings we don't port: `ice-and-snow-chance` (vanilla's 48 is used) and `reuse-random-ticking-blockpos` |
 | 0216 | cache-biome-zoom-seed | world |  |
 | 0217 | Replace-EntitySelectorOptions-map-with-optimized-col | gen |  |
 | 0218 | optimize-no-action-time | - | Leaf feature that was off in production |
@@ -409,7 +409,7 @@ RevivalPaper did with it (issue #2). `scripts/revival/patches.py leaf-port <grou
 | 0060 | Leaf-Test-Async-Executor | - | Tests and tooling |
 | 0061 | Use-optimized-collections-in-CB-classes | player |  |
 | 0062 | Create-tag-instance-for-pdc-view-only-when-necessary | player |  |
-| 0063 | Optimize-block-entities-count | 1b |  |
+| 0063 | Optimize-block-entities-count | 1b | With the switch on, `World#getTileEntityCount()` counts ticking block entities only |
 | 0064 | Forge-like-startup-world-migration | - | Gameplay or admin feature, not performance |
 | 0065 | cache-biome-zoom-seed | world |  |
 | 0066 | Fix-Pufferfish-and-Purpur-patches | - | Bug fix, not performance |

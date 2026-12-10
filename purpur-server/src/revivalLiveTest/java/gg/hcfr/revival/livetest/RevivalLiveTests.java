@@ -1993,17 +1993,20 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
 
     // Performance smoke test ---------------------------------------------------------------------------------------
     // None of the code ported from Leaf runs on an empty server, so a boot check proves nothing about it. This puts a
-    // player among mobs at night and checks that spawning, the mob cap, pathing and despawning still do their job,
-    // with the performance switches as the run's revival.yml has them.
+    // player among mobs at night and checks that spawning, the mob cap, pathing, despawning, random ticks and block
+    // entities still do their job, with the performance switches as the run's revival.yml has them.
 
     private static final int PERF_TICKS = 600;
     private static final double PERF_RING = 20.0;
+    private static final int PERF_RANDOM_TICK_SPEED = 24;
     private int naturalSpawns;
     private final List<org.bukkit.entity.Entity> perfZombies = new java.util.ArrayList<>();
     private Location perfCentre;
     private org.bukkit.entity.Entity perfFarZombie;
     private double perfClosest = Double.MAX_VALUE;
     private int perfPeakMonsters;
+    private final List<org.bukkit.block.Block> perfCacti = new java.util.ArrayList<>();
+    private org.bukkit.block.Block perfFurnace;
 
     private void perfSuite() {
         final boolean expectOn = Boolean.getBoolean(PERF_ON_PROPERTY);
@@ -2049,6 +2052,25 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             world.getChunkAt(far);
             this.perfFarZombie = world.spawnEntity(far, org.bukkit.entity.EntityType.ZOMBIE);
             this.check(this.perfFarZombie.isValid() && this.perfZombies.stream().allMatch(org.bukkit.entity.Entity::isValid), "20 zombies, 20 villagers and 20 cows stand " + PERF_RING + " blocks from the player");
+
+            // A creeper next to the cacti or the furnace would decide the result
+            this.level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.MOB_GRIEFING, false, this.level);
+            // Random ticks: a cactus ages by one per random tick, whatever the light, so 64 of them count the ticks they
+            // got. The speed is raised from 3 to make the count comparable, and kept low so that few reach age 8, where
+            // a cactus may flower and stop. They fill the chunk two over from the player's, out of the zombies' way
+            this.level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.RANDOM_TICK_SPEED, PERF_RANDOM_TICK_SPEED, this.level);
+            for (int i = 0; i < 64; i++) {
+                final org.bukkit.block.Block sand = this.perfCentre.clone().add(24 + (i % 8) * 2 + 1, -1.0, 24 + (i / 8) * 2 + 1).getBlock();
+                sand.setType(org.bukkit.Material.SAND);
+                sand.getRelative(org.bukkit.block.BlockFace.UP).setType(org.bukkit.Material.CACTUS);
+                this.perfCacti.add(sand.getRelative(org.bukkit.block.BlockFace.UP));
+            }
+            // Block entities: a furnace smelts one item per 200 ticks
+            this.perfFurnace = this.perfCentre.clone().add(0.0, 0.0, -6.0).getBlock();
+            this.perfFurnace.setType(org.bukkit.Material.FURNACE);
+            final org.bukkit.inventory.FurnaceInventory furnace = ((org.bukkit.block.Furnace) this.perfFurnace.getState(false)).getInventory();
+            furnace.setFuel(new org.bukkit.inventory.ItemStack(org.bukkit.Material.COAL, 2));
+            furnace.setSmelting(new org.bukkit.inventory.ItemStack(org.bukkit.Material.RAW_IRON, 8));
         });
         this.after(PERF_TICKS, "mobs spawn, path and despawn", () -> {
             // The crowd around the player kills some of them (entity cramming), which is vanilla; despawning one would not be
@@ -2062,6 +2084,17 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             // spawn-limits.monsters (70); a spawner that lost count puts several hundred here in this time. The margin
             // is for jockeys, whose rider is only counted the tick after it spawns.
             this.check(this.perfPeakMonsters > 0 && this.perfPeakMonsters <= 75, "at most " + this.perfPeakMonsters + " monsters counted against the player at once; the cap is 70");
+            int randomTicks = 0;
+            for (final org.bukkit.block.Block cactus : this.perfCacti) {
+                if (cactus.getBlockData() instanceof final org.bukkit.block.data.Ageable aged) {
+                    randomTicks += aged.getAge();
+                }
+            }
+            // About 10% either way is chance (more with optimize-random-tick, which ticks a chunk one tick in four)
+            final double vanilla = this.perfCacti.size() * PERF_TICKS * PERF_RANDOM_TICK_SPEED / 4096.0;
+            this.check(randomTicks > vanilla * 0.6 && randomTicks < vanilla * 1.4, "64 cacti got " + randomTicks + " random ticks in " + PERF_TICKS + " ticks; vanilla's rate gives " + Math.round(vanilla));
+            final org.bukkit.inventory.ItemStack smelted = ((org.bukkit.block.Furnace) this.perfFurnace.getState(false)).getInventory().getResult();
+            this.check(smelted != null && smelted.getType() == org.bukkit.Material.IRON_INGOT && smelted.getAmount() >= 2, "the furnace smelted " + (smelted == null ? 0 : smelted.getAmount()) + " iron in " + PERF_TICKS + " ticks");
         });
         this.next();
     }
