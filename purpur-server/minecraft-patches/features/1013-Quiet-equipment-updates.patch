@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Wed, 2 Dec 2026 20:27:20 -0800
+Subject: [PATCH] Quiet equipment updates
+
+With item obfuscation on, a player's equipment change that other
+players would receive as the bytes they already have (durability or
+stack count only) is left out of the equipment broadcast. The server's
+own record of the equipment is still updated for every changed slot.
+The logic lives in gg.hcfr.revival.obfuscator; this patch only
+calls into it.
+
+diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
+index 58dec8e9b5de7443789c787330423655724618e6..0575e0f269230ee53393355eb53e411011fc2365 100644
+--- a/net/minecraft/world/entity/LivingEntity.java
++++ b/net/minecraft/world/entity/LivingEntity.java
+@@ -3796,10 +3796,10 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+         List<Pair<EquipmentSlot, ItemStack>> itemsToSend = new ArrayList<>(changedItems.size());
+         changedItems.forEach((slot, newItem) -> {
+             ItemStack newItemToStore = newItem.copy();
+-            itemsToSend.add(Pair.of(slot, newItemToStore));
++            if (!gg.hcfr.revival.obfuscator.EquipmentUpdates.sameToOthers(this, this.lastEquipmentItems.get(slot), newItemToStore)) itemsToSend.add(Pair.of(slot, newItemToStore)); // Revival - Quiet equipment updates
+             this.lastEquipmentItems.put(slot, newItemToStore);
+         });
+-        this.updatePlayersWithNewEquipment((ServerLevel)this.level(), itemsToSend);
++        if (!itemsToSend.isEmpty()) this.updatePlayersWithNewEquipment((ServerLevel)this.level(), itemsToSend); // Revival - Quiet equipment updates
+     }
+ 
+     private void updatePlayersWithNewEquipment(final ServerLevel level, final List<Pair<EquipmentSlot, ItemStack>> itemsToSend) {

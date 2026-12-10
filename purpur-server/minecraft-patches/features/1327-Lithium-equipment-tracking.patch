@@ -351,7 +351,7 @@ index 1aa888376784dfc9ddd9c4e2493031ff2a564b59..222268f81d96712cc14355135e70456d
 +    // Leaf end - Lithium - equipment tracking
  }
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 8d1afd60c9eeb4e66b5beee8c9711438cd32b384..cf3e99373fa88d130f0c5d6a7b506efcda0aafc2 100644
+index 7bc192e499af88db5a029c8c59f1a2a312c9fa5f..b7441d85fcf08f17d93a49957d4237f662d31c9c 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -155,7 +155,7 @@ import org.bukkit.event.entity.EntityRegainHealthEvent;
