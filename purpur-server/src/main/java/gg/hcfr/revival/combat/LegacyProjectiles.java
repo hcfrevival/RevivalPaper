@@ -18,6 +18,7 @@ import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.IceBall;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEgg;
 import net.minecraft.world.item.ItemStack;
@@ -26,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 1.7.10 rod, bow, snowball and egg hits (patch 1008). Every hit still goes through the real damage path, so damage
+ * 1.7.10 rod, bow, snowball and egg hits (patch 1008); 26.x's ice ball knocks like them. Every hit still goes through the real damage path, so damage
  * events, PvP and team checks and the damage window keep working; this only changes what happens inside it.
  */
 public final class LegacyProjectiles {
@@ -56,6 +57,7 @@ public final class LegacyProjectiles {
     private static boolean legacyType(final Projectile projectile, final LegacyProjectileSettings settings) {
         return switch (projectile) {
             case final Snowball ignored -> settings.snowballs();
+            case final IceBall ignored -> settings.iceBalls();
             case final ThrownEgg ignored -> settings.eggs();
             case final FishingHook ignored -> settings.rods();
             case final ThrownTrident ignored -> false;
@@ -69,10 +71,18 @@ public final class LegacyProjectiles {
         return weapon != null && !weapon.isEmpty() && settings.arrowLaunchers().contains(BuiltInRegistries.ITEM.getKey(weapon.getItem()));
     }
 
-    /** Whether a 0-damage hit on a player still lands, as on 1.7 CraftBukkit: knock, flash and a damage window with lastHurt 0. */
-    public static boolean zeroDamageHit(final LivingEntity victim, final DamageSource source) {
-        final LegacyProjectileSettings settings = settings(victim, source);
-        return settings != null && settings.zeroDamageHits();
+    /**
+     * Whether a 0-damage hit on a player is dropped. For a legacy projectile {@code zero-damage-hits} alone decides: on
+     * 1.7 CraftBukkit the hit lands, with the engine's one knock, a flash and a damage window with lastHurt 0. For
+     * anything else 26.x's own answer stands, which lets a snowball land (the item tag
+     * {@code knocks_back_players_even_with_zero_damage}).
+     */
+    public static boolean skipsZeroDamage(final LivingEntity victim, final DamageSource source, final boolean vanillaSkips) {
+        return skipsZeroDamage(settings(victim, source), vanillaSkips);
+    }
+
+    static boolean skipsZeroDamage(final @Nullable LegacyProjectileSettings settings, final boolean vanillaSkips) {
+        return settings != null ? !settings.zeroDamageHits() : vanillaSkips;
     }
 
     /**

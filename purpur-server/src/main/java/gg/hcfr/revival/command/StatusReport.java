@@ -243,12 +243,15 @@ final class StatusReport {
         if (!projectiles.enabled()) {
             return "off, every projectile is 26.x";
         }
-        final List<String> kinds = new ArrayList<>(4);
+        final List<String> kinds = new ArrayList<>(5);
         if (projectiles.arrows()) {
             kinds.add("arrows from " + ids(projectiles.arrowLaunchers()));
         }
         if (projectiles.snowballs()) {
             kinds.add("snowballs");
+        }
+        if (projectiles.iceBalls()) {
+            kinds.add("ice balls");
         }
         if (projectiles.eggs()) {
             kinds.add("eggs");

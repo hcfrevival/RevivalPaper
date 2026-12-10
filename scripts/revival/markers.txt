@@ -14,7 +14,6 @@ paper-server/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java | || brandI
 
 # Patch 1099: state fields (temporary). The Java under gg.hcfr.revival reads these fields, so they are declared
 # before their hooks exist. Each keeps its mechanic's name; when that patch lands (#3) it takes its field with it.
-purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | public double revivalGravity = -1.0; // Revival - Projectiles
 purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | revivalDamageWindows; // Revival - Damage windows
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | public final gg.hcfr.revival.obfuscator.ObfuscatorState revivalObfuscator = new gg.hcfr.revival.obfuscator.ObfuscatorState(); // Revival - Player obfuscator
 purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | public gg.hcfr.revival.obfuscator.@org.jspecify.annotations.Nullable GatedEntity revivalGate; // Revival - Gated entities
@@ -49,15 +48,16 @@ purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | 
 purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | !serverPlayer.revivalHitRegistration.beforeAttack(serverPlayer)) return; // Revival - Hit registration
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | public @org.jspecify.annotations.Nullable String revivalKnockbackProfile; // Revival - Live profiles
 purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | gg.hcfr.revival.combat.LegacyKnockback.afterKnock(this, source, attacker, comesFromEffect); // Revival - Live profiles
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | && !gg.hcfr.revival.combat.LegacyProjectiles.zeroDamageHit(this, source)) return false;
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java | if (gg.hcfr.revival.combat.LegacyProjectiles.punchIncluded(mob, damageSource)) return; // Revival - Projectiles
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | gg.hcfr.revival.combat.LegacyProjectiles.cast(this, player); // Revival - Projectiles
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | gg.hcfr.revival.combat.LegacyProjectiles.rodHits(this, hitResult.getEntity())) { // Revival - Projectiles
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | final int legacyReel = gg.hcfr.revival.combat.LegacyProjectiles.reel(this, this.hookedIn); // Revival - Projectiles
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | if (legacyReel < 0) this.pullEntity(this.hookedIn); // Revival - Projectiles
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | if (legacyReel < 0) this.level().broadcastEntityEvent(this, EntityEvent.FISHING_ROD_REEL_IN); // Revival - Projectiles
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | dmg = legacyReel >= 0 ? legacyReel : this.hookedIn instanceof ItemEntity ? 3 : 5; // Revival - Projectiles
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | this.revivalGravity >= 0.0 ? -this.revivalGravity : -0.03, 0.0)); // Revival - Projectiles
+purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | && gg.hcfr.revival.combat.LegacyProjectiles.skipsZeroDamage(this, source, source.getWeaponItem() == null || !source.getWeaponItem().is(ItemTags.KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE))) return false;
+purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java | if (gg.hcfr.revival.combat.LegacyProjectiles.punchIncluded(mob, damageSource)) return; // Revival - Projectiles
+purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | public double revivalGravity = -1.0; // Revival - Projectiles
+purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | gg.hcfr.revival.combat.LegacyProjectiles.cast(this, player); // Revival - Projectiles
+purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | gg.hcfr.revival.combat.LegacyProjectiles.rodHits(this, hitResult.getEntity())) { // Revival - Projectiles
+purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | final int legacyReel = gg.hcfr.revival.combat.LegacyProjectiles.reel(this, this.hookedIn); // Revival - Projectiles
+purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | if (legacyReel < 0) this.pullEntity(this.hookedIn); // Revival - Projectiles
+purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | if (legacyReel < 0) this.level().broadcastEntityEvent(this, EntityEvent.FISHING_ROD_REEL_IN); // Revival - Projectiles
+purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | dmg = legacyReel >= 0 ? legacyReel : this.hookedIn instanceof ItemEntity ? 3 : 5; // Revival - Projectiles
+purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | this.addDeltaMovement(0.0, this.revivalGravity >= 0.0 ? -this.revivalGravity : -this.getDefaultGravity(), 0.0); // Revival - Projectiles
 #purpur-server/src/minecraft/java/net/minecraft/world/item/Item.java | || gg.hcfr.revival.combat.LegacySwordBlocking.startBlocking(player, stack)) { // Revival - Sword blocking
 #purpur-server/src/minecraft/java/net/minecraft/world/item/Item.java | || gg.hcfr.revival.combat.LegacySwordBlocking.isBlockingWeapon(itemStack)) { // Revival - Sword blocking
 #purpur-server/src/minecraft/java/net/minecraft/world/item/Item.java | && !gg.hcfr.revival.combat.LegacySwordBlocking.isBlockingWeapon(itemStack) ? 0 : 72000; // Revival - Sword blocking
