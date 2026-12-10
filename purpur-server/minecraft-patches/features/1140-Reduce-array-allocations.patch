@@ -124,7 +124,7 @@ index 1c55df5ff8056113f0e139134c2e4633c8ea4eda..5389a5c44f9f9d6d0f1641511b505752
      private static final Codec<Object> ARG_CODEC = Codec.either(PRIMITIVE_ARG_CODEC, ComponentSerialization.CODEC)
          .xmap(
 diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index c5be41e66a62282913dacc2d9b3d551367ca3331..72ab6239c2b608de6c1e064375b13d2a9f45a692 100644
+index 4e6400c1f9598e1d7398731de526223b19026d02..373662ce053e094d39815c82f16ce7ba1a07fd29 100644
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
 @@ -449,7 +449,7 @@ public class ServerEntity {

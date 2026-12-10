@@ -131,7 +131,7 @@ public final class GatedEntities {
         return index >= n ? index - n : index;
     }
 
-    /** The spawn packet for a viewer: a gated thrown potion names its thrower only to viewers who may see it. Any thread. */
+    /** The spawn packet for a viewer: a gated thrown potion names its thrower only to viewers who may see it. */
     public static Packet<ClientGamePacketListener> addPacket(final Entity entity, final Packet<ClientGamePacketListener> packet, final ServerPlayer viewer) {
         final GatedEntity state = entity.revivalGate;
         if (state == null || state.kind != GatedEntity.THROWN_POTION || !(packet instanceof final ClientboundAddEntityPacket add) || add.getData() == 0) {

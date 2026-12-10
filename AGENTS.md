@@ -46,8 +46,6 @@ Purpur's own patches (`0001`–`0999` and the per-file patches under `sources/` 
 2. **One mechanic per patch, numbered from 1000.** Our patches apply after all of Purpur's, so Purpur
    updates never have to rebase around them. 1000 to 1016 keep their Legacy numbers, 1017 is ender pearl
    momentum, and 1100 and up are features ported from Leaf.
-   `1099-Revival-state-fields` is temporary: it declares the per-entity fields the Java reads, so the fork
-   compiles before the hooks exist. Each mechanic's patch takes its field back when it lands (#3).
 3. **Mark every hunk.** Multi-line hunks sit between `// Revival start - <mechanic>` and
    `// Revival end - <mechanic>`; a single changed line ends with `// Revival - <mechanic>`.
    Use fully qualified class names in hunks instead of adding imports.
