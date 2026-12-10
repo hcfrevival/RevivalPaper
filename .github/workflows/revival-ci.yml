@@ -74,15 +74,12 @@ jobs:
       - name: Performance smoke test (mobs spawn, path and despawn with the switches off, then on)
         run: python3 scripts/revival/live-tests.py --suite perf
 
-      # The next three steps are off until the combat and masking hooks land (hcfrevival/RevivalPaper#3):
-      # the live-test plugin stops at its first combat check, and the contract tests need its server cache.
-      # To turn them back on, delete the first `if` and the `false &&` in the other two.
       - name: Run combat live-server tests
-        if: ${{ false }}
         run: python3 scripts/revival/live-tests.py
 
+      # The contract tests use the server cache the live tests left behind, and run only when the secret is set
       - name: Check out core for contract tests
-        if: ${{ false && env.CORE_READ_TOKEN != '' }}
+        if: ${{ env.CORE_READ_TOKEN != '' }}
         uses: actions/checkout@v5
         with:
           repository: hcfrevival/core
@@ -90,7 +87,7 @@ jobs:
           token: ${{ env.CORE_READ_TOKEN }}
           path: core
       - name: Run core contract tests
-        if: ${{ false && env.CORE_READ_TOKEN != '' }}
+        if: ${{ env.CORE_READ_TOKEN != '' }}
         # Reports without blocking until core's Rogue harness uses RevivalPaper's numbers (core PR C1)
         continue-on-error: true
         run: |

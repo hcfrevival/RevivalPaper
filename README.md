@@ -252,7 +252,7 @@ viewer decisions to be the hidden version.
 | `frozen-view.enabled` | `false` | Freeze what a player who can't see another player is sent about it (below). Off, every value is sent exactly as before. |
 | `frozen-view.hand-items` | `[minecraft:splash_potion, minecraft:lingering_potion, minecraft:golden_apple, minecraft:enchanted_golden_apple]` | A hand slot change to or from one of these is withheld. |
 | `frozen-view.hand-items-on-removal` | `[minecraft:totem_of_undying]` | A hand slot change away from one of these is withheld; equipping one is sent. |
-| `frozen-view.effect-particles` | `true` | Withhold effect particle changes too. |
+| `frozen-view.effect-particles` | `true` | Withhold effect particle changes too, and the shake of a fully frozen player (the Freezing effect, powder snow). |
 | `frozen-view.max-distance` | `48.0` | Players farther away are treated as not seeing, without a check, and aren't checked again until they come closer. `0` is no limit. |
 | `frozen-view.block-checks-per-tick` | `8000` | Block lookups frozen view's checks may spend per tick, out of `block-checks-per-tick`. `0` is no separate cap. |
 
@@ -287,15 +287,17 @@ player by the same test, three things stop updating:
   it is too, until the viewer is brought up to date or the hand is back to what the viewer already has (the same
   stack, or one that reaches other players as the same bytes under Paper's item obfuscation). Armour and other items
   are untouched, and a hand change that involves no listed item costs no check;
-- the using-item pose, for every item;
-- the effect particles, with `effect-particles` on.
+- the using-item pose, for every item. The hand's item, which 26.x sends again whenever use starts, goes out only if
+  the hand changed, as that hand change;
+- the effect particles and the shake of a fully frozen player, with `effect-particles` on. Other players are sent the
+  frozen ticks when the shake starts or stops, which is all their clients draw from them.
 
 The viewer keeps what it was last sent. A change is checked against a viewer only when it could freeze something for it;
 a viewer already frozen isn't checked on each change. It is checked again every 2 ticks within 16 blocks, every 4 within
 32 and every 10 beyond (twice as long when only particles are held back), and at once after either player teleports; on
 the first check that passes (the line of sight judged a few ticks ahead, as for potions), or once it is within
 `near-radius` or sees everyone, it is sent the real values as ordinary packets. A viewer who starts tracking a player it
-can't see gets no listed hand items, no using pose and no particles, and is brought up to date the same way; one who can
+can't see gets no listed hand items, no using pose, no particles and no shake, and is brought up to date the same way; one who can
 see the player gets the real values at once. The player's own client is never affected. A hand swap (F) is sent as two
 hand changes and follows the same rules. Checks stop at `frozen-view.block-checks-per-tick` and share
 `block-checks-per-tick`; out of budget, a check counts as seeing for a viewer turned toward the player, so it is sent
@@ -489,7 +491,7 @@ Run the jar like any Paper server: `java -jar purpur-paperclip-26.4*.jar --nogui
 Optional checks:
 
 ```bash
-# Live-server tests: two fake players fight on a throwaway server (they fail until #3 lands the hooks)
+# Live-server tests: two fake players fight on a throwaway server
 ./gradlew :purpur-server:revivalLiveTestPlugin && python3 scripts/revival/live-tests.py
 
 # Performance smoke test: a player among mobs at night, with the performance switches off and then on
@@ -512,10 +514,9 @@ real client before a server moves to a new build.
 
 [`.github/workflows/revival-ci.yml`](.github/workflows/revival-ci.yml) runs on every pull request and push to
 `ver/26.4`: apply patches, marker check, unit tests, Paperclip jar, a boot check (the server starts, writes
-`revival.yml` and answers `/revival`; then again with every performance switch on) and the performance smoke test.
-The combat live-server tests and the core contract tests are in the workflow but switched off until #3 lands the
-hooks. It uploads `revivalpaper-26.4.jar` as an artifact. CI is
-the build of record.
+`revival.yml` and answers `/revival`; then again with every performance switch on), the performance smoke test and
+the combat live-server tests. The core contract tests run only when the `CORE_READ_TOKEN` secret is set, and report
+without blocking. It uploads `revivalpaper-26.4.jar` as an artifact. CI is the build of record.
 
 ## Releases
 

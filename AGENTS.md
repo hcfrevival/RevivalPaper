@@ -133,7 +133,7 @@ python3 scripts/revival/core-contract.py --core <built core checkout>           
 
 - Live-server tests live in `purpur-server/src/revivalLiveTest/java` as a plugin. Two fake players on recording
   connections fight through the real packet handlers. Add a scenario there for every behaviour that only shows
-  on a running server (packets, events, ticks). They fail until #3 lands the hooks.
+  on a running server (packets, events, ticks).
 - `--suite perf` is the performance smoke test: one fake player among mobs at night, run with the stock
   `revival.yml` and again with `scripts/revival/revival-perf-on.yml`. None of the ported code runs on an empty
   server, so add a check there for every ported feature a boot can't reach.
@@ -144,9 +144,9 @@ python3 scripts/revival/core-contract.py --core <built core checkout>           
 - Give every formula a golden-value test against numbers derived from 1.7.10, with the source line in a
   comment.
 - `.github/workflows/revival-ci.yml` runs the first four steps, a boot check (stock, then every performance switch
-  on) and the performance smoke test on every PR and on pushes to `ver/26.4`, and uploads the jar. The combat
-  live-server and core contract steps are switched off until #3. CI is
-  the build of record: if you can't build locally, say so in the PR rather than claiming it compiles.
+  on), the performance smoke test and the combat live-server tests on every PR and on pushes to `ver/26.4`, and
+  uploads the jar. The core contract step runs only when the `CORE_READ_TOKEN` secret is set, and reports without
+  blocking. CI is the build of record: if you can't build locally, say so in the PR rather than claiming it compiles.
 
 ## Changing a hook
 

@@ -147,10 +147,10 @@ index ad63d5ad22e9875ebe214b5386f3db5f49fc3828..0ffdcc15e11c30598b2a576c3552d5b5
          final int minChunkX = (Mth.floor(box.minX) - 2) >> 4;
          final int minChunkZ = (Mth.floor(box.minZ) - 2) >> 4;
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 66711b69f9d4ad4458a5dde12d5d1da134f246af..e4a69a0b8e6a2cdb8931961aab50d3a956fa60ad 100644
+index c4db1b4ebb46b9e9af6a76e9dc55cf1ff1d6b576..14d3413827e132a676eb67917a2880b07d7e9a85 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -4096,34 +4096,32 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4098,34 +4098,32 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
              return;
          }
  
@@ -205,7 +205,7 @@ index 66711b69f9d4ad4458a5dde12d5d1da134f246af..e4a69a0b8e6a2cdb8931961aab50d3a9
                      break;
                  }
  
-@@ -4133,7 +4131,14 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4135,7 +4133,14 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
                  this.doPush(entity);
              }
          }

@@ -5,7 +5,7 @@ Subject: [PATCH] Optimize SynchedEntityData#packDirty
 
 
 diff --git a/net/minecraft/network/syncher/SynchedEntityData.java b/net/minecraft/network/syncher/SynchedEntityData.java
-index bdb4f9f5052fa5c919783b9cbe744c4c55cf9cae..33ed3ede938b0d737db7f5302b3748a6342f6963 100644
+index ad4ef3cb712550f65e8166b8ee6077e620bc69fd..911245330915da31bff91bd8e745fc61c24c7f11 100644
 --- a/net/minecraft/network/syncher/SynchedEntityData.java
 +++ b/net/minecraft/network/syncher/SynchedEntityData.java
 @@ -84,7 +84,15 @@ public class SynchedEntityData {

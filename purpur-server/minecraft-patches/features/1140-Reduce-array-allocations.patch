@@ -124,10 +124,10 @@ index 1c55df5ff8056113f0e139134c2e4633c8ea4eda..5389a5c44f9f9d6d0f1641511b505752
      private static final Codec<Object> ARG_CODEC = Codec.either(PRIMITIVE_ARG_CODEC, ComponentSerialization.CODEC)
          .xmap(
 diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index 4e6400c1f9598e1d7398731de526223b19026d02..373662ce053e094d39815c82f16ce7ba1a07fd29 100644
+index 1a11eed4e574ed32ff48de77380e27d5386ea894..b5aff8c7ec3fa5fdfe1a1a76f4c92bb032ada3e9 100644
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
-@@ -449,7 +449,7 @@ public class ServerEntity {
+@@ -452,7 +452,7 @@ public class ServerEntity {
          if (this.entity instanceof LivingEntity livingEntity) {
              List<Pair<EquipmentSlot, ItemStack>> slots = new ArrayList<>();
  
@@ -265,7 +265,7 @@ index 30b74d6218202a6bfa1d9f602267363e97e20e4d..271676e1623ccfbc826d72462347c3da
  
      private static Map<EquipmentSlot, Float> createForAllSlots(final List<EquipmentSlot> slots, final float dropChance) {
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 982518f41c4bd506979c0a6f5bf6397350ae21ed..ccf666b7d4be9ba778104a18e3b7d5b1f7b7b4ab 100644
+index 8b1f5581af000131ceed64edfcda48193c7fa400..fe5046d8e0d384400f5be6609af1bd88d4c0b859 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -3734,7 +3734,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
@@ -277,7 +277,7 @@ index 982518f41c4bd506979c0a6f5bf6397350ae21ed..ccf666b7d4be9ba778104a18e3b7d5b1
              ItemStack previous = lastEquipmentItems.get(slot);
              ItemStack current = this.getItemBySlot(slot);
              if (this.equipmentHasChanged(previous, current)) {
-@@ -4052,7 +4052,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4054,7 +4054,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
  
      public boolean canGlide() {
          if (!this.onGround() && !this.isPassenger() && !this.hasEffect(MobEffects.LEVITATION)) {
