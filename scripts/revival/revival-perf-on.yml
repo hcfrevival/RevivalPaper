@@ -15,6 +15,7 @@ performance:
   dab:
     enabled: true
   optimize-entity-activation: true
+  faster-structure-gen-future-sequencing: true
   # Gale's intervals and limits, at Gale's defaults (increase-time-statistics is 1 there; 20 so that it does something)
   reduced-intervals:
     check-stuck-in-wall: 10

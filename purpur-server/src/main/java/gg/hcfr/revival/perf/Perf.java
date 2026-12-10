@@ -33,6 +33,7 @@ public final class Perf {
     public static double dabActivationDistMod = 8.0;
     public static boolean dabDontEnableIfInWater;
     public static boolean optimizeEntityActivation;
+    public static boolean fasterStructureGenFutureSequencing;
     // Gale's intervals and limits. These start at vanilla's values, which is what code that runs before apply needs
     public static int checkStuckInWallInterval = 1;
     public static int villagerItemRepickup = -1;
@@ -66,6 +67,7 @@ public final class Perf {
         dabActivationDistMod = settings.dab().activationDistMod();
         dabDontEnableIfInWater = settings.dab().dontEnableIfInWater();
         optimizeEntityActivation = settings.optimizeEntityActivation();
+        fasterStructureGenFutureSequencing = settings.fasterStructureGenFutureSequencing();
         final PerformanceSettings.Intervals intervals = settings.intervals();
         checkStuckInWallInterval = intervals.checkStuckInWall();
         villagerItemRepickup = intervals.villagerItemRepickup();

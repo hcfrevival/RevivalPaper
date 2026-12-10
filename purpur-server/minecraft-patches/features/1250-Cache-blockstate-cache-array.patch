@@ -9,7 +9,7 @@ Cache values to reduce allocations.
 The JMH benchmark of this patch can be found in SunBox's `CachedEnumValuesForLoop`
 
 diff --git a/net/minecraft/world/level/block/state/BlockBehaviour.java b/net/minecraft/world/level/block/state/BlockBehaviour.java
-index 7f2541618cae917cb43ab7ca1645352d81413796..45b36b7c593aa39b031b05f72ad5ad8782de4adc 100644
+index 424bebd43cef587c0068b875002e2abd7d62b606..3f3e219be944e3b21e8a6d252ebf7e7bc7af651b 100644
 --- a/net/minecraft/world/level/block/state/BlockBehaviour.java
 +++ b/net/minecraft/world/level/block/state/BlockBehaviour.java
 @@ -1157,6 +1157,10 @@ public abstract class BlockBehaviour implements FeatureElement {
@@ -21,15 +21,18 @@ index 7f2541618cae917cb43ab7ca1645352d81413796..45b36b7c593aa39b031b05f72ad5ad87
 +            private static final Direction.Axis[] DIRECTION_AXIS_VALUES = Direction.Axis.values();
 +            // Leaf end - Cache blockstate cache array
              public final VoxelShape collisionShape;
-             public final boolean largeCollisionShape;
+             public boolean largeCollisionShape; // Leaf - Remove stream in BlockBehaviour cache blockstate - not final, as leaf.at has it
              private final boolean[] faceSturdy;
-@@ -1175,12 +1179,12 @@ public abstract class BlockBehaviour implements FeatureElement {
-                     );
+@@ -1176,7 +1180,7 @@ public abstract class BlockBehaviour implements FeatureElement {
                  }
  
--                this.largeCollisionShape = Arrays.stream(Direction.Axis.values())
-+                this.largeCollisionShape = Arrays.stream(DIRECTION_AXIS_VALUES) // Leaf - Cache blockstate cache array
-                     .anyMatch(axis -> this.collisionShape.min(axis) < 0.0 || this.collisionShape.max(axis) > 1.0);
+                 // Leaf start - Remove stream in BlockBehaviour cache blockstate
+-                for (Direction.Axis axis : net.minecraft.core.Direction.Axis.VALUES) {
++                for (Direction.Axis axis : DIRECTION_AXIS_VALUES) { // Leaf - Cache blockstate cache array
+                     if (this.collisionShape.min(axis) < 0.0 || this.collisionShape.max(axis) > 1.0) {
+                         this.largeCollisionShape = true;
+                         break;
+@@ -1186,7 +1190,7 @@ public abstract class BlockBehaviour implements FeatureElement {
                  this.faceSturdy = new boolean[DIRECTIONS.length * SUPPORT_TYPE_COUNT];
  
                  for (Direction direction : DIRECTIONS) {

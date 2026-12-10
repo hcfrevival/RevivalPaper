@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dreeam <61569423+Dreeam-qwq@users.noreply.github.com>
+Date: Fri, 7 Jun 2024 17:43:43 +0800
+Subject: [PATCH] Remove stream in BlockBehaviour cache blockstate
+
+
+diff --git a/net/minecraft/world/level/block/state/BlockBehaviour.java b/net/minecraft/world/level/block/state/BlockBehaviour.java
+index 7f2541618cae917cb43ab7ca1645352d81413796..424bebd43cef587c0068b875002e2abd7d62b606 100644
+--- a/net/minecraft/world/level/block/state/BlockBehaviour.java
++++ b/net/minecraft/world/level/block/state/BlockBehaviour.java
+@@ -1158,7 +1158,7 @@ public abstract class BlockBehaviour implements FeatureElement {
+             private static final Direction[] DIRECTIONS = Direction.values();
+             private static final int SUPPORT_TYPE_COUNT = SupportType.values().length;
+             public final VoxelShape collisionShape;
+-            public final boolean largeCollisionShape;
++            public boolean largeCollisionShape; // Leaf - Remove stream in BlockBehaviour cache blockstate - not final, as leaf.at has it
+             private final boolean[] faceSturdy;
+             public final boolean isCollisionShapeFullBlock;
+ 
+@@ -1175,8 +1175,14 @@ public abstract class BlockBehaviour implements FeatureElement {
+                     );
+                 }
+ 
+-                this.largeCollisionShape = Arrays.stream(Direction.Axis.values())
+-                    .anyMatch(axis -> this.collisionShape.min(axis) < 0.0 || this.collisionShape.max(axis) > 1.0);
++                // Leaf start - Remove stream in BlockBehaviour cache blockstate
++                for (Direction.Axis axis : net.minecraft.core.Direction.Axis.VALUES) {
++                    if (this.collisionShape.min(axis) < 0.0 || this.collisionShape.max(axis) > 1.0) {
++                        this.largeCollisionShape = true;
++                        break;
++                    }
++                }
++                // Leaf end - Remove stream in BlockBehaviour cache blockstate
+                 this.faceSturdy = new boolean[DIRECTIONS.length * SUPPORT_TYPE_COUNT];
+ 
+                 for (Direction direction : DIRECTIONS) {

@@ -325,6 +325,7 @@ and says so when the file no longer matches what is running, and `/revival statu
 | `dab.dont-enable-if-in-water` | `false` | Leave mobs in water alone unless they breathe under it, so they don't drown between two brain ticks. |
 | `dab.blacklisted-entities` | `villager`, `axolotl`, `hoglin`, `zombified_piglin`, `goat` | Entity types that keep thinking every tick. Startup warns about a name it doesn't know. |
 | `optimize-entity-activation` | `false` | Decide which entities are active from one index of the players built per tick, instead of a box search around every player. The range becomes a circle around the nearest player rather than a square, so entities in the corners of the old square go inactive. |
+| `faster-structure-gen-future-sequencing` | `false` | When a world works out where its ring structures (strongholds) go, collect the finished positions on a pool thread instead of the thread that found the last one. Leaf has it on by default and notes that it may change the order in which the steps that follow run. |
 | `reduced-intervals.check-stuck-in-wall` | `1` | Ticks between an entity's suffocation checks. Gale's default, which production ran on Leaf, is `10`. |
 | `reduced-intervals.villager-item-repickup` | `-1` | Ticks before a villager can pick an item back up that it threw to another villager. `-1` keeps vanilla's 10. Gale: `100`. |
 | `reduced-intervals.update-entity-line-of-sight` | `1` | Ticks a mob keeps a line-of-sight answer before it looks again. Gale: `4`. |

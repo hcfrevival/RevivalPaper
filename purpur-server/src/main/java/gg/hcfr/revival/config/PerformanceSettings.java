@@ -21,6 +21,7 @@ import net.minecraft.world.entity.MobCategory;
  * @param optimizeBlockEntities keep each chunk's block entity tickers in a faster map
  * @param dab dynamic activation of brain: mobs with a brain think less often the further they are from every player
  * @param optimizeEntityActivation decide which entities are active from one index of players built per tick, instead of a box search per player
+ * @param fasterStructureGenFutureSequencing collect the positions of ring structures (strongholds) on a pool thread once they are all found
  * @param intervals Gale's reduced intervals and limits; each defaults to what vanilla does
  */
 public record PerformanceSettings(
@@ -34,6 +35,7 @@ public record PerformanceSettings(
     boolean optimizeBlockEntities,
     Dab dab,
     boolean optimizeEntityActivation,
+    boolean fasterStructureGenFutureSequencing,
     Intervals intervals
 ) {
 
@@ -116,6 +118,7 @@ public record PerformanceSettings(
             reader.getBoolean(PATH + "optimize-block-entities", false),
             readDab(reader),
             reader.getBoolean(PATH + "optimize-entity-activation", false),
+            reader.getBoolean(PATH + "faster-structure-gen-future-sequencing", false),
             readIntervals(reader));
     }
 
@@ -176,6 +179,7 @@ public record PerformanceSettings(
         switches.put("optimize-block-entities", this.optimizeBlockEntities);
         switches.put("dab", this.dab.enabled());
         switches.put("optimize-entity-activation", this.optimizeEntityActivation);
+        switches.put("faster-structure-gen-future-sequencing", this.fasterStructureGenFutureSequencing);
         return switches;
     }
 }

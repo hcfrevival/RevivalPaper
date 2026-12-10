@@ -33,7 +33,7 @@ index 4c91a0cd674e23ae31e21ba7014fdbb15514cc45..d8e12059194985e5356153fc42ff21ed
  
      @Deprecated
 diff --git a/net/minecraft/world/level/block/state/BlockBehaviour.java b/net/minecraft/world/level/block/state/BlockBehaviour.java
-index 45b36b7c593aa39b031b05f72ad5ad8782de4adc..5ef9c74fa86d9dd50adbcfc42d83cd5427a246a1 100644
+index 3f3e219be944e3b21e8a6d252ebf7e7bc7af651b..1bdd33d888f98a482432172b9323541aaf9b9a3d 100644
 --- a/net/minecraft/world/level/block/state/BlockBehaviour.java
 +++ b/net/minecraft/world/level/block/state/BlockBehaviour.java
 @@ -103,6 +103,7 @@ public abstract class BlockBehaviour implements FeatureElement {

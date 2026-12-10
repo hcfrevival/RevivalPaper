@@ -2206,6 +2206,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.after(1, "world: setup", this::worldSetup);
         this.after(8, "world: a few ticks in", this::worldEarlyChecks);
         this.after(150, "world", this::worldChecks);
+        this.after(1, "startup and world generation", this::startupChecks);
         this.next();
     }
 
@@ -2325,6 +2326,38 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     }
 
     private net.minecraft.core.BlockPos worldLamp;
+
+    private void startupChecks() {
+        // Every block state's "collision shape is larger than a block" flag, worked out at startup, against vanilla's formula
+        int large = 0;
+        int wrong = 0;
+        for (final net.minecraft.world.level.block.state.BlockState state : net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY) {
+            if (state.getBlock().hasDynamicShape()) {
+                continue; // no cached shape
+            }
+            final net.minecraft.world.phys.shapes.VoxelShape shape = state.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO);
+            final boolean expected = java.util.Arrays.stream(net.minecraft.core.Direction.Axis.values()).anyMatch(axis -> shape.min(axis) < 0.0 || shape.max(axis) > 1.0);
+            large += expected ? 1 : 0;
+            wrong += state.hasLargeCollisionShape() == expected ? 0 : 1;
+        }
+        this.check(wrong == 0 && large > 0 && net.minecraft.world.level.block.Blocks.OAK_FENCE.defaultBlockState().hasLargeCollisionShape(),
+            large + " block states have a collision shape larger than a block (a fence is one), and " + wrong + " are flagged wrongly");
+
+        // The noise generator's sea level, which the flat overworld doesn't use: the Nether's lava is at 32
+        final org.bukkit.World nether = org.bukkit.Bukkit.getWorlds().stream().filter(world -> world.getEnvironment() == org.bukkit.World.Environment.NETHER).findFirst().orElseThrow();
+        final org.bukkit.World end = org.bukkit.Bukkit.getWorlds().stream().filter(world -> world.getEnvironment() == org.bukkit.World.Environment.THE_END).findFirst().orElseThrow();
+        final org.bukkit.Chunk generated = nether.getChunkAt(0, 0);
+        this.check(nether.getSeaLevel() == 32 && end.getSeaLevel() == 0 && generated.getBlock(0, nether.getMinHeight(), 0).getType() == org.bukkit.Material.BEDROCK,
+            "the Nether's sea level is " + nether.getSeaLevel() + " and the End's " + end.getSeaLevel() + ", and a Nether chunk generates");
+
+        // An entity selector with a scores option
+        final org.bukkit.scoreboard.Objective objective = org.bukkit.Bukkit.getScoreboardManager().getMainScoreboard()
+            .registerNewObjective("revperf", org.bukkit.scoreboard.Criteria.DUMMY, net.kyori.adventure.text.Component.text("revperf"));
+        objective.getScoreFor(this.worldLeashed).setScore(5);
+        final List<org.bukkit.entity.Entity> five = org.bukkit.Bukkit.selectEntities(org.bukkit.Bukkit.getConsoleSender(), "@e[scores={revperf=5}]");
+        final List<org.bukkit.entity.Entity> six = org.bukkit.Bukkit.selectEntities(org.bukkit.Bukkit.getConsoleSender(), "@e[scores={revperf=6..}]");
+        this.check(five.equals(List.of(this.worldLeashed)) && six.isEmpty(), "@e[scores={...}] selects the one entity with that score (" + five.size() + "), and none for a score nobody has (" + six.size() + ")");
+    }
 
     /** The section a save of the chunk would write for a block right now, read back from the written data. */
     private net.minecraft.world.level.chunk.storage.SerializableChunkData.SectionData savedSection(final net.minecraft.core.BlockPos pos) {
