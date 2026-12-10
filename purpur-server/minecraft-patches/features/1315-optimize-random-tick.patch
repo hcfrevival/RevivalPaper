@@ -24,7 +24,7 @@ index ec53c248dfe89d4ccda36018616d47fdf4e68655..885b90985594986ba34889b9edf67b29
              profiler.popPush("customSpawners");
              this.level.tickCustomSpawners(this.spawnEnemies);
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 229b6707771bcda0ff353bb3dc90f24cb4b1c293..a6d2b03945e9ec4708e95858eafb15fed92fc0c7 100644
+index 3ffe5464bbdf895da4dcba999d2a5b0d84418f23..ea2aee38b3e17b48ab7565e1bc2d625cc60183cc 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -1053,6 +1053,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -36,10 +36,10 @@ index 229b6707771bcda0ff353bb3dc90f24cb4b1c293..a6d2b03945e9ec4708e95858eafb15fe
          final ca.spottedleaf.moonrise.common.util.SimpleThreadUnsafeRandom simpleRandom = this.simpleRandom; // Paper - optimise random ticking
          ChunkPos chunkPos = chunk.getPos();
 diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
-index 09e4ff387cb2b259086f263aa49b83340013b9d6..343486dedee6ede44d1b9fe682e2c4dff64fbd69 100644
+index 799eefaf61d82b1c02a541e2e50237b5f0618179..c7b37d2a882e957977e30b490a78ca3a2816b4db 100644
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
-@@ -151,6 +151,11 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+@@ -163,6 +163,11 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
      }
      // Gale end - Airplane - optimize random calls in chunk ticking - instead of using a random every time the chunk is ticked, define when lightning strikes preemptively
  
@@ -51,7 +51,7 @@ index 09e4ff387cb2b259086f263aa49b83340013b9d6..343486dedee6ede44d1b9fe682e2c4df
      public LevelChunk(final Level level, final ChunkPos pos) {
          this(level, pos, UpgradeData.EMPTY, new LevelChunkTicks<>(), new LevelChunkTicks<>(), 0L, null, null, null);
      }
-@@ -383,6 +388,11 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+@@ -412,6 +417,11 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
          if (oldState == state) {
              return null;
          }

@@ -5,10 +5,10 @@ Subject: [PATCH] cache collision list
 
 
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 276f277112808ab0d3609a7c5be6ff4d77b9acd4..c101639e09dc2115516bc72557fa4ac139a2868a 100644
+index d67ba3e70b62ade9230a32c7493bdd0a772b4dd3..2cc1d7437cd5fd3ed6d0385ad38c04216a404498 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -1054,6 +1054,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1055,6 +1055,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      private final gg.hcfr.revival.perf.world.DespawnMap despawnMap = new gg.hcfr.revival.perf.world.DespawnMap(); // Leaf - optimize despawn
      public final gg.hcfr.revival.perf.world.NatureSpawnChunkMap natureSpawnChunkMap = new gg.hcfr.revival.perf.world.NatureSpawnChunkMap(); // Leaf - optimize mob spawning
      public final gg.hcfr.revival.perf.world.RandomTickSystem randomTickSystem = new gg.hcfr.revival.perf.world.RandomTickSystem(); // Leaf - optimize random tick
@@ -17,10 +17,10 @@ index 276f277112808ab0d3609a7c5be6ff4d77b9acd4..c101639e09dc2115516bc72557fa4ac1
          final ca.spottedleaf.moonrise.common.util.SimpleThreadUnsafeRandom simpleRandom = this.simpleRandom; // Paper - optimise random ticking
          ChunkPos chunkPos = chunk.getPos();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index c7ab39eba235f9f2538d4218b22b87b5061f2c05..a2c185acef6663f96ff1dafc8958bb3f78eddd69 100644
+index 3b7460767294749090c0ee82e987148df629cb43..82cdd4d83d2e8d391d9765c12c92132f3f09d719 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -1686,8 +1686,8 @@ public abstract class Entity
+@@ -1700,8 +1700,8 @@ public abstract class Entity
  
          final AABB currentBox = this.getBoundingBox();
  
@@ -31,7 +31,7 @@ index c7ab39eba235f9f2538d4218b22b87b5061f2c05..a2c185acef6663f96ff1dafc8958bb3f
  
          final AABB initialCollisionBox;
          if (xZero & zZero) {
-@@ -1699,22 +1699,22 @@ public abstract class Entity
+@@ -1713,22 +1713,22 @@ public abstract class Entity
              initialCollisionBox = currentBox.expandTowards(movement);
          }
  
@@ -59,7 +59,7 @@ index c7ab39eba235f9f2538d4218b22b87b5061f2c05..a2c185acef6663f96ff1dafc8958bb3f
  
          final boolean collidedX = collided.x != movement.x;
          final boolean collidedY = collided.y != movement.y;
-@@ -1725,6 +1725,7 @@ public abstract class Entity
+@@ -1739,6 +1739,7 @@ public abstract class Entity
          final double stepHeight;
  
          if ((!collidedDownwards && !this.onGround()) || (!collidedX && !collidedZ) || (stepHeight = (double)this.maxUpStep()) <= 0.0) {
@@ -67,7 +67,7 @@ index c7ab39eba235f9f2538d4218b22b87b5061f2c05..a2c185acef6663f96ff1dafc8958bb3f
              return collided;
          }
  
-@@ -1735,7 +1736,7 @@ public abstract class Entity
+@@ -1749,7 +1750,7 @@ public abstract class Entity
          }
  
          final List<VoxelShape> stepVoxels = new ArrayList<>();
@@ -76,7 +76,7 @@ index c7ab39eba235f9f2538d4218b22b87b5061f2c05..a2c185acef6663f96ff1dafc8958bb3f
  
          ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.getCollisionsForBlocksOrWorldBorder(
              this.level, (Entity)(Object)this, stepRetrievalBox, stepVoxels, stepAABBs,
-@@ -1745,10 +1746,12 @@ public abstract class Entity
+@@ -1759,10 +1760,12 @@ public abstract class Entity
          for (final float step : calculateStepHeights(collidedYBox, stepVoxels, stepAABBs, (float)stepHeight, (float)collided.y)) {
              final Vec3 stepResult = ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.performCollisions(new Vec3(movement.x, (double)step, movement.z), collidedYBox, stepVoxels, stepAABBs);
              if (stepResult.horizontalDistanceSqr() > collided.horizontalDistanceSqr()) {

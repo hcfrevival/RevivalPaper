@@ -2202,7 +2202,237 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.check(this.attacker.getBukkitEntity().canSee(piglin) && this.sentSince(this.pathMark).stream()
                 .anyMatch(packet -> packet instanceof final ClientboundAddEntityPacket add && add.getId() == piglin.getEntityId()), "and is sent again once it is shown");
         });
+        // Mobs and the world: brains, goals, game events, block entities, fluids, merging, and Gale's intervals
+        this.after(1, "world: setup", this::worldSetup);
+        this.after(8, "world: a few ticks in", this::worldEarlyChecks);
+        this.after(150, "world", this::worldChecks);
         this.next();
+    }
+
+    private org.bukkit.entity.Villager worldVillager;
+    private org.bukkit.entity.Mob worldCow;
+    private org.bukkit.entity.Mob worldGoat;
+    private org.bukkit.entity.Mob worldWallCow;
+    private org.bukkit.entity.Mob worldLeashed;
+    private org.bukkit.entity.Mob worldLeashHolder;
+    private org.bukkit.entity.Mob worldPistonCow;
+    private final List<org.bukkit.entity.Zombie> worldZombies = new java.util.ArrayList<>();
+    private final List<org.bukkit.block.Block> worldBarrels = new java.util.ArrayList<>();
+    private org.bukkit.block.Block worldSensor;
+    private org.bukkit.block.Block worldPiston;
+    private org.bukkit.block.Block worldWater;
+    private org.bukkit.block.Block worldSpawner;
+    private Location worldItems;
+    private Location worldFullStacks;
+    private Location worldOrbs;
+    private org.bukkit.entity.Arrow worldArrow;
+    private double worldArrowX;
+    private int worldPlayTime;
+    private int worldTick;
+
+    /** A mob that stays where it is put: no goals and no brain, but it is still ticked, pushed and hurt. */
+    private <T extends org.bukkit.entity.Mob> T still(final Location at, final Class<T> type) {
+        return at.getWorld().spawn(at, type, mob -> {
+            mob.setAware(false);
+            mob.setRemoveWhenFarAway(false);
+        });
+    }
+
+    private void worldSetup() {
+        final org.bukkit.World world = this.level.getWorld();
+        final Location centre = this.perfCentre.getBlock().getLocation();
+        world.setTime(6000L); // noon
+        world.setStorm(false);
+        // A trial spawner needs the rule. Nothing spawns by itself at noon on lit stone
+        this.level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SPAWN_MOBS, true, this.level);
+        this.worldTick = net.minecraft.server.MinecraftServer.currentTick;
+        this.worldPlayTime = this.attacker.getStats().getValue(net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME));
+
+        // Brains: a villager with no job takes the one a free workstation offers. It is the only villager: one with a
+        // site in mind hands it to any other that can walk there, and then who gets the job is chance
+        world.getEntitiesByClass(org.bukkit.entity.Villager.class).forEach(org.bukkit.entity.Entity::remove);
+        final Location home = centre.clone().add(14.5, 0.0, -13.5);
+        home.getBlock().getRelative(org.bukkit.block.BlockFace.EAST).setType(org.bukkit.Material.LECTERN);
+        this.worldVillager = world.spawn(home, org.bukkit.entity.Villager.class, villager -> villager.setRemoveWhenFarAway(false));
+        // Tempting: a cow follows by a goal, a goat by its brain
+        this.attacker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT));
+        this.worldCow = world.spawn(centre.clone().add(5.5, 0.0, 5.5), org.bukkit.entity.Cow.class, cow -> cow.setRemoveWhenFarAway(false));
+        this.worldGoat = world.spawn(centre.clone().add(-5.5, 0.0, 5.5), org.bukkit.entity.Goat.class, goat -> goat.setRemoveWhenFarAway(false));
+        // The sun sets a zombie alight
+        for (int i = 0; i < 3; i++) {
+            final org.bukkit.entity.Zombie zombie = this.still(centre.clone().add(20.5 + i * 2, 0.0, -11.5), org.bukkit.entity.Zombie.class);
+            zombie.setAdult();
+            zombie.getEquipment().setHelmet(null);
+            this.worldZombies.add(zombie);
+        }
+        // A mob with its head in a block suffocates
+        this.worldWallCow = this.still(centre.clone().add(18.5, 0.0, -17.5), org.bukkit.entity.Cow.class);
+        centre.clone().add(18.0, 1.0, -18.0).getBlock().setType(org.bukkit.Material.STONE);
+        // A leash
+        this.worldLeashHolder = this.still(centre.clone().add(22.5, 0.0, -17.5), org.bukkit.entity.Cow.class);
+        this.worldLeashed = this.still(centre.clone().add(24.5, 0.0, -17.5), org.bukkit.entity.Cow.class);
+        this.check(this.worldLeashed.setLeashHolder(this.worldLeashHolder), "a mob is put on a leash");
+        // A piston lifts the mob on it, and lets it down again
+        this.worldPiston = centre.clone().add(28.0, 0.0, -18.0).getBlock();
+        this.worldPiston.setBlockData(org.bukkit.Bukkit.createBlockData("minecraft:piston[facing=up]"), false);
+        this.worldPistonCow = this.still(this.worldPiston.getLocation().add(0.5, 1.0, 0.5), org.bukkit.entity.Cow.class);
+        this.worldPiston.getRelative(org.bukkit.block.BlockFace.EAST).setType(org.bukkit.Material.REDSTONE_BLOCK);
+        // Game events: a sculk sensor hears a block placed two blocks away
+        this.worldSensor = centre.clone().add(30.0, 0.0, -12.0).getBlock();
+        this.worldSensor.setType(org.bukkit.Material.SCULK_SENSOR);
+        world.sendGameEvent(null, org.bukkit.GameEvent.BLOCK_PLACE, this.worldSensor.getLocation().add(2.5, 0.5, 0.5).toVector());
+        // Block entities: three hoppers empty into barrels, and the middle one is removed while they run
+        for (int i = 0; i < 3; i++) {
+            final org.bukkit.block.Block barrel = centre.clone().add(14.0 + i * 2, 0.0, -22.0).getBlock();
+            barrel.setType(org.bukkit.Material.BARREL);
+            barrel.getRelative(org.bukkit.block.BlockFace.UP).setType(org.bukkit.Material.HOPPER);
+            ((org.bukkit.block.Hopper) barrel.getRelative(org.bukkit.block.BlockFace.UP).getState(false)).getInventory().addItem(new org.bukkit.inventory.ItemStack(org.bukkit.Material.COBBLESTONE, 4));
+            this.worldBarrels.add(barrel);
+        }
+        // Fluids: water on a flat floor runs towards the one hole in reach (three blocks east), and nowhere else
+        this.worldWater = centre.clone().add(14.0, 0.0, -30.0).getBlock();
+        this.worldWater.getRelative(3, -1, 0).setType(org.bukkit.Material.AIR);
+        this.worldWater.setType(org.bukkit.Material.WATER);
+        // Merging: two part stacks become one, two full stacks stay two, and experience orbs merge in their id groups
+        this.worldItems = centre.clone().add(8.5, 0.0, -8.5);
+        this.worldFullStacks = centre.clone().add(11.5, 0.0, -8.5);
+        for (final double offset : new double[] {0.0, 0.3}) {
+            world.dropItem(this.worldItems.clone().add(offset, 0.0, 0.0), new org.bukkit.inventory.ItemStack(org.bukkit.Material.COBBLESTONE, 10), item -> item.setVelocity(new org.bukkit.util.Vector()));
+            world.dropItem(this.worldFullStacks.clone().add(offset, 0.0, 0.0), new org.bukkit.inventory.ItemStack(org.bukkit.Material.STONE, 64), item -> item.setVelocity(new org.bukkit.util.Vector()));
+        }
+        this.worldOrbs = centre.clone().add(8.5, 0.0, -12.5);
+        for (int i = 0; i < 80; i++) {
+            world.spawn(this.worldOrbs, org.bukkit.entity.ExperienceOrb.class, orb -> {
+                orb.setExperience(1);
+                orb.setVelocity(new org.bukkit.util.Vector()); // an orb is thrown a little way otherwise
+            });
+        }
+        // A projectile crosses a chunk border inside the loaded area
+        final Location bow = centre.clone().add(24.5, 1.5, -34.5);
+        this.worldArrow = world.spawnArrow(bow, new org.bukkit.util.Vector(-1.0, 0.1, 0.0), 1.5F, 0.0F);
+        this.worldArrowX = bow.getX();
+        // A trial spawner notices the player. Bats don't spawn on the surface, so it stays as it is after that
+        this.worldSpawner = centre.clone().add(0.0, 0.0, 10.0).getBlock();
+        this.worldSpawner.setType(org.bukkit.Material.TRIAL_SPAWNER);
+        final org.bukkit.block.TrialSpawner spawner = (org.bukkit.block.TrialSpawner) this.worldSpawner.getState();
+        spawner.getNormalConfiguration().setSpawnedType(org.bukkit.entity.EntityType.BAT);
+        spawner.update();
+        // Saving: what a save of a chunk writes is read back. The chunk 200 blocks out has had no light in it so far,
+        // and has now been saved once that way
+        this.worldLamp = ((org.bukkit.craftbukkit.block.CraftBlock) this.perfCentre.clone().add(200.0, 0.0, 0.0).getBlock()).getPosition();
+        this.check(savedBlockLight(this.savedSection(this.worldLamp), this.worldLamp.above()) == 0, "a chunk with no light source is saved with no block light");
+        this.level.setBlockAndUpdate(this.worldLamp, net.minecraft.world.level.block.Blocks.GLOWSTONE.defaultBlockState());
+    }
+
+    private net.minecraft.core.BlockPos worldLamp;
+
+    /** The section a save of the chunk would write for a block right now, read back from the written data. */
+    private net.minecraft.world.level.chunk.storage.SerializableChunkData.SectionData savedSection(final net.minecraft.core.BlockPos pos) {
+        final net.minecraft.nbt.CompoundTag written = net.minecraft.world.level.chunk.storage.SerializableChunkData.copyOf(this.level, this.level.getChunkAt(pos)).write();
+        return net.minecraft.world.level.chunk.storage.SerializableChunkData.parse(this.level, this.level.palettedContainerFactory(), written).sectionData().stream()
+            .filter(section -> section.y() == net.minecraft.core.SectionPos.blockToSectionCoord(pos.getY())).findFirst().orElseThrow();
+    }
+
+    private static int savedBlockLight(final net.minecraft.world.level.chunk.storage.SerializableChunkData.SectionData section, final net.minecraft.core.BlockPos pos) {
+        return section.blockLight() == null ? 0 : section.blockLight().get(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+    }
+
+    private static net.minecraft.world.level.block.state.BlockState savedBlock(final net.minecraft.world.level.chunk.storage.SerializableChunkData.SectionData section, final net.minecraft.core.BlockPos pos) {
+        return section.chunkSection().getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+    }
+
+    private void worldEarlyChecks() {
+        final net.minecraft.core.BlockPos sensor = ((org.bukkit.craftbukkit.block.CraftBlock) this.worldSensor).getPosition();
+        this.check(this.level.getBlockState(sensor).getValue(net.minecraft.world.level.block.SculkSensorBlock.PHASE) == net.minecraft.world.level.block.state.properties.SculkSensorPhase.ACTIVE,
+            "a sculk sensor hears a block placed two blocks away");
+        final double lifted = this.worldPistonCow.getLocation().getY() - this.worldPiston.getY();
+        this.check(this.worldPiston.getRelative(org.bukkit.block.BlockFace.UP).getType() == org.bukkit.Material.PISTON_HEAD && lifted > 1.9, "a piston lifts the mob standing on it (" + lifted + " blocks up)");
+        this.worldPiston.getRelative(org.bukkit.block.BlockFace.EAST).setType(org.bukkit.Material.AIR);
+        this.worldBarrels.get(1).getRelative(org.bukkit.block.BlockFace.UP).setType(org.bukkit.Material.AIR);
+        final int lit = this.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, this.worldLamp.above());
+        final net.minecraft.world.level.chunk.storage.SerializableChunkData.SectionData saved = this.savedSection(this.worldLamp);
+        this.check(lit == 14 && savedBlockLight(saved, this.worldLamp.above()) == 14 && savedBlock(saved, this.worldLamp).is(net.minecraft.world.level.block.Blocks.GLOWSTONE),
+            "saved again with a lamp in it, the chunk holds the lamp and its light (" + savedBlockLight(saved, this.worldLamp.above()) + " above it, " + lit + " in the world)");
+        this.level.setBlockAndUpdate(this.worldLamp, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+    }
+
+    private void worldChecks() {
+        final boolean expectOn = Boolean.getBoolean(PERF_ON_PROPERTY);
+        final org.bukkit.World world = this.level.getWorld();
+        this.check(this.worldVillager.getProfession() == org.bukkit.entity.Villager.Profession.LIBRARIAN, "a villager beside a free lectern is now a " + this.worldVillager.getProfession().getKey().getKey());
+        final double cow = this.worldCow.getLocation().distance(this.perfCentre);
+        final double goat = this.worldGoat.getLocation().distance(this.perfCentre);
+        this.check(cow < 4.5 && goat < 4.5, "a cow and a goat walked from 7.8 blocks to a player holding wheat (" + cow + " and " + goat + " blocks away)");
+        this.check(this.worldZombies.stream().anyMatch(zombie -> zombie.getFireTicks() > 0), "a zombie in the noon sun is on fire");
+        this.check(this.worldWallCow.isDead() || this.worldWallCow.getHealth() < 10.0, "a mob with its head in a block was hurt (health " + this.worldWallCow.getHealth() + " of 10)");
+        this.check(this.worldLeashed.isLeashed() && this.worldLeashed.getLeashHolder().equals(this.worldLeashHolder), "the mob on a leash is still on it");
+        final double lowered = this.worldPistonCow.getLocation().getY() - this.worldPiston.getY();
+        this.check(this.worldPistonCow.isValid() && this.worldPiston.getRelative(org.bukkit.block.BlockFace.UP).getType() == org.bukkit.Material.AIR && Math.abs(lowered - 1.0) < 0.01,
+            "and lets it down again when it retracts (" + lowered + " blocks up)");
+        this.check(java.util.stream.IntStream.of(0, 2).allMatch(i -> ((org.bukkit.block.Barrel) this.worldBarrels.get(i).getState(false)).getInventory().contains(org.bukkit.Material.COBBLESTONE, 4)),
+            "two hoppers emptied into their barrels after a third was removed next to them");
+        this.check(this.worldWater.getRelative(1, 0, 0).getType() == org.bukkit.Material.WATER && this.worldWater.getRelative(3, -1, 0).getType() == org.bukkit.Material.WATER
+            && this.worldWater.getRelative(-1, 0, 0).getType() == org.bukkit.Material.AIR && this.worldWater.getRelative(0, 0, 1).getType() == org.bukkit.Material.AIR
+            && this.worldWater.getRelative(0, 0, -1).getType() == org.bukkit.Material.AIR && this.worldWater.getRelative(1, 0, 1).getType() == org.bukkit.Material.AIR,
+            "water on a flat floor ran to the hole three blocks east and in no other direction");
+        final List<Integer> merged = world.getNearbyEntitiesByType(org.bukkit.entity.Item.class, this.worldItems, 1.5).stream().map(item -> item.getItemStack().getAmount()).toList();
+        final List<Integer> full = world.getNearbyEntitiesByType(org.bukkit.entity.Item.class, this.worldFullStacks, 1.5).stream().map(item -> item.getItemStack().getAmount()).toList();
+        this.check(merged.equals(List.of(20)) && full.equals(List.of(64, 64)), "two dropped stacks of 10 merged into " + merged + ", two full stacks stayed " + full);
+        final java.util.Collection<org.bukkit.entity.ExperienceOrb> orbs = world.getNearbyEntitiesByType(org.bukkit.entity.ExperienceOrb.class, this.worldOrbs, 2.0);
+        final int orbCount = orbs.stream().mapToInt(org.bukkit.entity.ExperienceOrb::getCount).sum();
+        // Vanilla merges orbs whose ids are 40 apart: 80 spawned in a row are 40 pairs
+        this.check(orbs.size() == 40 && orbCount == 80, "80 experience orbs in one spot merged into " + orbs.size() + " holding " + orbCount);
+        final double flown = this.worldArrowX - this.worldArrow.getLocation().getX();
+        this.check(this.worldArrow.isInBlock() && flown > 8.0, "an arrow flew " + flown + " blocks across a chunk border and landed");
+        final net.minecraft.core.BlockPos spawner = ((org.bukkit.craftbukkit.block.CraftBlock) this.worldSpawner).getPosition();
+        this.check(this.level.getBlockState(spawner).getValue(net.minecraft.world.level.block.TrialSpawnerBlock.STATE) == net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerState.ACTIVE,
+            "a trial spawner 10 blocks from the player noticed them");
+
+        final net.minecraft.world.level.chunk.storage.SerializableChunkData.SectionData saved = this.savedSection(this.worldLamp);
+        this.check(this.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, this.worldLamp.above()) == 0 && savedBlockLight(saved, this.worldLamp.above()) == 0
+            && savedBlock(saved, this.worldLamp).isAir(), "and saved a third time with the lamp gone, neither");
+
+        // Recipes: one shapeless, one shaped, and one that is none
+        final org.bukkit.inventory.ItemStack[] flintAndIron = new org.bukkit.inventory.ItemStack[9];
+        flintAndIron[0] = new org.bukkit.inventory.ItemStack(org.bukkit.Material.FLINT);
+        flintAndIron[4] = new org.bukkit.inventory.ItemStack(org.bukkit.Material.IRON_INGOT);
+        final org.bukkit.inventory.ItemStack[] wheatRow = new org.bukkit.inventory.ItemStack[9];
+        java.util.Arrays.fill(wheatRow, 3, 6, new org.bukkit.inventory.ItemStack(org.bukkit.Material.WHEAT));
+        final org.bukkit.inventory.ItemStack[] stick = new org.bukkit.inventory.ItemStack[9];
+        stick[0] = new org.bukkit.inventory.ItemStack(org.bukkit.Material.STICK);
+        this.check(org.bukkit.Bukkit.craftItem(flintAndIron, world).getType() == org.bukkit.Material.FLINT_AND_STEEL && org.bukkit.Bukkit.craftItem(wheatRow, world).getType() == org.bukkit.Material.BREAD
+            && org.bukkit.Bukkit.craftItem(stick, world).getType() == org.bukkit.Material.AIR, "flint and iron craft a flint and steel, a row of wheat crafts bread, a stick crafts nothing");
+
+        // Heightmaps, which a chunk gets in one pass when it is generated, against the blocks that are there
+        final net.minecraft.world.level.chunk.LevelChunk chunk = this.level.getChunkAt(this.attacker.blockPosition());
+        int wrong = 0;
+        for (final net.minecraft.world.level.levelgen.Heightmap.Types type : new net.minecraft.world.level.levelgen.Heightmap.Types[] {
+            net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR,
+            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES}) {
+            for (int column = 0; column < 256; column++) {
+                final int x = chunk.getPos().getMinBlockX() + (column & 15);
+                final int z = chunk.getPos().getMinBlockZ() + (column >> 4);
+                int top = chunk.getMinY() - 1;
+                for (int y = chunk.getMaxY(); y >= chunk.getMinY(); y--) {
+                    if (type.isOpaque().test(chunk.getBlockState(new net.minecraft.core.BlockPos(x, y, z)))) {
+                        top = y;
+                        break;
+                    }
+                }
+                if (chunk.getHeight(type, x, z) != top) {
+                    wrong++;
+                }
+            }
+        }
+        this.check(wrong == 0, "the player's chunk has " + wrong + " wrong heights in its four heightmaps of 256 columns");
+
+        // Gale's intervals: every tick with the stock file, Gale's values with the switches-on file
+        final int interval = gg.hcfr.revival.perf.Perf.increaseTimeStatisticsInterval;
+        final int played = this.attacker.getStats().getValue(net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME)) - this.worldPlayTime;
+        final int ticks = net.minecraft.server.MinecraftServer.currentTick - this.worldTick;
+        this.check(interval == (expectOn ? 20 : 1) && played % interval == 0 && Math.abs(played - ticks) <= interval, "the player's play time grew by " + played + " in " + ticks + " ticks, counted every " + interval);
+        final java.util.Map<String, Object> changed = gg.hcfr.revival.perf.Perf.applied().intervals().changed();
+        this.check(changed.size() == (expectOn ? 7 : 0), "intervals and limits that are not vanilla's: " + (changed.isEmpty() ? "none" : changed));
     }
 
     /** The packets the player was sent since {@code mark}, with bundles opened. */

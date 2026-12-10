@@ -5,7 +5,7 @@ Subject: [PATCH] optimize get chunk
 
 
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index d0ade2c60dc7eba72341d280a0da6aa0044539cb..344a6ed9cd1bb641a82c4a29e91ea2c4a5c77dcf 100644
+index ae0f099af7f779b575b717b0e618b03c83eb2f23..6a47f6dfabb17baa7c17d1fefa46b2fd8647098a 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
 @@ -1360,12 +1360,17 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl

@@ -8,10 +8,10 @@ replacing ArrayList with Fastutil ObjectArrayList
 brings about 40% performance improvement in benchmark.
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index 5a49acccff21a4f18bce70dc41ff5d2dd683d662..4c0e4bf181a2fdcbf76486e3e37a1deec93927e2 100644
+index 50e585b1627e196138b5e649ae7564776b9029a4..b194010b8584d1dfab5fc32f742ac1a1c453773f 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-@@ -847,7 +847,7 @@ public final class CraftServer implements Server {
+@@ -848,7 +848,7 @@ public final class CraftServer implements Server {
  
      @Override
      public List<World> getWorlds() {

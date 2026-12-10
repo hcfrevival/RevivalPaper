@@ -8,10 +8,10 @@ avoids multiple casting in Entity#distanceTo, using Math#sqrt directly instead o
 these methods more able to be inlined by the JIT compiler.
 
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index b8f203dc86d3b0f21c65b343b2bbe3df1cd0d9a7..b6140b1ab6c11a407663012e3a6a7ec8121e3960 100644
+index 1a6546bab114f63e0449d7bb016f5f99d6a81671..e57182d11d9d867beb3eee73c0222dc11f9eacb3 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -2480,31 +2480,6 @@ public abstract class Entity
+@@ -2503,31 +2503,6 @@ public abstract class Entity
          return new Vec3(this.xOld, this.yOld, this.zOld);
      }
  
@@ -43,7 +43,7 @@ index b8f203dc86d3b0f21c65b343b2bbe3df1cd0d9a7..b6140b1ab6c11a407663012e3a6a7ec8
      public void playerTouch(final Player player) {
      }
  
-@@ -5797,4 +5772,34 @@ public abstract class Entity
+@@ -5820,4 +5795,34 @@ public abstract class Entity
          return false;
      }
      // Purpur end - Ridables

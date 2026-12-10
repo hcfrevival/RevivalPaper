@@ -79,11 +79,13 @@ class StatusReportTest {
         running.put("optimize-mob-spawning", false);
         running.put("optimize-mob-despawn", true);
         final List<StatusReport.Line> same = new java.util.ArrayList<>();
-        StatusReport.performance(same, running, false);
-        assertEquals(List.of("Performance", "On: async-mob-spawning, optimize-mob-despawn", "Off: optimize-mob-spawning"), same.stream().map(StatusReport.Line::text).toList());
+        StatusReport.performance(same, running, Map.of(), false);
+        assertEquals(List.of("Performance", "On: async-mob-spawning, optimize-mob-despawn", "Off: optimize-mob-spawning", "Intervals and limits: vanilla's"),
+            same.stream().map(StatusReport.Line::text).toList());
         final List<StatusReport.Line> changed = new java.util.ArrayList<>();
-        StatusReport.performance(changed, Map.of("optimize-mob-spawning", false), true);
+        StatusReport.performance(changed, Map.of("optimize-mob-spawning", false), Map.of("reduced-intervals.check-stuck-in-wall", 10), true);
         assertEquals("On: none", changed.get(1).text());
+        assertEquals("Intervals and limits: reduced-intervals.check-stuck-in-wall 10", changed.get(3).text());
         assertTrue(changed.getLast().text().contains("restart"), changed.getLast().text());
     }
 

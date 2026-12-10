@@ -21,7 +21,7 @@ track:
 // SYNC SOURCE END
 
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index b95f1181e961205d60671444653e1ec61fb2fc70..cfb1273787cdda9d6f3191bef1f37624a46d3cc8 100644
+index 7402bebeab4081c5f48c12722ffb38b874d7c024..76d075c214eddebd9caf95442866170832e1d3c5 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -281,6 +281,7 @@ public abstract class Entity
@@ -32,7 +32,7 @@ index b95f1181e961205d60671444653e1ec61fb2fc70..cfb1273787cdda9d6f3191bef1f37624
      public boolean onGround;
      public boolean horizontalCollision;
      public boolean verticalCollision;
-@@ -1132,7 +1133,7 @@ public abstract class Entity
+@@ -1146,7 +1147,7 @@ public abstract class Entity
      public void setOnGroundWithMovement(final boolean onGround, final boolean horizontalCollision, final Vec3 movement) {
          this.onGround = onGround;
          this.horizontalCollision = horizontalCollision;
@@ -41,7 +41,7 @@ index b95f1181e961205d60671444653e1ec61fb2fc70..cfb1273787cdda9d6f3191bef1f37624
      }
  
      public boolean isSupportedBy(final BlockPos pos) {
-@@ -1230,6 +1231,20 @@ public abstract class Entity
+@@ -1244,6 +1245,20 @@ public abstract class Entity
              }
              // Paper end
  
@@ -62,7 +62,7 @@ index b95f1181e961205d60671444653e1ec61fb2fc70..cfb1273787cdda9d6f3191bef1f37624
              delta = this.maybeBackOffFromEdge(delta, moverType);
              Vec3 movement = this.collide(delta);
              double movementLength = movement.lengthSqr();
-@@ -1250,7 +1265,7 @@ public abstract class Entity
+@@ -1264,7 +1279,7 @@ public abstract class Entity
              if (movedVertically || this.isLocalInstanceAuthoritative()) {
                  this.verticalCollision = delta.y != movement.y;
                  this.verticalCollisionBelow = this.verticalCollision && delta.y < 0.0;
@@ -71,7 +71,7 @@ index b95f1181e961205d60671444653e1ec61fb2fc70..cfb1273787cdda9d6f3191bef1f37624
              }
  
              if (this.horizontalCollision) {
-@@ -4803,6 +4818,20 @@ public abstract class Entity
+@@ -4826,6 +4841,20 @@ public abstract class Entity
      }
  
      public final void setBoundingBox(final AABB bb) {

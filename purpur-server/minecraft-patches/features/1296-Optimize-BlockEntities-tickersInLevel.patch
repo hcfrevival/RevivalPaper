@@ -5,7 +5,7 @@ Subject: [PATCH] Optimize BlockEntities tickersInLevel
 
 
 diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
-index 49ab76568db79f39d95a7fb1385de7c598af7984..09e4ff387cb2b259086f263aa49b83340013b9d6 100644
+index 475390dce006ee731ef243c022f1831db473a485..799eefaf61d82b1c02a541e2e50237b5f0618179 100644
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
 @@ -84,7 +84,7 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot

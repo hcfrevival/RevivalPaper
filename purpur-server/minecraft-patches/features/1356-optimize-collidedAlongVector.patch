@@ -5,10 +5,10 @@ Subject: [PATCH] optimize collidedAlongVector
 
 
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index a2c185acef6663f96ff1dafc8958bb3f78eddd69..2bb8008dfb6034a1fdad6523755a6af7c20ecf4f 100644
+index 82cdd4d83d2e8d391d9765c12c92132f3f09d719..775aa4641da0eda072dc47a685ee3cc8ba4e57d4 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -1949,7 +1949,7 @@ public abstract class Entity
+@@ -1963,7 +1963,7 @@ public abstract class Entity
                  } else {
                      VoxelShape intersectShape = state.getEntityInsideCollisionShape(level, blockIntersection, this);
                      boolean insideBlock = intersectShape == Shapes.block()
@@ -17,7 +17,7 @@ index a2c185acef6663f96ff1dafc8958bb3f78eddd69..2bb8008dfb6034a1fdad6523755a6af7
                      final FluidState fluidState = state.getFluidState();
                      boolean insideFluid = !fluidState.isEmpty() && this.collidedWithFluid(fluidState, blockIntersection, from, to);
                      if ((insideBlock || insideFluid) && visitedBlocks.add(blockIntersection.asLong())) {
-@@ -2006,15 +2006,30 @@ public abstract class Entity
+@@ -2020,15 +2020,30 @@ public abstract class Entity
  
      public boolean collidedWithFluid(final FluidState fluidState, final BlockPos blockPos, final Vec3 from, final Vec3 to) {
          AABB fluidAABB = fluidState.getAABB(this.level(), blockPos);

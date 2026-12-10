@@ -83,6 +83,8 @@ its group, or the reason it is skipped.
   test fails when the last is missed. A Leaf patch with no switch on Leaf has none here. A Leaf JVM flag becomes a
   `-Drevival.*` flag in `perf.util.LeafConstants`, and goes in the README, in `PERF_ON_FLAGS` in `live-tests.py` and in
   the CI boot check, so the runs with every switch on set it too.
+- **Settings.** A Gale interval or limit is a value, not a switch: it defaults to what vanilla does, lives in
+  `PerformanceSettings.Intervals`, and goes in the README table and in `revival-perf-on.yml` with Gale's value.
 - **Threads.** A ported feature may use another thread only as Leaf does and only behind its switch (async mob
   spawning counts mobs off the main thread). Everything under "Performance, threading, compatibility" still holds
   for our own code.

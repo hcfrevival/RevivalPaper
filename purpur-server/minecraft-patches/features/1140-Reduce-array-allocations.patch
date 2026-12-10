@@ -265,10 +265,10 @@ index 30b74d6218202a6bfa1d9f602267363e97e20e4d..271676e1623ccfbc826d72462347c3da
  
      private static Map<EquipmentSlot, Float> createForAllSlots(final List<EquipmentSlot> slots, final float dropChance) {
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 6317ec7c915f8d9e8f5f9370245568a87ad808bd..6eb7bfad9051729657e4e4ff8eec6e52fbe85f2d 100644
+index bf9a609dc7fa976dbb51861e2f314a18b30c3aa2..2c78bbc7a9299cfaa8aaae910697c79d5bc565a3 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -3696,7 +3696,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -3705,7 +3705,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
          Map<org.bukkit.inventory.EquipmentSlot, io.papermc.paper.event.entity.EntityEquipmentChangedEvent.EquipmentChange> equipmentChanges = null;
          // Paper end - EntityEquipmentChangedEvent
  
@@ -277,7 +277,7 @@ index 6317ec7c915f8d9e8f5f9370245568a87ad808bd..6eb7bfad9051729657e4e4ff8eec6e52
              ItemStack previous = lastEquipmentItems.get(slot);
              ItemStack current = this.getItemBySlot(slot);
              if (this.equipmentHasChanged(previous, current)) {
-@@ -4014,7 +4014,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4023,7 +4023,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
  
      public boolean canGlide() {
          if (!this.onGround() && !this.isPassenger() && !this.hasEffect(MobEffects.LEVITATION)) {

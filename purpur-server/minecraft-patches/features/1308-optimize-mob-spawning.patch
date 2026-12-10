@@ -75,7 +75,7 @@ index eb028100ced7487972da1bd50650c3150f415abd..ec53c248dfe89d4ccda36018616d47fd
  
          profiler.popPush("tickTickingChunks");
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 805c3b4740b970efc641d74666bdae2fcf7dbe4c..229b6707771bcda0ff353bb3dc90f24cb4b1c293 100644
+index 7780817d3def4c6353b338fb28ffc7b274e39eb0..3ffe5464bbdf895da4dcba999d2a5b0d84418f23 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -1052,6 +1052,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet

@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hayanesuru <hayanesuru@outlook.jp>
+Date: Thu, 9 Oct 2025 18:32:43 +0900
+Subject: [PATCH] optimize canHoldAnyFluid
+
+
+diff --git a/net/minecraft/world/level/material/FlowingFluid.java b/net/minecraft/world/level/material/FlowingFluid.java
+index 9e4cab2f6d7257d4b8be0c8ea1733a769507ab02..7fd296353a76a119d8f4676d4c07ae38a85da968 100644
+--- a/net/minecraft/world/level/material/FlowingFluid.java
++++ b/net/minecraft/world/level/material/FlowingFluid.java
+@@ -490,7 +490,7 @@ public abstract class FlowingFluid extends Fluid {
+         final FluidState testFluidState
+     ) {
+         return !this.isSourceBlockOfThisType(testFluidState)
+-            && canHoldAnyFluid(testState)
++            && (testState.tagFlag & gg.hcfr.revival.perf.util.BlockMasks.CAN_HOLD_ANY_FLUID) != 0 // Leaf - optimize canHoldAnyFluid
+             && canPassThroughWall(direction, level, sourcePos, sourceState, testPos, testState);
+     }
+ 
+@@ -562,7 +562,7 @@ public abstract class FlowingFluid extends Fluid {
+     }
+ 
+     private static boolean canHoldFluid(final BlockGetter level, final BlockPos pos, final BlockState state, final FluidState newFluid) {
+-        return canHoldAnyFluid(state) && canHoldSpecificFluid(level, pos, state, newFluid);
++        return (state.tagFlag & gg.hcfr.revival.perf.util.BlockMasks.CAN_HOLD_ANY_FLUID) != 0 && canHoldSpecificFluid(level, pos, state, newFluid); // Leaf - optimize canHoldAnyFluid
+     }
+ 
+     private static boolean canHoldSpecificFluid(final BlockGetter level, final BlockPos pos, final BlockState state, final FluidState newFluid) {

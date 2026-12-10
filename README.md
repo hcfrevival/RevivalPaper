@@ -304,7 +304,7 @@ player can be frozen for it, so thousands of frozen pairs in a large fight is no
 ### `performance`
 
 Optimisations ported from [Leaf](https://github.com/Winds-Studio/Leaf), under Leaf's key names. **Every switch is off
-by default**, which leaves Purpur's behaviour. The section is read once, at startup: `/revival reload` leaves it alone
+by default** and every interval is at vanilla's value, which leaves Purpur's behaviour. The section is read once, at startup: `/revival reload` leaves it alone
 and says so when the file no longer matches what is running, and `/revival status performance` shows what is running.
 
 | Key | Default | What it does |
@@ -325,17 +325,30 @@ and says so when the file no longer matches what is running, and `/revival statu
 | `dab.dont-enable-if-in-water` | `false` | Leave mobs in water alone unless they breathe under it, so they don't drown between two brain ticks. |
 | `dab.blacklisted-entities` | `villager`, `axolotl`, `hoglin`, `zombified_piglin`, `goat` | Entity types that keep thinking every tick. Startup warns about a name it doesn't know. |
 | `optimize-entity-activation` | `false` | Decide which entities are active from one index of the players built per tick, instead of a box search around every player. The range becomes a circle around the nearest player rather than a square, so entities in the corners of the old square go inactive. |
+| `reduced-intervals.check-stuck-in-wall` | `1` | Ticks between an entity's suffocation checks. Gale's default, which production ran on Leaf, is `10`. |
+| `reduced-intervals.villager-item-repickup` | `-1` | Ticks before a villager can pick an item back up that it threw to another villager. `-1` keeps vanilla's 10. Gale: `100`. |
+| `reduced-intervals.update-entity-line-of-sight` | `1` | Ticks a mob keeps a line-of-sight answer before it looks again. Gale: `4`. |
+| `reduced-intervals.increase-time-statistics` | `1` | Ticks between updates of a player's time statistics (play time, time since death, sneak time), which then grow by that many at once. Gale: `1`. |
+| `max-projectile-chunk-loads.per-tick` | `-1` | Chunks that all projectiles together may load in one tick. `-1` is no limit. Gale: `10`. |
+| `max-projectile-chunk-loads.per-projectile.max` | `-1` | Chunks one projectile may load in its life. At its limit it stops moving into unloaded chunks. `-1` is no limit. Gale: `10`. |
+| `max-projectile-chunk-loads.per-projectile.reset-movement-after-reach-limit` | `false` | Stop a projectile's sideways movement when it reaches its limit, so it drops. |
+| `max-projectile-chunk-loads.per-projectile.remove-from-world-after-reach-limit` | `false` | Remove a projectile when it reaches its limit. |
+| `load-chunks-to-spawn-phantoms` | `true` | Load the chunk a phantom would spawn in, as vanilla does. Gale: `false`, which skips the spawn instead. |
 
 Some of the ported code has no switch, as on Leaf. Most of it is faster lookups that give the same result as
 Purpur's; the few that change a detail (when lightning strikes, when villagers check for a golem, a move by zero
-blocks being skipped, a joining player holding a chunk ticket until their chunks load) are flagged in the list.
+blocks being skipped, a joining player holding a chunk ticket until their chunks load, game events more than 32
+blocks outside the world's height limits being dropped, grass not spreading into a chunk that isn't loaded) are
+flagged in the list.
 [`docs/revival/leaf-ports.md`](docs/revival/leaf-ports.md) lists every Leaf patch, which ones are ported and why the
 rest are not.
 
 The largest group, 85 patches, is on the path every player takes each tick: packet and chunk encoding, movement and
 collisions, block and chunk lookups, inventories, effects, attributes and advancements. Seven more are in
 the entity tracker, which decides what each player is told about the entities near them; they run on the main
-thread, as the tracker does on Purpur.
+thread, as the tracker does on Purpur. Another 79 are in mobs and the world: villager and mob brains, sensors and
+goals, tempting, job sites, game events, block entities, fluids, heightmaps, recipes, and item and experience orb
+merging. The nine interval and limit keys in the table come with that group, from Gale.
 
 Four fixes come with them, also without a switch:
 

@@ -99,24 +99,44 @@ purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | publ
 purpur-server/src/minecraft/java/net/minecraft/server/commands/DebugCommand.java | source.getSender().sendMessage(mm.deserialize("<gold><click:open_url:'" + gg.hcfr.revival.perf.util.LeafConstants.DISABLE_VANILLA_PROFILER_DOCS_URL + "'>" + gg.hcfr.revival.perf.util.LeafConstants.DISABLE_VANILLA_PROFILER_DOCS_URL + "</click>"));
 # 1107-Faster-floating-point-positive-modulo
 purpur-server/src/minecraft/java/net/minecraft/world/level/levelgen/blending/Blender.java | double targetYMod = Mth.positiveModuloForPositiveIntegerDenominator(targetY, 8.0); // Gale - faster floating-point positive modulo
+# 1108-Simpler-ShapelessRecipe-comparison-for-vanilla
+purpur-server/src/minecraft/java/net/minecraft/world/item/crafting/ShapelessRecipe.java | public ShapelessRecipe(final Recipe.CommonInfo commonInfo, final CraftingRecipe.CraftingBookInfo bookInfo, final ItemStackTemplate result, final List<Ingredient> ingredients, boolean isBukkit) {
+# 1109-Reduce-projectile-chunk-loading
+purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/Projectile.java | boolean isLoaded = ((net.minecraft.server.level.ServerChunkCache) this.level().getChunkSource()).getChunkAtIfLoadedImmediately(newX, newZ) != null;
+# 1110-Predict-Halloween
+purpur-server/src/minecraft/java/net/minecraft/util/SpecialDates.java | java.time.OffsetDateTime currentDate = java.time.OffsetDateTime.ofInstant(java.time.Instant.ofEpochMilli(currentEpochMillis), java.time.ZoneId.systemDefault())
 # 1111-Move-random-tick-random
 purpur-server/src/minecraft/java/net/minecraft/world/level/Level.java | public final ca.spottedleaf.moonrise.common.util.SimpleThreadUnsafeRandom simpleRandom = new ca.spottedleaf.moonrise.common.util.SimpleThreadUnsafeRandom(net.minecraft.world.level.levelgen.RandomSupport.generateUniqueSeed()); // Gale - Pufferfish - move random tick random
 # 1112-Optimize-random-calls-in-chunk-ticking
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | if (!this.paperConfig().environment.disableThunder && raining && this.isThundering() && this.paperConfig().environment.thunderChance > 0 /*&& this.random.nextInt(this.paperConfig().environment.thunderChance) == 0*/ && chunk.shouldDoLightning(this.random)) { // Spigot // Paper - Option to disable thunder // Gale - Airplane - optimize random calls in chunk ticking - replace random with shouldDoLightning
+# 1113-Check-targeting-range-before-getting-visibility
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/targeting/TargetingConditions.java | double maximumVisibilityDistance = Math.max(followRangeRaw * (this.testInvisible ? net.minecraft.world.item.component.MobVisibility.MAX_VISIBILITY : 1.0), 2.0);
 # 1114-Make-EntityCollisionContext-a-live-representation
 purpur-server/src/minecraft/java/net/minecraft/world/phys/shapes/EntityCollisionContext.java | return (this.entity == null ? -Double.MAX_VALUE : entity.getY()) > (double) pos.getY() + shape.max(Direction.Axis.Y) - (double) 1.0E-5F; // Gale - Airplane - make EntityCollisionContext a live representation
 # 1115-Remove-lambda-from-ticking-guard
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | getCraftServer().getPluginManager().callEvent(new com.destroystokyo.paper.event.server.ServerExceptionEvent(new com.destroystokyo.paper.exception.ServerInternalException(msg, t))); // Paper - ServerExceptionEvent
+# 1118-Reduce-in-wall-checks
+purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | if ((checkStuckInWallInterval <= 1 || (tickCount % checkStuckInWallInterval == 0 && couldPossiblyBeHurt(1.0F))) && this.isInWall()) {
+# 1122-Reduce-villager-item-re-pickup
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/behavior/BehaviorUtils.java | if (thrower instanceof net.minecraft.world.entity.npc.villager.Villager) {
 # 1140-Reduce-array-allocations
 purpur-server/src/minecraft/java/net/minecraft/world/level/block/ComposterBlock.java | return direction == Direction.DOWN ? me.titaniumtown.ArrayConstants.zeroSingletonIntArray : me.titaniumtown.ArrayConstants.emptyIntArray; // Gale - JettPack - reduce array allocations
+# 1141-Optimize-sun-burn-tick
+purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | return !isInNonBurnableBlock && this.level().canSeeSky(this.cached_eye_blockpos); // Gale - JettPack - optimize sun burn tick - optimizations and cache eye blockpos
+# 1142-Reduce-lambda-and-Optional-allocation-in-EntityBased
+purpur-server/src/minecraft/java/net/minecraft/world/level/EntityBasedExplosionDamageCalculator.java | float effectiveExplosionResistance = this.source.getBlockExplosionResistance(explosion, level, pos, block, fluid, resistance);
 # 1143-Replace-throttle-tracker-map-with-optimized-collecti
 purpur-server/src/minecraft/java/net/minecraft/server/network/ServerHandshakePacketListenerImpl.java | if (ServerHandshakePacketListenerImpl.throttleTracker.containsKey(address) && currentTime - ServerHandshakePacketListenerImpl.throttleTracker.getLong(address) < connectionThrottle) { // Gale - Dionysus - replace throttle tracker map with optimized collection
+# 1144-Cache-ShapePairKey-hash
+purpur-server/src/minecraft/java/net/minecraft/world/level/block/Block.java | this.hash = System.identityHashCode(this.first) * 31 + System.identityHashCode(this.second);
 # 1145-Replace-division-by-multiplication-in-CubePointRange
 purpur-server/src/minecraft/java/net/minecraft/world/phys/shapes/CubePointRange.java | private final double scale; // Gale - Lithium - replace division by multiplication in CubePointRange
 # 1146-Replace-parts-by-size-in-CubePointRange
 purpur-server/src/minecraft/java/net/minecraft/world/phys/shapes/CubePointRange.java | private final int size; // Gale - replace parts by size in CubePointRange
 # 1148-Update-boss-bar-within-tick
 purpur-server/src/minecraft/java/net/minecraft/world/entity/raid/Raid.java | private boolean isBarDirty; // Gale - Lithium - update boss bar within tick
+# 1150-Skip-secondary-POI-sensor-if-absent
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/sensing/SecondaryPoiSensor.java | if (secondaryPoi.isEmpty() || (!level.purpurConfig.villagerClericsFarmWarts && body.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.CLERIC))) {
 # 1151-Skip-entity-move-if-movement-is-zero
 purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | this.setOnGroundWithMovement(this.verticalCollisionBelow, this.horizontalCollision, movement); // Gale - VMP - skip entity move if movement is zero - diff on change
 # 1152-Store-mob-counts-in-an-array
@@ -129,6 +149,10 @@ purpur-server/src/minecraft/java/net/minecraft/advancements/Advancement.java | t
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | ClientboundBlockDestructionPacket packet = new ClientboundBlockDestructionPacket(id, blockPos, progress);
 # 1158-Spread-out-sending-all-player-info
 purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | this.sendAllPlayerInfoBucketIndex = Math.floorMod(this.uuid.hashCode(), net.minecraft.server.players.PlayerList.SEND_PLAYER_INFO_INTERVAL); // Gale - Purpur - spread out sending all player info
+# 1162-Don-t-load-chunks-to-spawn-phantoms
+purpur-server/src/minecraft/java/net/minecraft/world/level/levelgen/PhantomSpawner.java | // Gale start - MultiPaper - don't load chunks to spawn phantoms
+# 1168-Increase-time-statistics-in-intervals
+purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | this.awardStat(Stats.TIME_SINCE_DEATH, increaseTimeStatisticsInterval); // Gale - Hydrinity - increase time statistics in intervals
 # 1169-For-collision-check-has-physics-before-same-vehicle
 purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | if (!entity.noPhysics && !this.noPhysics) { // Gale - Akarin - collision physics check before vehicle check
 # 1170-Skip-negligible-planar-movement-multiplication
@@ -139,10 +163,22 @@ purpur-server/src/minecraft/java/net/minecraft/world/item/ItemStack.java | retur
 purpur-server/src/minecraft/java/net/minecraft/network/VarLong.java | static int getByteSizeOld(final long value) { // public -> package-private
 # 1173-Optimize-VarInt-write-and-VarLong-write
 purpur-server/src/minecraft/java/net/minecraft/network/VarInt.java | static ByteBuf writeOld(final ByteBuf output, int value) { // public -> package-private
+# 1174-Reduce-RandomSource-instances
+purpur-server/src/minecraft/java/net/minecraft/world/entity/raid/Raid.java | ridingRaider = (level.purpurConfig.illusionerSpawnInRaids && level.getRandom().nextBoolean() ? EntityTypes.ILLUSIONER : EntityTypes.EVOKER).create(level, EntitySpawnReason.EVENT); // Purpur - Ability for Illusioners to spawn during raids // Gale - Patina - reduce RandomSource instances
+# 1175-Initialize-line-of-sight-cache-with-low-capacity
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/sensing/Sensing.java | // Gale end - initialize line of sight cache with low capacity
+# 1176-Reduce-line-of-sight-updates-and-cache-lookups
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/sensing/Sensing.java | private final it.unimi.dsi.fastutil.ints.Int2IntMap seen = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap(2); // Gale end - initialize line of sight cache with low capacity // Gale - Petal - reduce line of sight cache lookups - merge sets
 # 1177-Pufferfish-Optimize-mob-spawning
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerChunkCache.java | spawnPersistent = this.level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.ANIMAL) != 0L && this.level.getGameTime() % this.level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.ANIMAL) == 0L; // CraftBukkit // Leaf - Pufferfish - async mob spawning
 # 1178-Pufferfish-Dynamic-Activation-of-Brain
 purpur-server/src/minecraft/java/net/minecraft/world/entity/animal/allay/Allay.java | if ((getRider() == null || !this.isControllable()) && this.behaviorTick++ % this.activatedPriority == 0) // Purpur - only use brain if no rider // Pufferfish
+# 1187-Carpet-Fixes-Optimized-getBiome-method
+purpur-server/src/minecraft/java/net/minecraft/world/level/biome/BiomeManager.java | private static final double[] QUART_OFFSETS = new double[]{0.0, 0.25, 0.5, 0.75}; // Leaf - Optimized getBiome method - eliminate divisions
+# 1188-Carpet-Fixes-Use-optimized-RecipeManager
+purpur-server/src/minecraft/java/net/minecraft/world/item/crafting/RecipeMap.java | return container.isEmpty() ? Stream.empty() : this.byType(type).stream().filter(r -> r.value().matches(container, level)); // Leaf - Carpet-Fixes - Use optimized RecipeManager - diff on change
+# 1193-Petal-reduce-work-done-by-game-event-system
+purpur-server/src/minecraft/java/net/minecraft/world/level/chunk/LevelChunk.java | this.gameEventListenerRegistrySections = new GameEventListenerRegistry[getGameEventSectionLength(this.getSectionsCount())]; // Leaf - petal - reduce work done by game event system
 # 1194-Reduce-canSee-work
 purpur-server/src/minecraft/java/net/minecraft/world/level/Level.java | && !((net.minecraft.server.level.ServerPlayer) source).getBukkitEntity().canSee(((net.minecraft.server.level.ServerPlayer) entity).getBukkitEntity())) {
 # 1195-Fix-sprint-glitch
@@ -159,12 +195,36 @@ purpur-server/src/minecraft/java/net/minecraft/server/players/PlayerList.java | 
 purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | List<ParticleOptions> visibleEffectParticles = new java.util.ArrayList<>();
 # 1219-Remove-stream-and-double-iteration-in-enough-deep-sl
 purpur-server/src/minecraft/java/net/minecraft/server/players/SleepStatus.java | if (isSleepingLongEnough || player.fauxSleeping || (player.level().purpurConfig.idleTimeoutCountAsSleeping && player.isAfk())) { // Purpur - AFK API
+# 1220-Remove-stream-in-trial-spawner-ticking
+purpur-server/src/minecraft/java/net/minecraft/world/level/block/entity/trialspawner/TrialSpawnerState.java | if (target != null && target.isAlive() && target.distanceToSqr(Vec3.atCenterOf(spawnerPos)) <= Mth.square(trialSpawner.getRequiredPlayerRange())) {
+# 1221-Remove-stream-in-BehaviorUtils
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/behavior/BehaviorUtils.java | // Leaf start - Remove stream in BehaviorUtils
+# 1222-Remove-stream-in-YieldJobSite
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/behavior/YieldJobSite.java | nearbyVillager.getBrain().setMemory(MemoryModuleType.POTENTIAL_JOB_SITE, GlobalPos.of(level.dimension(), poiPos));
+# 1223-Remove-stream-in-PlayerSensor
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/sensing/PlayerSensor.java | List<Player> visibleAttackablePlayers = new java.util.ArrayList<>(visiblePlayers.size());
+# 1224-Remove-stream-in-GolemSensor
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/sensing/GolemSensor.java | for (LivingEntity entity : livingEntitiesMemory.get()) {
+# 1225-Remove-stream-in-GateBehavior
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/behavior/GateBehavior.java | for (final BehaviorControl<? super E> behavior : this.behaviors) {
 # 1226-Remove-stream-in-matchingSlot
 purpur-server/src/minecraft/java/net/minecraft/world/item/enchantment/Enchantment.java | for (EquipmentSlotGroup group : this.definition.slots()) {
+# 1227-Remove-stream-in-villagers
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/behavior/TradeWithVillager.java | // Leaf start - Remove stream in villagers
+# 1228-Remove-stream-on-updateConnectedPlayersWithinRange
+purpur-server/src/minecraft/java/net/minecraft/world/level/block/entity/vault/VaultSharedData.java | java.util.List<UUID> detectedPlayers = config.playerDetector().detect(serverLevel, config.entitySelector(), pos, limit, false);
+# 1229-Remove-stream-on-PlayerDetector
+purpur-server/src/minecraft/java/net/minecraft/world/level/block/entity/trialspawner/PlayerDetector.java | selector.getEntityUUIDs(level, net.minecraft.world.entity.EntityTypes.SHEEP, new net.minecraft.world.phys.AABB(pos).inflate(requiredPlayerRange), entity -> entity.isAlive()
+# 1230-Remove-stream-in-MobSensor
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/sensing/MobSensor.java | List<LivingEntity> entities = livingEntitiesMemory.get();
+# 1231-Remove-stream-in-TemptingSensor
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/sensing/TemptingSensor.java | players.sort(Comparator.comparingDouble(body::distanceToSqr)); // Leaf - Remove stream in TemptingSensor
 # 1232-Remove-stream-in-CraftWorld-spawnParticle
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | if (sender != null && !player.getBukkitEntity().canSee(sender.getBukkitEntity())) continue; // CraftBukkit // Leaf - Remove stream in CraftWorld#spawnParticle - diff on change
 # 1234-Replace-criterion-map-with-optimized-collection
 purpur-server/src/minecraft/java/net/minecraft/server/PlayerAdvancements.java | private final Map<CriterionTrigger<?>, Map<PlayerAdvancements.TriggerInstanceKey, ? extends CriterionTriggerInstance>> activeTriggers = new it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap<>(); // Leaf - Replace criterion map with optimized collection
+# 1235-Replace-brain-with-optimized-collection
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/Brain.java | .computeIfAbsent(pair.getFirst(), key -> new gg.hcfr.revival.perf.util.map.ActivityArrayMap<>((Set<BehaviorControl<? super E>>[]) EMPTY_SET_ARRAY)) // Leaf - Replace brain maps with optimized collection
 # 1247-optimize-attribute
 purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/attributes/AttributeMap.java | it.unimi.dsi.fastutil.objects.ReferenceArraySet<AttributeInstance> clone = it.unimi.dsi.fastutil.objects.ReferenceArraySet.ofUnchecked(attributesToUpdate.toArray(EMPTY_ATTRIBUTE_INSTANCE));
 # 1249-Optimize-nearby-alive-players-for-spawning
@@ -173,14 +233,26 @@ purpur-server/src/minecraft/java/net/minecraft/world/level/EntityGetter.java | f
 purpur-server/src/minecraft/java/net/minecraft/world/level/block/state/BlockBehaviour.java | this.largeCollisionShape = Arrays.stream(DIRECTION_AXIS_VALUES) // Leaf - Cache blockstate cache array
 # 1251-Optimize-Entity-distanceToSqr
 purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | return (float) Math.sqrt(gg.hcfr.revival.perf.util.LeafConstants.ENABLE_FMA ? Math.fma(dx, dx, Math.fma(dy, dy, dz * dz)) : dx * dx + dy * dy + dz * dz);
+# 1253-Cache-tile-entity-position
+purpur-server/src/minecraft/java/net/minecraft/world/level/chunk/LevelChunk.java | this.cachedPos = this.blockEntity.getBlockPos(); // Leaf - Cache tile entity position
 # 1255-Lithium-fast-util
 purpur-server/src/minecraft/java/net/minecraft/core/Direction.java | return VALUES[random.nextInt(VALUES.length)]; // Leaf - Lithium - fast util
+# 1256-Lithium-cached-iterate-outwards
+purpur-server/src/minecraft/java/net/minecraft/core/BlockPos.java | final it.unimi.dsi.fastutil.longs.LongList positions = reachX == 8 && reachY == 4 && reachZ == 8 ? HOGLIN_PIGLIN_CACHE : ITERATE_OUTWARDS_CACHE.getOrCompute(reachX, reachY, reachZ);
 # 1257-Use-faster-and-thread-safe-ban-list-date-format-pars
 purpur-server/src/minecraft/java/net/minecraft/server/players/BanListEntry.java | //public static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.ROOT); // Leaf - I assume no one will use this, if yes, why?
 # 1258-Cache-chunk-key
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder chunkHolder = this.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(pos.longKey()); // Leaf - Cache chunk key
+# 1260-Paper-PR-Fix-MC-117075-Block-Entities-Unload-Lag-Spi
+purpur-server/src/minecraft/java/net/minecraft/world/level/Level.java | ((gg.hcfr.revival.perf.util.list.BlockEntityTickersList) this.blockEntityTickers).markAsRemoved(tickerIndex); // Paper - Fix MC-117075; use removeAll // SparklyPaper - optimize block entity removals
+# 1261-Sepals-Rearrange-the-attackable-conditions
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/sensing/FrogAttackablesSensor.java | return Frog.canEat(mob) && mob.closerThan(body, 10.0) && Sensor.isEntityAttackable(level, body, mob) && !this.isUnreachableAttackTarget(body, mob); // Sepals - Rearrange the attackable conditions
+# 1263-SparklyPaper-Reset-dirty-flag-when-loading-maps-from
+purpur-server/src/minecraft/java/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java | this.setDirty(false); // SparklyPaper - reset dirty flag when loading maps from the disk (context for updates: this modification is at the end of the map "load" function)
 # 1264-Optimize-checking-nearby-players-for-spawning
 purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | final com.destroystokyo.paper.event.entity.PlayerNaturallySpawnCreaturesEvent event = player.playerNaturallySpawnedEvent;
+# 1265-Optimize-baby-villager-sensor
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/memory/NearestVisibleLivingEntities.java | return Iterables.filter(this.nearbyEntities, entity -> filter.test(entity) && this.lineOfSightTest.test(entity)); // Leaf - Optimize baby villager sensor - diff on change
 # 1267-Remove-iterators-from-Inventory
 purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Inventory.java | if (!itemStack.isEmpty() && ItemStack.isSameItemSameComponents(itemStack, searchStack)) {
 # 1268-optimize-mob-despawn
@@ -189,20 +261,40 @@ purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | p
 purpur-server/src/minecraft/java/net/minecraft/world/level/EntityGetter.java | for (int i = 0, size = players.size(); i < size; i++) {
 # 1270-Bulk-writes-to-writeLongArray-during-chunk-loading
 purpur-server/src/minecraft/java/net/minecraft/network/FriendlyByteBuf.java | writeFixedSizeLongArrayBulk(this, longs); // Leaf - Bulk writes to writeLongArray during chunk loading
+# 1271-Improve-sorting-in-SortedArraySet
+purpur-server/src/minecraft/java/net/minecraft/util/SortedArraySet.java | return isNaturalOrder ? naturalBinarySearch(t) : customBinarySearch(t); // Leaf - Improve sorting in SortedArraySet
 # 1272-Rewrite-ClientboundLightUpdatePacketData
 purpur-server/src/minecraft/java/net/minecraft/network/protocol/game/ClientboundLightUpdatePacketData.java | net.minecraft.world.level.lighting.LayerLightEventListener blockLayerListener = lightEngine.getLayerListener(LightLayer.BLOCK);
 # 1276-Paper-PR-Fix-cancelled-Projectile-Events-still-consu
 purpur-server/src/minecraft/java/net/minecraft/world/item/BowItem.java | if (!this.shoot(serverLevel, player, player.getUsedItemHand(), itemStack, new UnrealizedDrawResult(firedProjectiles, projectile), pow * 3.0F, (float) serverLevel.purpurConfig.bowProjectileOffset, pow == 1.0F, null, pow)) return false; // Paper - Pass draw strength // Purpur - Projectile offset config // Paper PR - prevent item consumption for cancelled events
+# 1277-Optimize-SetLookAndInteract-and-NearestVisibleLiving
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/behavior/SetLookAndInteract.java | .findClosest(e -> e.is(type) && e.distanceToSqr(body) <= interactionRangeSqr);
+# 1278-rewrite-InsideBrownianWalk
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/behavior/InsideBrownianWalk.java | BlockPos[] poses = gg.hcfr.revival.perf.util.BlockAreaUtils.getBlocksBetween(
+# 1279-Use-BFS-on-getSlopeDistance
+purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | public net.minecraft.world.level.material.FlowingFluid.SlopeDistanceNodeDeque slopeDistanceCacheQueue = new net.minecraft.world.level.material.FlowingFluid.SlopeDistanceNodeDeque();
 # 1280-Paper-PR-Throttle-failed-spawn-attempts
 purpur-server/src/minecraft/java/net/minecraft/world/level/chunk/ChunkAccess.java | public final long[] failedSpawnAttempts = new long[net.minecraft.server.level.ServerPlayer.MOBCATEGORY_TOTAL_ENUMS]; // Paper PR - throttle failed spawn attempts
+# 1281-Improve-BlockEntity-ticking-isRemoved-check
+purpur-server/src/minecraft/java/net/minecraft/world/level/chunk/LevelChunk.java | private @Nullable BlockEntity blockEntityReference = null; // Leaf - Improve BlockEntity ticking isRemoved check
+# 1283-Optimize-ContextMap.create
+purpur-server/src/minecraft/java/net/minecraft/util/context/ContextMap.java | throw new IllegalArgumentException("Missing required parameters: " + missingRequired);
+# 1284-Use-direct-iteration-on-Sensing.tick
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/sensing/Sensing.java | it.unimi.dsi.fastutil.ints.IntIterator iterator = expiringNow.iterator();
 # 1287-Optimize-ThreadedTicketLevelPropagator
 purpur-server/src/minecraft/java/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ThreadedTicketLevelPropagator.java | final Section section = sectionsArray[sectionIndex]; // Leaf - Optimize ThreadedTicketLevelPropagator
 # 1288-Optimise-MobEffectUtil-getDigSpeedAmplification
 purpur-server/src/minecraft/java/net/minecraft/world/effect/MobEffectUtil.java | MobEffectInstance conduitEffect = mob.getEffect(MobEffects.CONDUIT_POWER);
+# 1289-Optimise-chunkUnloads
+purpur-server/src/minecraft/java/ca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray.java | private static final ThreadLocal<ArrayDeque<byte[]>> WORKING_BYTES_POOL = ThreadLocal.withInitial(() -> new ArrayDeque<>(8)); // Leaf - Optimize chunkUnload - Limit pool size to avoid memory leaks
+# 1290-Optimize-BlockEntityType-isValid
+purpur-server/src/minecraft/java/net/minecraft/world/level/block/entity/BlockEntityType.java | return state.getBlock().blockEntityType == this; // Leaf - Optimize BlockEntityType#isValid - remove hash lookup
 # 1291-Paper-PR-Add-ticket-on-player-join-to-avoid-chunk-lo
 purpur-server/src/minecraft/java/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java | public static final TicketType PLAYER_JOIN           = ChunkSystemTicketType.create("chunk_system:player_join", (a, b) -> 0, 5 * 20, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION | TicketType.FLAG_KEEP_DIMENSION_ACTIVE); // Paper PR - Add ticket on player join to avoid chunk load-unload-load cycle
 # 1292-Sakura-Optimise-check-inside-blocks-and-traverse-blo
 purpur-server/src/minecraft/java/net/minecraft/world/level/BlockGetter.java | for (BlockPos blockPos : gg.hcfr.revival.perf.util.list.SimpleBlockPosIterator.iterable(aabbAtTarget.move(travel.scale(-1.0)))) { // Leaf - Sakura - optimise check inside blocks
+# 1293-Sakura-copy-EntityList-implementation-to-BasicEntity
+purpur-server/src/minecraft/java/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java | return this.entityToIndex != null && this.entityToIndex.containsKey(entity.getId()); // Sakura - use methods from EntityList
 # 1296-Optimize-BlockEntities-tickersInLevel
 purpur-server/src/minecraft/java/net/minecraft/world/level/chunk/LevelChunk.java | private final Map<BlockPos, LevelChunk.RebindableTickingBlockEntityWrapper> tickersInLevel = gg.hcfr.revival.perf.Perf.optimizeBlockEntities ? new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<>() : new HashMap<>(); // Leaf - Optimise BlockEntities tickersInLevel
 # 1299-Optimise-player-movement-checks
@@ -213,10 +305,14 @@ purpur-server/src/minecraft/java/net/minecraft/server/dedicated/DedicatedServer.
 purpur-server/src/minecraft/java/net/minecraft/network/syncher/SynchedEntityData.java | ArrayList<SynchedEntityData.DataValue<?>> result = new ArrayList<>(count);
 # 1303-Cache-block-state-tags
 purpur-server/src/minecraft/java/net/minecraft/world/entity/vehicle/DismountHelper.java | return ((blockState.tagFlag & (gg.hcfr.revival.perf.util.BlockMasks.TRAP_DOOR_CL_OPEN | gg.hcfr.revival.perf.util.BlockMasks.CLIMBABLE_TAG)) == 0) // Leaf - Cache block state tags
+# 1304-optimize-getEntityStatus
+purpur-server/src/minecraft/java/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java | final FullChunkStatus entityStatus = ((ChunkSystemEntity) entity).moonrise$getChunkStatus();
 # 1306-optimise-ChunkGenerator-getMobsAt
 purpur-server/src/minecraft/java/net/minecraft/world/level/chunk/ChunkGenerator.java | structure, structureManager.level.getChunk(ChunkPos.getX(key), ChunkPos.getZ(key), ChunkStatus.STRUCTURE_STARTS)
 # 1308-optimize-mob-spawning
 purpur-server/src/minecraft/java/net/minecraft/world/level/NaturalSpawner.java | return spawnCategoryForPosition(mobCategory, level, chunk, start, extraTest, spawnCallback, maxSpawns, trackEntity, generator); // Paper - Optional per player mob spawns // Paper PR - throttle failed spawn attempts // Leaf - optimize mob spawning
+# 1309-optimize-structure-map
+purpur-server/src/minecraft/java/net/minecraft/world/level/chunk/ChunkAccess.java | private final Map<Structure, StructureStart> structureStarts = new it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap<>(); // Leaf - optimize structure map
 # 1310-throttle-mob-spawning
 purpur-server/src/minecraft/java/net/minecraft/world/level/NaturalSpawner.java | long failedAttempt = gg.hcfr.revival.perf.Perf.throttleMinFailed[mobCategory.ordinal()];
 # 1315-optimize-random-tick
@@ -225,20 +321,38 @@ purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | p
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerChunkCache.java | Util.shuffle(spawningChunks, this.level.getRandom()); // Paper - Optional per player mob spawns; do not need this when per-player is enabled
 # 1322-Optimise-getEntities
 purpur-server/src/minecraft/java/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java | if (entityBB.maxX <= boxMinX || entityBB.minX >= boxMaxX || entityBB.maxY <= boxMinY || entityBB.minY >= boxMaxY || entityBB.maxZ <= boxMinZ || entityBB.minZ >= boxMaxZ) {
+# 1323-Re-route-SetClosestHomeAsWalkTarget-s-poi-finding-to
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/behavior/SetClosestHomeAsWalkTarget.java | ca.spottedleaf.moonrise.patches.poi_lookup.PoiAccess.findAnyPoiPositions(poiManager, p -> p.is(PoiTypeIds.HOME), cacheTest, body.blockPosition(), AcquirePoi.SCAN_RANGE, PoiManager.Occupancy.ANY, false, Integer.MAX_VALUE, pois);
 # 1324-optimize-checkInsideBlocks-calls
 purpur-server/src/minecraft/java/net/minecraft/world/entity/InsideBlockEffectApplier.java | private final it.unimi.dsi.fastutil.objects.ObjectArrayList<Consumer<Entity>> finalEffects = new it.unimi.dsi.fastutil.objects.ObjectArrayList<>();
+# 1326-Skip-BlockPhysicsEvent-if-no-listeners
+purpur-server/src/minecraft/java/net/minecraft/world/level/redstone/NeighborUpdater.java | if (((net.minecraft.server.level.ServerLevel) level).hasPhysicsEvent) { // Leaf - Skip BlockPhysicsEvent if no listeners
 # 1327-Lithium-equipment-tracking
 purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | TypedInstance<EntityType<?>>, ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity, ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerEntity, net.caffeinemc.mods.lithium.common.world.in_world_tracking.MaybeInLevelObject { // Paper - rewrite chunk system // Paper - optimise entity tracker // Leaf - Lithium - equipment tracking
+# 1329-Paper-PR-Optimise-temptation-lookups
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/sensing/SensorType.java | public static final SensorType<TemptingSensor> ARMADILLO_TEMPTATIONS = register("armadillo_temptations", () -> new TemptingSensor(io.papermc.paper.entity.temptation.GlobalTemptationLookup.ARMADILLO_TEMPTATIONS)); // Paper - optimise temptation lookups
+# 1330-Paper-PR-Optimise-temptation-lookups-changes
+purpur-server/src/minecraft/java/net/minecraft/world/entity/animal/cow/AbstractCow.java | this.goalSelector.addGoal(3, new TemptGoal(this, 1.25, level().purpurConfig.cowFeedMushrooms > 0 ? io.papermc.paper.entity.temptation.GlobalTemptationLookup.COW_FOOD_MUSHROOM : io.papermc.paper.entity.temptation.GlobalTemptationLookup.COW_FOOD, false)); // Purpur - Cows eat mushrooms // Paper - optimise temptation lookups // Leaf - Paper PR: Optimise temptation lookups changes
+# 1332-Lithium-combined-heightmap-update
+purpur-server/src/minecraft/java/net/minecraft/world/level/chunk/LevelChunk.java | net.caffeinemc.mods.lithium.common.world.chunk.heightmap.CombinedHeightmapUpdate.updateHeightmaps(heightmap0, heightmap1, heightmap2, heightmap3, this, localX, y, localZ, state);
+# 1333-Skip-PreCreatureSpawnEvent-if-no-listeners
+purpur-server/src/minecraft/java/net/minecraft/world/level/NaturalSpawner.java | if (com.destroystokyo.paper.event.entity.PreCreatureSpawnEvent.getHandlerList().getRegisteredListeners().length != 0) {
+# 1334-optimize-goal-selector
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/goal/GoalSelector.java | private final gg.hcfr.revival.perf.util.map.BinaryGoalSet leaf$availableGoals = new gg.hcfr.revival.perf.util.map.BinaryGoalSet(); // Leaf - optimize goal selector
 # 1335-thread-unsafe-chunk-map
 purpur-server/src/minecraft/java/net/minecraft/world/level/Level.java | LevelChunk chunk = ((ServerLevel) this).getChunkSource().fullChunksNonSync.get(ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkKey(x >> 4, z >> 4));
 # 1336-optimize-SimpleBitStorage-object-layout
 purpur-server/src/minecraft/java/net/minecraft/util/SimpleBitStorage.java | return (int)(bitIndex * Integer.toUnsignedLong(this.divideMul) + Integer.toUnsignedLong(this.divideAdd) >> 32 >> this.divideShift); // Paper - Perf: Optimize SimpleBitStorage // Leaf - optimize SimpleBitStorage object layout
 # 1337-optimize-get-chunk
 purpur-server/src/minecraft/java/net/minecraft/world/level/Level.java | ChunkAccess chunk = this.getChunk(x >> 4, z >> 4, ChunkStatus.FULL, true); // Paper - manually inline to reduce hops and avoid unnecessary null check to reduce total byte code size, this should never return null and if it does we will see it the next line but the real stack trace will matter in the chunk engine
+# 1338-remove-shouldTickBlocksAt-check
+purpur-server/src/minecraft/java/net/minecraft/world/level/Level.java | } else if (tickBlockEntities /*&& this.shouldTickBlocksAt(ticker.getPos())*/) { // Leaf - remove shouldTickBlocksAt check - duplicate at BoundTickingBlockEntity#tick
 # 1339-optimize-PalettedContainer-get
 purpur-server/src/minecraft/java/net/minecraft/world/level/chunk/PalettedContainer.java | final PalettedContainer.Data<T> data = (PalettedContainer.Data<T>) DATA_HANDLE.getAcquire(this); // Leaf - optimize PalettedContainer#get
 # 1340-optimize-LevelChunk-getBlockStateFinal
 purpur-server/src/minecraft/java/net/minecraft/world/level/chunk/LevelChunk.java | return section.getStates().get((y & 15) << 8 | (z & 15) << 4 | x & 15);
+# 1341-Pluto-don-t-load-chunks-to-spread-grass
+purpur-server/src/minecraft/java/net/minecraft/world/level/block/SpreadingSnowyBlock.java | org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockSpreadEvent(level, pos, testPos, defaultBlockState.setValue(SNOWY, isSnowySetting(access.getBlockStateFinal(x, y + 1, z))), Block.UPDATE_ALL); // CraftBukkit
 # 1342-optimize-fluid-state-access
 purpur-server/src/minecraft/java/net/minecraft/world/level/Level.java | LevelChunk chunkAt = ((ServerLevel) this).getChunkSource().fullChunksNonSync.get(ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkKey(x >> 4, z >> 4));
 # 1343-optimize-applyMovementEmissionAndPlaySound
@@ -251,10 +365,18 @@ purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | if (th
 purpur-server/src/minecraft/java/net/minecraft/world/level/block/state/BlockBehaviour.java | case net.minecraft.world.level.block.ScaffoldingBlock ignore -> {}
 # 1347-cache-collision-list
 purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | final Vec3 collided = ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.performCollisions(movement, currentBox, entityCollisionCache.potentialCollisionsVoxel(), entityCollisionCache.potentialCollisionsBB()); // Leaf - cache collision list
+# 1348-fast-bit-radix-sort
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/sensing/NearestItemSensor.java | ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemLevel) level).moonrise$getEntityLookup().getEntities(ItemEntity.class, null, boundingBox, items, (ItemEntity itemEntity) -> itemEntity.distanceToSqr(x, y, z) < MAX_DIST_SQ && body.wantsToPickUp(level, itemEntity.getItem())); // Paper - Perf: Move predicate into getEntities
 # 1349-optimize-tickEffects
 purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | if (!this.activeEffects.isEmpty()) { // Leaf - optimize tickEffects
+# 1350-Pluto-Expose-Direction-Plane-s-faces
+purpur-server/src/minecraft/java/net/minecraft/world/level/levelgen/feature/MultifaceGrowthFeature.java | validDirections.addElements(validDirections.size(), Direction.Plane.HORIZONTAL.faces); // Pluto - Expose Direction$Plane's faces
+# 1351-Pluto-reduce-allocation
+purpur-server/src/minecraft/java/alternate/current/wire/WireHandler.java | updateOrder = UPDATE_ORDERS[level.paperConfig().misc.alternateCurrentUpdateOrder.ordinal()]; // Pluto - reduce allocation
 # 1352-Only-update-frozen-ticks-if-changed
 purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | if (!this.freezeLocked) { // Paper - Freeze Tick Lock API
+# 1354-optimize-canHoldAnyFluid
+purpur-server/src/minecraft/java/net/minecraft/world/level/material/FlowingFluid.java | return (state.tagFlag & gg.hcfr.revival.perf.util.BlockMasks.CAN_HOLD_ANY_FLUID) != 0 && canHoldSpecificFluid(level, pos, state, newFluid); // Leaf - optimize canHoldAnyFluid
 # 1356-optimize-collidedAlongVector
 purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | return aabb != null ? boundingBoxAtFrom.collidedAlongVector(travelVector, aabb) : boundingBoxAtFrom.collidedAlongVector(travelVector, aabbs.toAabbs());
 # 1357-Rewrite-entity-despawn-time
@@ -263,6 +385,8 @@ purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | privat
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | private @Nullable WorldBorder worldBorder; // Leaf - Cache world border
 # 1359-Optimize-PatchedDataComponentMap-equals
 purpur-server/src/minecraft/java/net/minecraft/core/component/PatchedDataComponentMap.java | if (!(obj instanceof PatchedDataComponentMap otherMap)) return false;
+# 1364-Don-t-load-POI-for-competitor-scan
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/village/poi/PoiManager.java | return this.get(SectionPos.asLong(pos)).flatMap(section -> section.getType(pos));
 # 1366-reduce-enchantment-allocations
 purpur-server/src/minecraft/java/net/minecraft/world/item/enchantment/Enchantment.java | List<ConditionalEffect<DamageImmunity>> damageImmunityEffects = this.getEffects(EnchantmentEffectComponents.DAMAGE_IMMUNITY);
 # 1367-Reduce-AbstractContainerMenu-allocations
@@ -271,34 +395,62 @@ purpur-server/src/minecraft/java/net/minecraft/world/inventory/AbstractContainer
 purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | return this.isPushable() && this.collides != (!this.collidableExemptions.isEmpty() && this.collidableExemptions.contains(entity.getUUID())); // Leaf - Optimize map lookups with isEmpty check
 # 1371-Optimize-pushable-selector
 purpur-server/src/minecraft/java/net/minecraft/world/entity/EntitySelector.java | if (input.isSpectator() /*|| !pushedEntity.isPushable()*/ || !input.canCollideWithBukkit(entity) || !entity.canCollideWithBukkit(input)) { // CraftBukkit - collidable API // Paper - Climbing should not bypass cramming gamerule // Leaf - optimize pushable selector
+# 1372-Optimize-respawn-anchor-explosion
+purpur-server/src/minecraft/java/net/minecraft/world/level/block/RespawnAnchorBlock.java | FluidState fluidBelow = level.getFluidStateIfLoadedUnchecked(pos.getX(), pos.getY() - 1, pos.getZ()); // Leaf - Optimize respawn anchor explosion
+# 1373-Skip-VehicleEntityCollisionEvent-if-no-listeners
+purpur-server/src/minecraft/java/net/minecraft/world/entity/vehicle/boat/AbstractBoat.java | if (!this.isPassengerOfSameVehicle(entity) && org.bukkit.event.vehicle.VehicleEntityCollisionEvent.getHandlerList().getRegisteredListeners().length > 0) { // Leaf - Skip VehicleEntityCollisionEvent if no listeners
 # 1374-Cache-identifier-toString-and-hash
 purpur-server/src/minecraft/java/net/minecraft/resources/Identifier.java | hash = 31 * this.namespace.hashCode() + this.path.hashCode();
+# 1379-Skip-item-merge-checks-for-full-stacks
+purpur-server/src/minecraft/java/net/minecraft/world/entity/item/ItemEntity.java | private void tryToMerge(final ItemEntity other, final ItemStack thisItemStack, final ItemStack otherItemStack) {
 # 1381-Replace-entity-equipment-items-to-array
 purpur-server/src/minecraft/java/net/minecraft/world/entity/EntityEquipment.java | System.arraycopy(equipment.items, 0, this.items, 0, this.items.length); // Leaf - Replace entity equipment items to array
 # 1385-Reduce-debug-subscribers-overhead
 purpur-server/src/minecraft/java/net/minecraft/util/debug/ServerDebugSubscribers.java | if (gg.hcfr.revival.perf.util.LeafConstants.DISABLE_VANILLA_DEBUG_FEATURE || tickCount++ % 20 != 0) return; // Leaf - Reduce debug subscribers overhead
+# 1387-Optimize-getLeashHolder
+purpur-server/src/minecraft/java/net/minecraft/world/entity/Leashable.java | // Leaf - Optimize getLeashHolder - drop client-only delayed leash resolution (isClientSide() always false on a dedicated server)
 # 1388-reduce-computeSpeed-Vec3-allocations
 purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | this.lastKnownSpeed = this.position().equals(this.lastKnownPosition) ? Vec3.ZERO : this.position().subtract(this.lastKnownPosition); // Leaf - reduce computeSpeed Vec3 allocations
+# 1389-Cache-XP-orb-merge-parameters
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ExperienceOrb.java | for (ExperienceOrb orb : this.level().getEntities(EntityTypeTest.forClass(ExperienceOrb.class), this.getBoundingBox().inflate(0.5), orb -> orb != this && canMerge(orb, id, value, groupsPerArea))) {
 # 1390-Short-circuit-isOnFire-checks
 purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | return (this.remainingFireTicks > 0 /*|| isClientSide && this.getSharedFlag(FLAG_ONFIRE)*/) && !this.fireImmune();
 # 1391-optimize-ClientboundCommandsPacket-enumerateNodes
 purpur-server/src/minecraft/java/net/minecraft/network/protocol/game/ClientboundCommandsPacket.java | // Leaf start - optimize ClientboundCommandsPacket#enumerateNodes
 # 1393-Short-circuit-InventoryChangeTrigger-without-listene
 purpur-server/src/minecraft/java/net/minecraft/advancements/triggers/InventoryChangeTrigger.java | final ServerPlayer player, final Inventory inventory, final ItemStack changedItem, final int slotsFull, final int slotsEmpty, final int slotsOccupied, final java.util.Map<net.minecraft.server.PlayerAdvancements.TriggerInstanceKey, InventoryChangeTrigger.TriggerInstance> listeners
+# 1395-Optimize-PoiAccess-visited-section-tracking
+purpur-server/src/minecraft/java/ca/spottedleaf/moonrise/patches/poi_lookup/PoiAccess.java | final gg.hcfr.revival.perf.util.map.SectionVisitSet seen = new gg.hcfr.revival.perf.util.map.SectionVisitSet(
 # 1396-optimize-entity-activation
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | if (gg.hcfr.revival.perf.Perf.optimizeEntityActivation) { entityActivation.activateEntities(this); } else { io.papermc.paper.entity.activation.ActivationRange.activateEntities(this); } // Paper - EAR // Leaf - optimize entity activation
 # 1397-Leaves-Fork-cache-item-max-stack-size
 purpur-server/src/minecraft/java/net/minecraft/core/component/PatchedDataComponentMap.java | private void detectMaxStackSizeChange(final @Nullable DataComponentType<?> changedType) {
+# 1398-Replace-ServerClockManager-map-with-optimized-collec
+purpur-server/src/minecraft/java/net/minecraft/world/clock/ServerClockManager.java | private final Map<Holder<WorldClock>, ServerClockManager.ServerClockInstance> clocks = new it.unimi.dsi.fastutil.objects.Object2ReferenceLinkedOpenHashMap<>(); // Leaf - Replace ServerClockManager map with optimized collection
 # 1399-Avoid-registry-access-lookup-on-every-random-tick
 purpur-server/src/minecraft/java/net/minecraft/world/level/block/SpreadingSnowyBlock.java | Registry<Block> blocks = net.minecraft.core.registries.BuiltInRegistries.BLOCK; // Leaf - avoid registry access lookup on every random tick
+# 1400-Skip-firing-GenericGameEvent-if-no-listeners
+purpur-server/src/minecraft/java/net/minecraft/world/level/gameevent/GameEventDispatcher.java | if (org.bukkit.event.world.GenericGameEvent.getHandlerList().getRegisteredListeners().length != 0) { // Leaf - Skip firing GenericGameEvent if no listeners
 # 1401-Limit-pushable-entity-queries
 purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | private void forEachNearbyPushableEntity(final Entity entity, final AABB box, final Predicate<Entity> conditions, final net.minecraft.util.AbortableIterationConsumer<Entity> consumer) {
+# 1402-Lithium-Cache-retracting-piston-collision-shapes
+purpur-server/src/minecraft/java/net/minecraft/world/level/block/piston/PistonMovingBlockEntity.java | if (retractingSourcePiston && this.movedState.getValue(PistonBaseBlock.FACING) == this.direction && (extendedProgress == 0.0F || extendedProgress == 0.5F || extendedProgress == 1.0F)) {
+# 1403-Lithium-optimize-non-POI-block-searches
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/sensing/HoglinSpecificSensor.java | brain.setMemory(MemoryModuleType.NEAREST_REPELLENT, net.caffeinemc.mods.lithium.common.ai.non_poi_block_search.CommonBlockSearchesCheckAndCache.hasNoMatch(level, body, 8, 4, IS_VALID_REPELLENT_PREDICATE, true) ? Optional.empty() : this.findNearestRepellent(level, body)); // Leaf - Lithium - optimize non-POI block searches
 # 1405-reduce-PalettedContainer-lookup-in-collisions
 purpur-server/src/minecraft/java/ca/spottedleaf/moonrise/patches/collisions/CollisionUtil.java | final BlockState blockData = blocks.leaf$getFromData(blocksData, localBlockIndex); // Leaf - reduce PalettedContainer lookup in collisions
+# 1407-Lithium-Reduce-Brain-memories-lookup
+purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/Brain.java | public class Brain<E extends LivingEntity> implements net.caffeinemc.mods.lithium.common.ai.brain.memories.MemoryModificationCounter { // Leaf - Lithium - Reduce Brain memories lookup
+# 1408-Optimize-SpreadingSnowyBlock-light-retrieval
+purpur-server/src/minecraft/java/ca/spottedleaf/moonrise/patches/starlight/light/StarLightInterface.java | public boolean isRawBrightnessAtLeast(final BlockPos pos, final int ambientDarkness, final int threshold, final ChunkAccess chunk) {
 # 1410-Optimize-chunk-packet-construction
 purpur-server/src/minecraft/java/net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData.java | net.minecraft.network.protocol.Packet<ClientGamePacketListener> packet = blockEntity.getUpdatePacket(); // Leaf - Optimize chunk packet construction
+# 1109-Simpler-ShapelessRecipe-comparison-for-vanilla
+paper-server/src/main/java/org/bukkit/craftbukkit/inventory/CraftShapelessRecipe.java | true // Gale - Airplane - simpler ShapelessRecipe comparison for vanilla
 # 1115-Reduce-array-allocations
 paper-server/src/main/java/org/bukkit/craftbukkit/inventory/CraftEntityEquipment.java | for (net.minecraft.world.entity.EquipmentSlot slot : net.minecraft.world.entity.EquipmentSlot.VALUES_ARRAY) { // Gale - JettPack - reduce array allocations
+# 1116-CraftBukkit-UUID-to-world-map
+paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java | private final it.unimi.dsi.fastutil.objects.Object2ObjectMap<UUID, World> worldsByUUID = new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<>(); // Gale - MultiPaper - CraftBukkit UUID to world map
 # 1122-Pre-compute-VarLong-sizes
 paper-server/src/test/java/net/minecraft/network/VarIntLongTest.java | Assertions.assertEquals(originalSize, size, "Optimized size (" + size + ") is not equal to original size (" + originalSize + ") for test case value " + value + " (binary: " + padStringWithLeadingZeros(Integer.toBinaryString(value), 32) + ")");
 # 1123-Optimize-VarInt-write-and-VarLong-write
@@ -307,10 +459,16 @@ paper-server/src/test/java/net/minecraft/network/VarIntLongTest.java | Assertion
 paper-server/src/main/java/io/papermc/paper/plugin/manager/PaperEventManager.java | RegisteredListener[] listeners = event.getHandlers().getRegisteredListeners();
 # 1131-SparklyPaper-Optimize-canSee-checks
 paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java | return this.equals(entity) || entity.isVisibleByDefault() ^ (!invertedVisibilityEntities.isEmpty() && this.invertedVisibilityEntities.containsKey(entity.getUniqueId())); // SPIGOT-7312: Can always see self // SparklyPaper - optimize canSee checks
+# 1137-Replace-world-map-with-optimized-collection
+paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java | private final Map<String, World> worlds = new it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap<>(); // Leaf - Replace world map with optimized collection
+# 1138-Cache-CraftEntityType-minecraftToBukkit-convert
+paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftEntityType.java | private static final java.util.Map<net.minecraft.world.entity.EntityType<?>, EntityType> MINECRAFT_TO_BUKKIT_KEY_CACHE = new java.util.concurrent.ConcurrentHashMap<>(); // Leaf - Cache CraftEntityType#minecraftToBukkit convert
 # 1141-Faster-CraftServer-getworlds-list-creation
 paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java | return new it.unimi.dsi.fastutil.objects.ObjectArrayList<World>(this.worlds.values()); // Leaf - Faster CraftServer#getWorlds list creation
 # 1142-Cache-chunk-key
 paper-server/src/main/java/ca/spottedleaf/moonrise/common/util/CoordinateUtils.java | return ((long)pos.z() << 32) | (pos.x() & 0xFFFFFFFFL); // Leaf - Cache chunk key - diff on change
+# 1144-Paper-PR-Fix-MC-117075-Block-Entities-Unload-Lag-Spi
+paper-server/src/test/java/net/minecraft/world/level/BlockEntityTickersListTest.java | @gg.hcfr.revival.RevivalTest // Leaf - Fix MC-117075: Block Entities Unload Lag Spike - our test tag in place of LeafTest
 # 1147-Paper-PR-Throttle-failed-spawn-attempts
 paper-server/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java | public Reference2IntMap<MobCategory> throttledTicksPerSpawn = Util.make(new Reference2IntOpenHashMap<>(NaturalSpawner.SPAWNING_CATEGORIES.length), map -> Arrays.stream(NaturalSpawner.SPAWNING_CATEGORIES).forEach(mobCategory -> map.put(mobCategory, -1)));
 # 1149-Optimise-player-movement-checks

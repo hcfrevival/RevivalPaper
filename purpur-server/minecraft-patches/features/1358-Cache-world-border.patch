@@ -18,7 +18,7 @@ prominent legal notice accompanying the corresponding source:
 Original patch by HaHaWTH <102713261+HaHaWTH@users.noreply.github.com>
 
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index c101639e09dc2115516bc72557fa4ac139a2868a..8f5355d8772d2dd8611557a43f1c908e2b922de6 100644
+index 6b6149246a807aab47b95190e61f019dca92dc99..ec20fb8455ca292c8c7a9635d74ad2ef4d93a906 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -240,6 +240,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -29,7 +29,7 @@ index c101639e09dc2115516bc72557fa4ac139a2868a..8f5355d8772d2dd8611557a43f1c908e
  
      @Override
      public @Nullable LevelChunk getChunkIfLoaded(int x, int z) {
-@@ -2653,8 +2654,14 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -2659,8 +2660,14 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
  
      @Override
      public WorldBorder getWorldBorder() {

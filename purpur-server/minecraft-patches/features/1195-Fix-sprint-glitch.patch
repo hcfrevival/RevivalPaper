@@ -5,10 +5,10 @@ Subject: [PATCH] Fix sprint glitch
 
 
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 6eb7bfad9051729657e4e4ff8eec6e52fbe85f2d..8b6914c7e3358bf9af27dadb6084961080611930 100644
+index 2c78bbc7a9299cfaa8aaae910697c79d5bc565a3..df69891ac4247edbb66165c4ee36338071640585 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -1456,7 +1456,8 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -1459,7 +1459,8 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
                  player.setRealHealth(health);
              }
  

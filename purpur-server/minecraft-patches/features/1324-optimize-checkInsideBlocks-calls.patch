@@ -11,10 +11,10 @@ Subject: [PATCH] optimize checkInsideBlocks calls
 License: LGPL-3.0-only (https://www.gnu.org/licenses/lgpl-3.0.html)
 
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index ba4340737c2afa8c3face7019099c7a105bd6f33..7ae82a346e44ebafa3a4e6df8aa60568bf8a33c8 100644
+index ddd377e6a1bd86785b799828a5208ed4f3503274..8a22cfbff9809c4212b6daba996c0eb801dfd334 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -1889,7 +1889,11 @@ public abstract class Entity
+@@ -1903,7 +1903,11 @@ public abstract class Entity
          final LongSet visitedBlocks,
          final int maxMovementIterations
      ) {
@@ -27,7 +27,7 @@ index ba4340737c2afa8c3face7019099c7a105bd6f33..7ae82a346e44ebafa3a4e6df8aa60568
          boolean movedFar = from.distanceToSqr(to) > Mth.square(0.9999900000002526);
          boolean debugEntityBlockIntersections = this.level instanceof ServerLevel serverLevel
              && serverLevel.getServer().debugSubscribers().hasAnySubscriberFor(DebugSubscriptions.ENTITY_BLOCK_INTERSECTIONS);
-@@ -1908,25 +1912,42 @@ public abstract class Entity
+@@ -1922,25 +1926,42 @@ public abstract class Entity
                  }
  
                  iterations.set(iteration);
@@ -76,7 +76,7 @@ index ba4340737c2afa8c3face7019099c7a105bd6f33..7ae82a346e44ebafa3a4e6df8aa60568
                                  BooleanSupplier centerPassedThroughBlock = () -> intersectShape.clip(from, to, blockIntersection) != null;
                                  this.onInsideBlock(state, centerPassedThroughBlock);
                              } catch (Throwable t) {
-@@ -1942,11 +1963,11 @@ public abstract class Entity
+@@ -1956,11 +1977,11 @@ public abstract class Entity
                          if (insideFluid) {
                              effectCollector.advanceStep(iteration, blockIntersection); // Paper - track position inside effect was triggered on
                              this.fluidInteraction.visitedFluidDuringMovement(fluidState.getType());
@@ -90,7 +90,7 @@ index ba4340737c2afa8c3face7019099c7a105bd6f33..7ae82a346e44ebafa3a4e6df8aa60568
                          }
  
                          return true;
-@@ -1958,6 +1979,7 @@ public abstract class Entity
+@@ -1972,6 +1993,7 @@ public abstract class Entity
          );
          return iterations.get() + 1;
      }

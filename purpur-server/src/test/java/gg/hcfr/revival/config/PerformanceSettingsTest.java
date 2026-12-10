@@ -37,6 +37,45 @@ class PerformanceSettingsTest {
         }
         assertEquals(8, saved.getInt("performance.throttle-mob-spawning.water_ambient.min-failed"));
         assertEquals(25.0, saved.getDouble("performance.throttle-mob-spawning.water_ambient.spawn-chance"));
+        // Gale's intervals default to what vanilla does, and are written back with those values
+        assertEquals(PerformanceSettings.Intervals.VANILLA, settings.intervals());
+        assertTrue(settings.intervals().changed().isEmpty(), settings.intervals().changed().toString());
+        assertEquals(1, saved.getInt("performance.reduced-intervals.check-stuck-in-wall"));
+        assertEquals(-1, saved.getInt("performance.max-projectile-chunk-loads.per-projectile.max"));
+        assertTrue(saved.getBoolean("performance.load-chunks-to-spawn-phantoms"));
+    }
+
+    @Test
+    void readsGaleIntervals() throws InvalidConfigurationException {
+        try {
+            final PerformanceSettings settings = PerformanceSettings.read(reader("""
+                performance:
+                  reduced-intervals:
+                    check-stuck-in-wall: 10
+                    villager-item-repickup: 100
+                    update-entity-line-of-sight: 4
+                    increase-time-statistics: 0
+                  max-projectile-chunk-loads:
+                    per-tick: 10
+                    per-projectile:
+                      max: 10
+                      reset-movement-after-reach-limit: true
+                  load-chunks-to-spawn-phantoms: false
+                """));
+            assertEquals(new PerformanceSettings.Intervals(10, 100, 4, 0, 10, 10, true, false, false), settings.intervals());
+            assertEquals(8, settings.intervals().changed().size(), settings.intervals().changed().toString());
+            assertFalse(settings.intervals().changed().containsKey("max-projectile-chunk-loads.per-projectile.remove-from-world-after-reach-limit"));
+            Perf.apply(settings);
+            assertEquals(10, Perf.checkStuckInWallInterval);
+            assertEquals(4, Perf.updateEntityLineOfSightInterval);
+            assertEquals(1, Perf.increaseTimeStatisticsInterval); // a player's tick divides by it, so never below 1
+            assertEquals(10, Perf.projectileChunkLoadsPerProjectile);
+            assertFalse(Perf.loadChunksToSpawnPhantoms);
+        } finally {
+            Perf.apply(RevivalSettings.DEFAULTS.performance());
+        }
+        assertEquals(1, Perf.checkStuckInWallInterval);
+        assertTrue(Perf.loadChunksToSpawnPhantoms);
     }
 
     @Test

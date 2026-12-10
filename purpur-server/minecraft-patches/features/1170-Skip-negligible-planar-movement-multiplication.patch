@@ -7,10 +7,10 @@ License: GPL-3.0-only (https://www.gnu.org/licenses/gpl-3.0.html)
 Gale - https://galemc.org
 
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 64dd58a58204ed0111d464d9fc5007f318228d2e..83c106ff1b477cc19c7ee8b3cbf469ccf279ba40 100644
+index 583bd76ae9e606b704431b50f3dbfe61d1f594ff..d42650eb8520b2945cee1a25a358e4be44d16df7 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -1308,8 +1308,15 @@ public abstract class Entity
+@@ -1322,8 +1322,15 @@ public abstract class Entity
                  }
              }
  

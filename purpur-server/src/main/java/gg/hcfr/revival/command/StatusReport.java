@@ -86,7 +86,7 @@ final class StatusReport {
                     case COMBAT -> combat(lines, settings, runtime);
                     case OBFUSCATOR -> obfuscator(lines, settings, runtime);
                     case GATE -> gate(lines, settings.perceptionGate(), runtime.gate());
-                    case PERFORMANCE -> performance(lines, gg.hcfr.revival.perf.Perf.applied().switches(), !settings.performance().equals(gg.hcfr.revival.perf.Perf.applied()));
+                    case PERFORMANCE -> performance(lines, gg.hcfr.revival.perf.Perf.applied().switches(), gg.hcfr.revival.perf.Perf.applied().intervals().changed(), !settings.performance().equals(gg.hcfr.revival.perf.Perf.applied()));
                 }
             }
         }
@@ -322,14 +322,17 @@ final class StatusReport {
         }
     }
 
-    /** The switches the server started with, and whether revival.yml has since been changed to something else. */
-    static void performance(final List<Line> lines, final Map<String, Boolean> running, final boolean fileDiffers) {
+    /** The switches and intervals the server started with, and whether revival.yml has since been changed to something else. */
+    static void performance(final List<Line> lines, final Map<String, Boolean> running, final Map<String, Object> intervals, final boolean fileDiffers) {
         lines.add(heading("Performance"));
         final List<String> on = new ArrayList<>();
         final List<String> off = new ArrayList<>();
         running.forEach((key, enabled) -> (enabled ? on : off).add(key));
         lines.add(line("On: " + (on.isEmpty() ? "none" : String.join(", ", on))));
         lines.add(line("Off: " + (off.isEmpty() ? "none" : String.join(", ", off))));
+        final List<String> changed = new ArrayList<>();
+        intervals.forEach((key, value) -> changed.add(key + " " + value));
+        lines.add(line("Intervals and limits: " + (changed.isEmpty() ? "vanilla's" : String.join(", ", changed))));
         if (fileDiffers) {
             lines.add(line("revival.yml now differs from this. The section is only read at startup, so restart to apply it."));
         }
