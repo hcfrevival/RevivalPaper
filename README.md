@@ -317,7 +317,7 @@ and says so when the file no longer matches what is running, and `/revival statu
 | `throttle-mob-spawning.<category>.spawn-chance` | `25.0` | Percentage of attempts a throttled chunk still makes. |
 | `optimize-random-tick` | `false` | Pick the blocks to random tick across all ticking chunks at once, weighted by how many tickable blocks each chunk has, instead of visiting every chunk section. The same number of random ticks on average, in a different order. |
 | `optimize-player-movement` | `false` | Skip the server's own edge back-off when it applies a move (the client has already done it for its own player), and skip area map updates while a player stays in the same chunk. |
-| `optimize-block-entities` | `false` | Keep each chunk's ticking block entities in a faster map, and count them without building a list. |
+| `optimize-block-entities` | `false` | Keep each chunk's ticking block entities in a faster map. `World#getTileEntityCount()` then returns the block entities that tick (furnaces, hoppers) rather than all of them (chests, signs), without walking the chunks. |
 
 Some of the ported code has no switch, as on Leaf: faster lookups that give the same result as Purpur's.
 [`docs/revival/leaf-ports.md`](docs/revival/leaf-ports.md) lists every Leaf patch, which ones are ported and why the

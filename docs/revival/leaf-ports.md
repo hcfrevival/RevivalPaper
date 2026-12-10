@@ -39,7 +39,7 @@ RevivalPaper did with it (issue #2). `scripts/revival/patches.py leaf-port <grou
 | 0009 | Reduce-projectile-chunk-loading | world | Setting: `max-projectile-chunk-loads` |
 | 0010 | Predict-Halloween | world |  |
 | 0011 | Move-random-tick-random | 1b |  |
-| 0012 | Optimize-random-calls-in-chunk-ticking | 1b | 26.4: the thunder chance comes from Paper's world config, not Spigot's |
+| 0012 | Optimize-random-calls-in-chunk-ticking | 1b | No switch: each chunk draws its next lightning strike time instead of rolling every tick (same average rate). 26.4: the thunder chance comes from Paper's world config, not Spigot's |
 | 0013 | Check-targeting-range-before-getting-visibility | world |  |
 | 0014 | Make-EntityCollisionContext-a-live-representation | player |  |
 | 0015 | Remove-lambda-from-ticking-guard | player |  |
@@ -409,7 +409,7 @@ RevivalPaper did with it (issue #2). `scripts/revival/patches.py leaf-port <grou
 | 0060 | Leaf-Test-Async-Executor | - | Tests and tooling |
 | 0061 | Use-optimized-collections-in-CB-classes | player |  |
 | 0062 | Create-tag-instance-for-pdc-view-only-when-necessary | player |  |
-| 0063 | Optimize-block-entities-count | 1b |  |
+| 0063 | Optimize-block-entities-count | 1b | With the switch on, `World#getTileEntityCount()` counts ticking block entities only |
 | 0064 | Forge-like-startup-world-migration | - | Gameplay or admin feature, not performance |
 | 0065 | cache-biome-zoom-seed | world |  |
 | 0066 | Fix-Pufferfish-and-Purpur-patches | - | Bug fix, not performance |
