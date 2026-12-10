@@ -21,7 +21,7 @@ track:
 // SYNC SOURCE END
 
 diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
-index 1c69acae0f6b6be77490720c9801cdbd532e9936..330d33686d3a8643a8264d7ac8c176d6e26545c6 100644
+index 84f0b82b1a8cbe810cf860a9221aa1dd2f25419d..3ed8453509f948a38699df4af5820da2ca104460 100644
 --- a/net/minecraft/server/level/ChunkMap.java
 +++ b/net/minecraft/server/level/ChunkMap.java
 @@ -134,7 +134,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP

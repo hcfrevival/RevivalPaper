@@ -20,8 +20,8 @@ import org.jspecify.annotations.Nullable;
  * entity tracker until a line clears; the tab list is untouched. Every other player keeps vanilla tracking, and
  * viewers in creative or spectator mode, or with {@link #BYPASS_PERMISSION}, always see everyone.
  * <p>
- * {@link #tick} runs in the target's own tick on its world thread and publishes the result; {@link #canSee} is the
- * tracker's read of it, safe on Leaf's async tracker threads.
+ * {@link #tick} runs in the target's own tick and publishes the result; {@link #canSee} is the entity tracker's read
+ * of it, later in the same server tick.
  */
 public final class PlayerObfuscator {
 
@@ -40,7 +40,7 @@ public final class PlayerObfuscator {
 
     /**
      * Whether the tracker may pair the viewer with this entity: a player the obfuscator withholds, or an entity the
-     * perception gate does ({@link GatedEntities}), is not. Any thread: a field read and at most one volatile read.
+     * perception gate does ({@link GatedEntities}), is not. A field read and at most one volatile read.
      */
     public static boolean canSee(final ServerPlayer viewer, final Entity tracked) {
         if (tracked instanceof final ServerPlayer target) {

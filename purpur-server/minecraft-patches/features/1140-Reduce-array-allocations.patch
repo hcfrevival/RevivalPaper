@@ -150,10 +150,10 @@ index 746d6b2c5ada2407c56fefcd1f75ca167f8d35f5..2deb5d7dd5e0797b8efdb48e55c67fa2
          return ret;
      }
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 5a1165f443e8cd1cbf2f8274844731d2b94962bc..a8a8063cdfdc484c0583bcef8da380f2b0d75a4b 100644
+index ea045f810024082948df98ef2a159faf7c0b2c9d..fe2db5a8a5250cfbf0308b22da3c53c386415dcd 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1300,7 +1300,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1301,7 +1301,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                      this.getInventory().getNonEquipmentItems().set(i, net.minecraft.world.item.ItemStack.EMPTY);
                  }
              }

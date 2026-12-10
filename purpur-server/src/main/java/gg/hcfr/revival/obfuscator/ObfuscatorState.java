@@ -10,8 +10,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * One player's obfuscator state. As a target, which viewers it is withheld from: the mutable side is owned by the
- * player's tick thread, and the published sorted {@link #hidden} array is the only thing the entity tracker reads, on
- * any thread. As a viewer, its movement this tick, its bypass flag and its third-person camera points (clipped by the
+ * player's tick thread, and the published sorted {@link #hidden} array is the only thing the entity tracker reads.
+ * As a viewer, its movement this tick, its bypass flag and its third-person camera points (clipped by the
  * first target that needs them each tick), read and written by other targets on the same tick thread.
  */
 public final class ObfuscatorState {
@@ -45,7 +45,7 @@ public final class ObfuscatorState {
     /** As a target, its frozen-view state while frozen view is on. */
     FrozenView.@Nullable Target frozen;
 
-    /** Whether this player is currently withheld from the viewer. Any thread. */
+    /** Whether this player is currently withheld from the viewer. */
     public boolean hides(final int viewerId) {
         final int[] hidden = this.hidden;
         return hidden.length != 0 && Arrays.binarySearch(hidden, viewerId) >= 0;

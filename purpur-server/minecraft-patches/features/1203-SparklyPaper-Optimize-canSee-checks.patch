@@ -16,7 +16,7 @@ This seems stupid, but it does seem that it improves the performance a bit, and 
 We also create a "canSee" method tailored for "ChunkMap#updatePlayer()", a method without the equals check (the "updatePlayer()" already checks if the entity is the same entity) because the CraftPlayer's `equals()` check is a *bit* expensive compared to only checking the object's identity, and because the identity has already been check, we don't need to check it twice.
 
 diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
-index 330d33686d3a8643a8264d7ac8c176d6e26545c6..f6e3c73252e2f67d9554980766b746388b085428 100644
+index 3ed8453509f948a38699df4af5820da2ca104460..48a0bbb7345627d44a2d9b41e57df926b63a7107 100644
 --- a/net/minecraft/server/level/ChunkMap.java
 +++ b/net/minecraft/server/level/ChunkMap.java
 @@ -1419,7 +1419,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
