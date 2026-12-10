@@ -2676,9 +2676,10 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
 
     private void playerPathSetup() {
         final org.bukkit.World world = this.level.getWorld();
-        // Nothing else may walk into the fixtures below
+        // Nothing else may walk into the fixtures below. Every mob, not only monsters: a slime isn't one, and the ring's
+        // cows and villagers have wandered for a minute. One shove takes a cow off its plate or its fence
         this.level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SPAWN_MOBS, false, this.level);
-        world.getEntitiesByClass(org.bukkit.entity.Monster.class).stream().filter(monster -> !this.perfPiglins.contains(monster)).forEach(org.bukkit.entity.Entity::remove);
+        world.getEntitiesByClass(org.bukkit.entity.Mob.class).stream().filter(mob -> !this.perfPiglins.contains(mob)).forEach(org.bukkit.entity.Entity::remove);
         // An empty corner of the ticking area, opposite the cacti
         final Location corner = this.perfCentre.getBlock().getLocation().add(-30.5, 0.0, -30.5);
         // 0 and 1: two mobs standing in each other push apart (not from the very same spot: vanilla has no direction then)
@@ -2727,17 +2728,24 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             && tagged.getPersistentDataContainer().getKeys().equals(java.util.Set.of(key)), "an item's plugin data reads back, and an item without any reads as empty");
     }
 
+    /** For a miss: where the fixture cow is and what, other than the fixtures, is within 3 blocks of it. Empty when nothing is. */
+    private String pathNeighbours(final int cow) {
+        final org.bukkit.entity.Cow fixture = this.pathCows.get(cow);
+        final List<String> near = fixture.getNearbyEntities(3.0, 3.0, 3.0).stream().filter(entity -> !this.pathCows.contains(entity)).map(entity -> entity.getType().getKey().getKey()).toList();
+        return near.isEmpty() ? "" : " (cow at " + fixture.getLocation().toVector() + ", beside " + near + ")";
+    }
+
     private void playerPathChecks() {
         final List<net.minecraft.world.entity.LivingEntity> cows = this.pathCows.stream()
             .map(cow -> (net.minecraft.world.entity.LivingEntity) ((org.bukkit.craftbukkit.entity.CraftEntity) cow).getHandle()).toList();
         this.check(this.pathCows.stream().allMatch(org.bukkit.entity.Entity::isValid), "the six cows are alive");
         final double apart = this.pathCows.get(0).getLocation().distance(this.pathCows.get(1).getLocation());
         this.check(apart > 0.5, "two cows spawned 0.2 blocks apart pushed each other " + apart + " blocks apart");
-        this.check(((org.bukkit.block.data.Powerable) this.pathPlate.getBlockData()).isPowered(), "a cow on a pressure plate presses it");
+        this.check(((org.bukkit.block.data.Powerable) this.pathPlate.getBlockData()).isPowered(), "a cow on a pressure plate presses it" + this.pathNeighbours(2));
         this.check(cows.get(3).isInWater() && !cows.get(2).isInWater(), "a cow in a pool is in water, one on land is not");
         this.check(cows.get(4).onClimbable() && !cows.get(2).onClimbable(), "a cow in a ladder block is climbing, one on land is not");
         final BlockPos fence = ((org.bukkit.craftbukkit.block.CraftBlock) this.pathFence).getPosition();
-        this.check(cows.get(5).onGround() && cows.get(5).getOnPosLegacy().equals(fence), "a cow on a fence stands on the fence at " + fence + ": " + cows.get(5).getOnPosLegacy());
+        this.check(cows.get(5).onGround() && cows.get(5).getOnPosLegacy().equals(fence), "a cow on a fence stands on the fence at " + fence + ": " + cows.get(5).getOnPosLegacy() + this.pathNeighbours(5));
 
         final List<Packet<?>> since = this.attackerConnection.sent.subList(this.pathMark, this.attackerConnection.sent.size());
         final int piglin = this.perfPiglins.get(0).getEntityId();
