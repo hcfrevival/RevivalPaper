@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Mon, 12 Oct 2026 14:55:12 -0700
+Subject: [PATCH] Hit registration
+
+While a legacy weapon is held, a transient attack-speed modifier hides
+the cooldown, refreshed each tick and before each attack; an optional cap
+limits legacy attacks per tick. The logic lives in
+gg.hcfr.revival.combat; this patch only calls into it.
+
+diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
+index 8ff2b6a4b78a876ebaf4a610526341c543dc7eff..155f106a494e0737141f5f1a370536e130733cd8 100644
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -220,6 +220,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+     public final gg.hcfr.revival.combat.MotionShadow revivalMotionShadow = new gg.hcfr.revival.combat.MotionShadow(); // Revival - Consistent knockback
+     public final gg.hcfr.revival.combat.SprintLedger revivalSprintLedger = new gg.hcfr.revival.combat.SprintLedger(); // Revival - Sprint
+     public net.minecraft.world.entity.@org.jspecify.annotations.Nullable Entity revivalBaseKnockTarget; // Revival - Damage immunity
++    public final gg.hcfr.revival.combat.LegacyHitRegistration revivalHitRegistration = new gg.hcfr.revival.combat.LegacyHitRegistration(); // Revival - Hit registration
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_XZ = 32;
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_Y = 10;
+     private static final int FLY_STAT_RECORDING_SPEED = 25;
+@@ -784,6 +785,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+     @Override
+     public void tick() {
+         this.revivalMotionShadow.tick(this); // Revival - Consistent knockback
++        this.revivalHitRegistration.tick(this); // Revival - Hit registration
+         // CraftBukkit start
+         if (this.joining) {
+             this.joining = false;
+diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
+index b29267ae7f4da68f1d13c349dd65f979a8ffe3ab..12a10ccf829dcbfda82703d8e3fd8c6ba14ac081 100644
+--- a/net/minecraft/world/entity/player/Player.java
++++ b/net/minecraft/world/entity/player/Player.java
+@@ -1117,6 +1117,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+     }
+ 
+     public void attack(final Entity entity) {
++        if (this instanceof net.minecraft.server.level.ServerPlayer serverPlayer && !serverPlayer.revivalHitRegistration.beforeAttack(serverPlayer)) return; // Revival - Hit registration
+         // Paper start - PlayerAttackEntityEvent
+         boolean willAttack = !this.cannotAttack(entity); // Vanilla logic
+         io.papermc.paper.event.player.PrePlayerAttackEntityEvent playerAttackEntityEvent = new io.papermc.paper.event.player.PrePlayerAttackEntityEvent(
