@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * One gated entity's pairing state. The per-viewer flags are owned by the entity's world thread; the published sorted
- * arrays are the only thing the entity tracker reads, on any thread.
+ * arrays are the only thing the entity tracker reads.
  */
 public final class GatedEntity {
 
@@ -48,7 +48,7 @@ public final class GatedEntity {
         this.viewers.defaultReturnValue(ABSENT);
     }
 
-    /** Whether the tracker may pair the viewer with this entity. Any thread. */
+    /** Whether the tracker may pair the viewer with this entity. */
     public boolean pairs(final int viewerId) {
         if (this.open) {
             return true;
@@ -57,7 +57,7 @@ public final class GatedEntity {
         return paired.length != 0 && Arrays.binarySearch(paired, viewerId) >= 0;
     }
 
-    /** Whether the viewer's spawn packet may name the thrower. Any thread. */
+    /** Whether the viewer's spawn packet may name the thrower. */
     boolean showsOwner(final int viewerId) {
         if (this.open) {
             return true;

@@ -5,7 +5,7 @@ Subject: [PATCH] optimize attribute
 
 
 diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index 35d10ad68fc41798283ed2b54f2b08c6d19d06f7..c3502d5c03a4fe54c2c783237eb749b7d1341bbf 100644
+index 7ea3d1739f3734107ba095111a2b339bc1829532..5c6a2c1ca498acf96a7ee1574e6905c5b6867979 100644
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
 @@ -516,7 +516,7 @@ public class ServerEntity {

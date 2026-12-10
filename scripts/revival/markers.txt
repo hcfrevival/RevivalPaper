@@ -12,11 +12,6 @@ paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java | gg.hcfr.rev
 paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java | gg.hcfr.revival.config.RevivalConfig.registerCommands(); // Revival - RevivalPaper config
 paper-server/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java | || brandId.equals(BRAND_PURPUR_ID); // Revival - Rebrand
 
-# Patch 1099: state fields (temporary). The Java under gg.hcfr.revival reads these fields, so they are declared
-# before their hooks exist. Each keeps its mechanic's name; when that patch lands (#3) it takes its field with it.
-purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | public gg.hcfr.revival.obfuscator.@org.jspecify.annotations.Nullable GatedEntity revivalGate; // Revival - Gated entities
-purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | public final java.util.List<Entity> revivalGated = new java.util.ArrayList<>(); // Revival - Gated entities
-
 # Not ported yet (hcfrevival/RevivalPaper#3). Uncomment each line in the PR that lands its patch.
 purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | // Revival start - Legacy attack damage
 purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | gg.hcfr.revival.combat.LegacyAttack.canCriticalAttack(this, entity) : fullStrengthAttack && this.canCriticalAttack(entity); // Revival - Legacy attack damage
@@ -83,9 +78,11 @@ purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java |
 purpur-server/src/minecraft/java/net/minecraft/world/item/SplashPotionItem.java | gg.hcfr.revival.obfuscator.PerceptionGate.playSound(level, player, gg.hcfr.revival.obfuscator.PerceptionGate.THROWN_POTION, // Revival - Perception gate
 purpur-server/src/minecraft/java/net/minecraft/world/item/LingeringPotionItem.java | gg.hcfr.revival.obfuscator.PerceptionGate.playSound(level, player, gg.hcfr.revival.obfuscator.PerceptionGate.THROWN_POTION, // Revival - Perception gate
 purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.java | if (showEffects && !gg.hcfr.revival.obfuscator.PerceptionGate.splash(this, potion)) { // Paper - Fix potions splash events // Revival - Perception gate
-#purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | gg.hcfr.revival.obfuscator.GatedEntities.track(entity, this.revivalGated); // Revival - Gated entities
-#purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | gg.hcfr.revival.obfuscator.GatedEntities.tick(this.level, this.revivalGated); // Revival - Gated entities
-#purpur-server/src/minecraft/java/net/minecraft/server/level/ServerEntity.java | Packet<ClientGamePacketListener> packet = gg.hcfr.revival.obfuscator.GatedEntities.addPacket(this.entity, this.entity.getAddEntityPacket(this), player); // Revival - Gated entities
+purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | public gg.hcfr.revival.obfuscator.@org.jspecify.annotations.Nullable GatedEntity revivalGate; // Revival - Gated entities
+purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | public final java.util.List<Entity> revivalGated = new java.util.ArrayList<>(); // Revival - Gated entities
+purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | gg.hcfr.revival.obfuscator.GatedEntities.track(entity, this.revivalGated); // Revival - Gated entities
+purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | gg.hcfr.revival.obfuscator.GatedEntities.tick(this.level, this.revivalGated); // Revival - Gated entities
+purpur-server/src/minecraft/java/net/minecraft/server/level/ServerEntity.java | Packet<ClientGamePacketListener> packet = gg.hcfr.revival.obfuscator.GatedEntities.addPacket(this.entity, this.entity.getAddEntityPacket(this), player); // Revival - Gated entities
 #purpur-server/src/minecraft/java/net/minecraft/network/syncher/SynchedEntityData.java | if (gg.hcfr.revival.obfuscator.FrozenView.manages(this.entity, dataItem.accessor.id())) continue; // Revival - Frozen view
 #purpur-server/src/minecraft/java/net/minecraft/network/syncher/SynchedEntityData.java | if (result.isEmpty()) return null; // Revival - Frozen view
 #purpur-server/src/minecraft/java/net/minecraft/server/level/ServerEntity.java | // Revival start - Frozen view
