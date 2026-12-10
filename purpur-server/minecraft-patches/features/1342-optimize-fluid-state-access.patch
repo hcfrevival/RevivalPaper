@@ -5,10 +5,10 @@ Subject: [PATCH] optimize fluid state access
 
 
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index 3287f888149f47c41c2c8ff1743a5b3a2d40ce8d..45a0105c54582a22c4eab721dfdedf9f82edcb84 100644
+index 344a6ed9cd1bb641a82c4a29e91ea2c4a5c77dcf..02b5d74cdd44a4fb37ddeba2aaecac6b40c47611 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -1381,6 +1381,13 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -1383,6 +1383,13 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
          return chunk.getFluidState(pos);
      }
  

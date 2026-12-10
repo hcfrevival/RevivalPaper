@@ -221,10 +221,10 @@ index 73c75f69d7183014b395251058f27bbbb7a37a19..3f99a6e6a71e99b88e261225f6df6b03
      protected void checkAutoSpinAttack(final AABB old, final AABB current) {
          AABB minmax = old.minmax(current);
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index 45a0105c54582a22c4eab721dfdedf9f82edcb84..bb21c7b151a89b9db0f428220a8b66676ee4a1cc 100644
+index 02b5d74cdd44a4fb37ddeba2aaecac6b40c47611..32d17fa38741a1941998b7ae7f00ac281c3dda28 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -1852,6 +1852,28 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -1854,6 +1854,28 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
          // Paper end - rewrite chunk system
      }
  

@@ -2173,7 +2173,49 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         // The optimisations ported from Leaf have no switch, so both runs check what they touch
         this.after(1, "player path: setup", this::playerPathSetup);
         this.after(60, "player path", this::playerPathChecks);
+        // The entity tracker: what a player is told about an entity near them
+        this.after(1, "tracker: setup", () -> {
+            this.pathMark = this.attackerConnection.sent.size();
+            this.perfPiglins.get(0).setGlowing(true);
+            this.perfPiglins.get(0).setVelocity(new org.bukkit.util.Vector(0.0, 0.2, 0.0));
+        });
+        this.after(5, "tracker: data and motion", () -> {
+            final org.bukkit.entity.Entity piglin = this.perfPiglins.get(0);
+            final List<Packet<?>> since = this.sentSince(this.pathMark);
+            this.check(since.stream().anyMatch(packet -> packet instanceof final net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket data && data.id() == piglin.getEntityId()),
+                "the player is sent a piglin's glow");
+            this.check(since.stream().anyMatch(packet -> packet instanceof final ClientboundSetEntityMotionPacket motion && motion.id() == piglin.getEntityId()),
+                "the player is sent a piglin's new velocity");
+            // The vanish API; staff vanish hides players the same way
+            this.pathMark = this.attackerConnection.sent.size();
+            this.attacker.getBukkitEntity().hideEntity(this, piglin);
+        });
+        this.after(3, "tracker: hidden", () -> {
+            final org.bukkit.entity.Entity piglin = this.perfPiglins.get(0);
+            this.check(!this.attacker.getBukkitEntity().canSee(piglin) && this.sentSince(this.pathMark).stream()
+                .anyMatch(packet -> packet instanceof final ClientboundRemoveEntitiesPacket remove && remove.entityIds().contains(piglin.getEntityId())), "an entity hidden from the player is removed for them");
+            this.pathMark = this.attackerConnection.sent.size();
+            this.attacker.getBukkitEntity().showEntity(this, piglin);
+        });
+        this.after(3, "tracker: shown", () -> {
+            final org.bukkit.entity.Entity piglin = this.perfPiglins.get(0);
+            this.check(this.attacker.getBukkitEntity().canSee(piglin) && this.sentSince(this.pathMark).stream()
+                .anyMatch(packet -> packet instanceof final ClientboundAddEntityPacket add && add.getId() == piglin.getEntityId()), "and is sent again once it is shown");
+        });
         this.next();
+    }
+
+    /** The packets the player was sent since {@code mark}, with bundles opened. */
+    private List<Packet<?>> sentSince(final int mark) {
+        final List<Packet<?>> packets = new java.util.ArrayList<>();
+        for (final Packet<?> sent : this.attackerConnection.sent.subList(mark, this.attackerConnection.sent.size())) {
+            if (sent instanceof final ClientboundBundlePacket bundle) {
+                bundle.subPackets().forEach(packets::add);
+            } else {
+                packets.add(sent);
+            }
+        }
+        return packets;
     }
 
     private final List<org.bukkit.entity.Cow> pathCows = new java.util.ArrayList<>();
