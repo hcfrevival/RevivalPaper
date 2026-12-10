@@ -128,7 +128,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0094 | Reduce-canSee-work | tracker |  |
 | 0095 | Fix-sprint-glitch | fix | Combat: a health update no longer resends attributes, which reset the client's sprint |
 | 0096 | Configurable-movement-speed-of-more-entities | - | Gameplay or admin feature, not performance |
-| 0097 | Faster-sequencing-of-futures-for-chunk-structure-gen | gen | A Leaf switch that defaults to on; always on here |
+| 0097 | Faster-sequencing-of-futures-for-chunk-structure-gen | gen | Switch: `faster-structure-gen-future-sequencing`. On by default on Leaf; off here like every switch, since it moves work to a pool thread |
 | 0098 | Luminol-Configurable-region-format-framework | - | Gameplay or admin feature, not performance |
 | 0099 | Plazma-Add-some-missing-Pufferfish-configurations | - | Gameplay or admin feature, not performance |
 | 0100 | Plazma-Add-missing-purpur-configuration-options | - | Gameplay or admin feature, not performance |
@@ -148,7 +148,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0114 | Don-t-save-falling-block-entity | - | Gameplay or admin feature, not performance |
 | 0115 | Configurable-connection-message | - | Gameplay or admin feature, not performance |
 | 0116 | Configurable-unknown-command-message | - | Gameplay or admin feature, not performance |
-| 0117 | Remove-stream-in-BlockBehaviour-cache-blockstate | gen |  |
+| 0117 | Remove-stream-in-BlockBehaviour-cache-blockstate | gen | `Cache.largeCollisionShape` loses `final` here, as `leaf.at` has it |
 | 0118 | Remove-stream-in-entity-visible-effects-filter | player |  |
 | 0119 | Remove-stream-and-double-iteration-in-enough-deep-sl | player |  |
 | 0120 | Remove-stream-in-trial-spawner-ticking | world |  |
@@ -185,7 +185,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0151 | Optimize-Entity-distanceToSqr | player | JVM flag: `-Drevival.enable-fma=true` |
 | 0152 | EMC-Don-t-use-snapshots-for-TileEntity-getOwner | - | Leaf feature that was off in production; it also changes what `getState()` returns to plugins |
 | 0153 | Cache-tile-entity-position | world |  |
-| 0154 | C2ME-Reduce-Allocations | gen |  |
+| 0154 | C2ME-Reduce-Allocations | - | Not ported: its one hunk reuses the BitSet that ore placement allocated; 26.4 rewrote ore placement without it |
 | 0155 | Lithium-fast-util | player |  |
 | 0156 | Lithium-cached-iterate-outwards | world |  |
 | 0157 | Use-faster-and-thread-safe-ban-list-date-format-pars | player | `BanListEntry.DATE_FORMAT` is gone, as on Leaf; `BanDateTest` reads dates in vanilla's format |

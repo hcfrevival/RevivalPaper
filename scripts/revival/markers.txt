@@ -135,6 +135,8 @@ purpur-server/src/minecraft/java/net/minecraft/world/phys/shapes/CubePointRange.
 purpur-server/src/minecraft/java/net/minecraft/world/phys/shapes/CubePointRange.java | private final int size; // Gale - replace parts by size in CubePointRange
 # 1148-Update-boss-bar-within-tick
 purpur-server/src/minecraft/java/net/minecraft/world/entity/raid/Raid.java | private boolean isBarDirty; // Gale - Lithium - update boss bar within tick
+# 1149-Cache-world-generator-sea-level
+purpur-server/src/minecraft/java/net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java | private int cachedSeaLevel = Integer.MIN_VALUE; // Gale - Lithium - cache world generator sea level
 # 1150-Skip-secondary-POI-sensor-if-absent
 purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/sensing/SecondaryPoiSensor.java | if (secondaryPoi.isEmpty() || (!level.purpurConfig.villagerClericsFarmWarts && body.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.CLERIC))) {
 # 1151-Skip-entity-move-if-movement-is-zero
@@ -183,6 +185,8 @@ purpur-server/src/minecraft/java/net/minecraft/world/level/chunk/LevelChunk.java
 purpur-server/src/minecraft/java/net/minecraft/world/level/Level.java | && !((net.minecraft.server.level.ServerPlayer) source).getBukkitEntity().canSee(((net.minecraft.server.level.ServerPlayer) entity).getBukkitEntity())) {
 # 1195-Fix-sprint-glitch
 purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | this.entityData.set(LivingEntity.DATA_HEALTH_ID, player.getScaledHealth()); // Leaf - Fix sprint glitch
+# 1197-Faster-sequencing-of-futures-for-chunk-structure-gen
+purpur-server/src/minecraft/java/net/minecraft/world/level/chunk/ChunkGeneratorStructureState.java | return Util.sequence(tasks, gg.hcfr.revival.perf.Perf.fasterStructureGenFutureSequencing).thenApply(ringPositions -> { // Leaf - Faster sequencing of futures for chunk structure gen
 # 1201-SparklyPaper-Skip-distanceToSqr-call-in-ServerEntity
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerEntity.java | if (movement != this.lastSentMovement) { // SparklyPaper start - skip distanceToSqr call in ServerEntity#sendChanges if the delta movement hasn't changed
 # 1202-SparklyPaper-Skip-MapItem-update-if-the-map-does-not
@@ -191,6 +195,8 @@ purpur-server/src/minecraft/java/net/minecraft/world/item/MapItem.java | if (!da
 purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | if (visibleToPlayer && !player.getBukkitEntity().canSeeChunkMapUpdatePlayer(this.entity.getBukkitEntity())) { // Paper - only consider hits // SparklyPaper - optimize canSee checks
 # 1205-Remove-useless-creating-stats-json-bases-on-player-n
 purpur-server/src/minecraft/java/net/minecraft/server/players/PlayerList.java | // Leaf start - Remove useless creating stats json bases on player name logic
+# 1217-Remove-stream-in-BlockBehaviour-cache-blockstate
+purpur-server/src/minecraft/java/net/minecraft/world/level/block/state/BlockBehaviour.java | public boolean largeCollisionShape; // Leaf - Remove stream in BlockBehaviour cache blockstate - not final, as leaf.at has it
 # 1218-Remove-stream-in-entity-visible-effects-filter
 purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | List<ParticleOptions> visibleEffectParticles = new java.util.ArrayList<>();
 # 1219-Remove-stream-and-double-iteration-in-enough-deep-sl
@@ -230,7 +236,7 @@ purpur-server/src/minecraft/java/net/minecraft/world/entity/ai/attributes/Attrib
 # 1249-Optimize-nearby-alive-players-for-spawning
 purpur-server/src/minecraft/java/net/minecraft/world/level/EntityGetter.java | final ca.spottedleaf.moonrise.common.list.ReferenceList<net.minecraft.server.level.ServerPlayer> players = ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel) this).moonrise$getNearbyPlayers().getPlayers(
 # 1250-Cache-blockstate-cache-array
-purpur-server/src/minecraft/java/net/minecraft/world/level/block/state/BlockBehaviour.java | this.largeCollisionShape = Arrays.stream(DIRECTION_AXIS_VALUES) // Leaf - Cache blockstate cache array
+purpur-server/src/minecraft/java/net/minecraft/world/level/block/state/BlockBehaviour.java | for (Direction.Axis axis : DIRECTION_AXIS_VALUES) { // Leaf - Cache blockstate cache array
 # 1251-Optimize-Entity-distanceToSqr
 purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | return (float) Math.sqrt(gg.hcfr.revival.perf.util.LeafConstants.ENABLE_FMA ? Math.fma(dx, dx, Math.fma(dy, dy, dz * dz)) : dx * dx + dy * dy + dz * dz);
 # 1253-Cache-tile-entity-position
@@ -317,6 +323,8 @@ purpur-server/src/minecraft/java/net/minecraft/world/level/chunk/ChunkAccess.jav
 purpur-server/src/minecraft/java/net/minecraft/world/level/NaturalSpawner.java | long failedAttempt = gg.hcfr.revival.perf.Perf.throttleMinFailed[mobCategory.ordinal()];
 # 1315-optimize-random-tick
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | public final gg.hcfr.revival.perf.world.RandomTickSystem randomTickSystem = new gg.hcfr.revival.perf.world.RandomTickSystem(); // Leaf - optimize random tick
+# 1317-Replace-EntitySelectorOptions-map-with-optimized-col
+purpur-server/src/minecraft/java/net/minecraft/commands/arguments/selector/options/EntitySelectorOptions.java | it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<String, MinMaxBounds.Ints> expected = new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<>(); // Leaf - Replace options map with optimized collection
 # 1320-Paw-optimization
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerChunkCache.java | Util.shuffle(spawningChunks, this.level.getRandom()); // Paper - Optional per player mob spawns; do not need this when per-player is enabled
 # 1322-Optimise-getEntities
@@ -493,3 +501,5 @@ paper-server/src/main/java/org/bukkit/craftbukkit/CraftWorld.java | if (gg.hcfr.
 paper-api/src/main/java/org/bukkit/NamespacedKey.java | hash = (31 * this.namespace.hashCode()) + this.key.hashCode();
 # 1121-Replace-data-maps-with-optimized-collection
 paper-api/src/main/java/org/bukkit/SandstoneType.java | private static final it.unimi.dsi.fastutil.bytes.Byte2ReferenceMap<SandstoneType> BY_DATA = new it.unimi.dsi.fastutil.bytes.Byte2ReferenceOpenHashMap<>(); // Leaf - Replace data maps with optimized collection
+# 1122-Avoid-regex-in-Material-matchMaterial
+paper-api/src/main/java/org/bukkit/Material.java | filtered = matchMaterialStrip(filtered); // Leaf - Avoid regex in Material#matchMaterial

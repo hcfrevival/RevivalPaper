@@ -5,7 +5,7 @@ Subject: [PATCH] optimize collision shape
 
 
 diff --git a/net/minecraft/world/level/block/state/BlockBehaviour.java b/net/minecraft/world/level/block/state/BlockBehaviour.java
-index 3045f854492a5c2d24e9e8a96aaafb22106049fa..132a867bc330fe39a7e699d8dad09896dcc2e582 100644
+index aeb7277e1e434b9659fd0b3ee3cf457c422966f9..2e26478ff829d347f95dd38ef5164f82460389b9 100644
 --- a/net/minecraft/world/level/block/state/BlockBehaviour.java
 +++ b/net/minecraft/world/level/block/state/BlockBehaviour.java
 @@ -672,6 +672,18 @@ public abstract class BlockBehaviour implements FeatureElement {

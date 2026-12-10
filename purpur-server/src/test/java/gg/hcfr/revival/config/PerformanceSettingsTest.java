@@ -102,6 +102,7 @@ class PerformanceSettingsTest {
                 dont-enable-if-in-water: true
                 blacklisted-entities: [minecraft:piglin]
               optimize-entity-activation: true
+              faster-structure-gen-future-sequencing: true
             """));
         assertTrue(settings.switches().values().stream().allMatch(Boolean::booleanValue), settings.switches().toString());
         assertEquals(new PerformanceSettings.Dab(true, 16.0, 10, 7.0, true, java.util.List.of("minecraft:piglin")), settings.dab());
