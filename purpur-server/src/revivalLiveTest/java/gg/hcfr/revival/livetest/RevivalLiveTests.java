@@ -1993,8 +1993,8 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
 
     // Performance smoke test ---------------------------------------------------------------------------------------
     // None of the code ported from Leaf runs on an empty server, so a boot check proves nothing about it. This puts a
-    // player among mobs at night and checks that spawning, the mob cap, pathing, despawning, random ticks and block
-    // entities still do their job, with the performance switches as the run's revival.yml has them.
+    // player among mobs at night and checks that spawning, the mob cap, pathing, despawning, random ticks, block
+    // entities and entity activation still do their job, with the performance switches as the run's revival.yml has them.
 
     private static final int PERF_TICKS = 600;
     private static final double PERF_RING = 20.0;
@@ -2007,6 +2007,8 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     private int perfPeakMonsters;
     private final List<org.bukkit.block.Block> perfCacti = new java.util.ArrayList<>();
     private org.bukkit.block.Block perfFurnace;
+    private final List<org.bukkit.entity.Entity> perfPiglins = new java.util.ArrayList<>();
+    private org.bukkit.entity.Entity perfFarCow;
 
     private void perfSuite() {
         final boolean expectOn = Boolean.getBoolean(PERF_ON_PROPERTY);
@@ -2071,6 +2073,16 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             final org.bukkit.inventory.FurnaceInventory furnace = ((org.bukkit.block.Furnace) this.perfFurnace.getState(false)).getInventory();
             furnace.setFuel(new org.bukkit.inventory.ItemStack(org.bukkit.Material.COAL, 2));
             furnace.setSmelting(new org.bukkit.inventory.ItemStack(org.bukkit.Material.RAW_IRON, 8));
+            // Mob AI: a piglin has a brain and isn't on the dab blacklist. Without AI they stand where they are put
+            for (final double distance : new double[] {6.0, 30.0}) {
+                final org.bukkit.entity.Piglin piglin = (org.bukkit.entity.Piglin) world.spawnEntity(this.perfCentre.clone().add(-distance, 0.0, 0.0), org.bukkit.entity.EntityType.PIGLIN);
+                piglin.setAI(false);
+                piglin.setImmuneToZombification(true);
+                piglin.setRemoveWhenFarAway(false);
+                this.perfPiglins.add(piglin);
+            }
+            // Past every activation range (32 blocks at most), inside the simulation distance
+            this.perfFarCow = world.spawnEntity(this.perfCentre.clone().add(0.0, 0.0, 60.0), org.bukkit.entity.EntityType.COW);
         });
         this.after(PERF_TICKS, "mobs spawn, path and despawn", () -> {
             // The crowd around the player kills some of them (entity cramming), which is vanilla; despawning one would not be
@@ -2095,6 +2107,14 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.check(randomTicks > vanilla * 0.6 && randomTicks < vanilla * 1.4, "64 cacti got " + randomTicks + " random ticks in " + PERF_TICKS + " ticks; vanilla's rate gives " + Math.round(vanilla));
             final org.bukkit.inventory.ItemStack smelted = ((org.bukkit.block.Furnace) this.perfFurnace.getState(false)).getInventory().getResult();
             this.check(smelted != null && smelted.getType() == org.bukkit.Material.IRON_INGOT && smelted.getAmount() >= 2, "the furnace smelted " + (smelted == null ? 0 : smelted.getAmount()) + " iron in " + PERF_TICKS + " ticks");
+            final long now = net.minecraft.server.MinecraftServer.currentTick;
+            final net.minecraft.world.entity.Entity nearPiglin = ((org.bukkit.craftbukkit.entity.CraftEntity) this.perfPiglins.get(0)).getHandle();
+            final net.minecraft.world.entity.Entity farPiglin = ((org.bukkit.craftbukkit.entity.CraftEntity) this.perfPiglins.get(1)).getHandle();
+            final net.minecraft.world.entity.Entity farCow = ((org.bukkit.craftbukkit.entity.CraftEntity) this.perfFarCow).getHandle();
+            this.check(nearPiglin.isAlive() && farPiglin.isAlive() && now - nearPiglin.activatedTick <= 2 && now - farPiglin.activatedTick <= 2, "piglins 6 and 30 blocks from the player are active");
+            this.check(farCow.isAlive() && now - farCow.activatedTick > 100, "a cow 60 blocks from the player, past every activation range, is not active");
+            // dab: every distance² / 2^8 ticks past 12 blocks, so 3 at 30 blocks; every tick with it off
+            this.check(nearPiglin.activatedPriority == 1 && (farPiglin.activatedPriority > 1) == expectOn, "the piglin 30 blocks away thinks every " + farPiglin.activatedPriority + " ticks, the one 6 blocks away every tick");
         });
         this.next();
     }

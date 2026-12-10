@@ -24,10 +24,10 @@ index ec53c248dfe89d4ccda36018616d47fdf4e68655..885b90985594986ba34889b9edf67b29
              profiler.popPush("customSpawners");
              this.level.tickCustomSpawners(this.spawnEnemies);
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index e0f40bad5bdd1987d766517c1e15f873f9090082..2b8baa5407059e295cf2045e8c9e3b72f7380540 100644
+index fe0087e3c7fb8fd13b405ea3367aad70f35a1104..ca4f27e872ba458947d0c525fabc955c4310c30c 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -1040,6 +1040,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1041,6 +1041,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
  
      private final gg.hcfr.revival.perf.world.DespawnMap despawnMap = new gg.hcfr.revival.perf.world.DespawnMap(); // Leaf - optimize despawn
      public final gg.hcfr.revival.perf.world.NatureSpawnChunkMap natureSpawnChunkMap = new gg.hcfr.revival.perf.world.NatureSpawnChunkMap(); // Leaf - optimize mob spawning

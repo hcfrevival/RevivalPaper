@@ -103,6 +103,8 @@ purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | i
 purpur-server/src/minecraft/java/net/minecraft/world/level/LocalMobCapCalculator.java | return this.counts[category.ordinal()] < category.getMaxInstancesPerChunk(); // Gale - VMP - store mob counts in an array
 # 1177-Pufferfish-Optimize-mob-spawning
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerChunkCache.java | spawnPersistent = this.level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.ANIMAL) != 0L && this.level.getGameTime() % this.level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.ANIMAL) == 0L; // CraftBukkit // Leaf - Pufferfish - async mob spawning
+# 1178-Pufferfish-Dynamic-Activation-of-Brain
+purpur-server/src/minecraft/java/net/minecraft/world/entity/animal/allay/Allay.java | if ((getRider() == null || !this.isControllable()) && this.behaviorTick++ % this.activatedPriority == 0) // Purpur - only use brain if no rider // Pufferfish
 # 1249-Optimize-nearby-alive-players-for-spawning
 purpur-server/src/minecraft/java/net/minecraft/world/level/EntityGetter.java | final ca.spottedleaf.moonrise.common.list.ReferenceList<net.minecraft.server.level.ServerPlayer> players = ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel) this).moonrise$getNearbyPlayers().getPlayers(
 # 1264-Optimize-checking-nearby-players-for-spawning
@@ -127,6 +129,8 @@ purpur-server/src/minecraft/java/net/minecraft/world/level/NaturalSpawner.java |
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | public final gg.hcfr.revival.perf.world.RandomTickSystem randomTickSystem = new gg.hcfr.revival.perf.world.RandomTickSystem(); // Leaf - optimize random tick
 # 1335-thread-unsafe-chunk-map
 purpur-server/src/minecraft/java/net/minecraft/world/level/Level.java | LevelChunk chunk = ((ServerLevel) this).getChunkSource().fullChunksNonSync.get(ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkKey(x >> 4, z >> 4));
+# 1396-optimize-entity-activation
+purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | if (gg.hcfr.revival.perf.Perf.optimizeEntityActivation) { entityActivation.activateEntities(this); } else { io.papermc.paper.entity.activation.ActivationRange.activateEntities(this); } // Paper - EAR // Leaf - optimize entity activation
 # 1399-Avoid-registry-access-lookup-on-every-random-tick
 purpur-server/src/minecraft/java/net/minecraft/world/level/block/SpreadingSnowyBlock.java | Registry<Block> blocks = net.minecraft.core.registries.BuiltInRegistries.BLOCK; // Leaf - avoid registry access lookup on every random tick
 # 1147-Paper-PR-Throttle-failed-spawn-attempts

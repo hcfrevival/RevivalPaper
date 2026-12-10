@@ -3,6 +3,7 @@ package gg.hcfr.revival.config;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.world.entity.MobCategory;
 
@@ -18,6 +19,8 @@ import net.minecraft.world.entity.MobCategory;
  * @param optimizeRandomTick pick the blocks to random tick from all ticking chunks at once, weighted by how many tickable blocks each has
  * @param optimizePlayerMovement skip the server's own edge back-off for moves, and area map updates when a player stays in its chunk
  * @param optimizeBlockEntities keep each chunk's block entity tickers in a faster map
+ * @param dab dynamic activation of brain: mobs with a brain think less often the further they are from every player
+ * @param optimizeEntityActivation decide which entities are active from one index of players built per tick, instead of a box search per player
  */
 public record PerformanceSettings(
     boolean asyncMobSpawning,
@@ -27,7 +30,9 @@ public record PerformanceSettings(
     Map<MobCategory, SpawnThrottle> spawnThrottles,
     boolean optimizeRandomTick,
     boolean optimizePlayerMovement,
-    boolean optimizeBlockEntities
+    boolean optimizeBlockEntities,
+    Dab dab,
+    boolean optimizeEntityActivation
 ) {
 
     /**
@@ -35,6 +40,16 @@ public record PerformanceSettings(
      * @param spawnChance the percentage of attempts a throttled chunk still makes
      */
     public record SpawnThrottle(int minFailed, double spawnChance) {
+    }
+
+    /**
+     * @param startDistance blocks from the nearest player beyond which a brain is slowed
+     * @param maxTickFreq the most ticks between two brain ticks, for the furthest mobs
+     * @param activationDistMod a brain ticks every {@code distance² / 2^activationDistMod} ticks
+     * @param dontEnableIfInWater leave mobs in water alone unless they breathe under it, so they don't drown before they think
+     * @param blacklistedEntities entity types that always think every tick, as ids with or without {@code minecraft:}
+     */
+    public record Dab(boolean enabled, double startDistance, int maxTickFreq, double activationDistMod, boolean dontEnableIfInWater, List<String> blacklistedEntities) {
     }
 
     static final String PATH = "performance.";
@@ -53,7 +68,24 @@ public record PerformanceSettings(
         return new PerformanceSettings(asyncMobSpawning, optimizeMobSpawning, optimizeMobDespawn, throttleMobSpawning, Collections.unmodifiableMap(throttles),
             reader.getBoolean(PATH + "optimize-random-tick", false),
             reader.getBoolean(PATH + "optimize-player-movement", false),
-            reader.getBoolean(PATH + "optimize-block-entities", false));
+            reader.getBoolean(PATH + "optimize-block-entities", false),
+            readDab(reader),
+            reader.getBoolean(PATH + "optimize-entity-activation", false));
+    }
+
+    private static Dab readDab(final ConfigReader reader) {
+        final String path = PATH + "dab.";
+        final boolean enabled = reader.getBoolean(path + "enabled", false);
+        final double startDistance = reader.getDouble(path + "start-distance", 12.0);
+        int maxTickFreq = reader.getInt(path + "max-tick-freq", 20);
+        if (maxTickFreq < 1) {
+            reader.problem(path + "max-tick-freq", Integer.toString(maxTickFreq), "1 or more", "20");
+            maxTickFreq = 20;
+        }
+        return new Dab(enabled, startDistance, maxTickFreq,
+            reader.getDouble(path + "activation-dist-mod", 8.0),
+            reader.getBoolean(path + "dont-enable-if-in-water", false),
+            List.copyOf(reader.getStringList(path + "blacklisted-entities", List.of("villager", "axolotl", "hoglin", "zombified_piglin", "goat"))));
     }
 
     private static SpawnThrottle readThrottle(final ConfigReader reader, final String path) {
@@ -80,6 +112,8 @@ public record PerformanceSettings(
         switches.put("optimize-random-tick", this.optimizeRandomTick);
         switches.put("optimize-player-movement", this.optimizePlayerMovement);
         switches.put("optimize-block-entities", this.optimizeBlockEntities);
+        switches.put("dab", this.dab.enabled());
+        switches.put("optimize-entity-activation", this.optimizeEntityActivation);
         return switches;
     }
 }
