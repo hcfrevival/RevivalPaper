@@ -5,7 +5,7 @@ Subject: [PATCH] Remove stream in entity visible effects filter
 
 
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 7f765f9cd156c6627d346eb7903c517c408ddce2..76bb42ac6fe694f22356774d84aa499b175c0afe 100644
+index 8de01bfb1ee0be10a2631844bf650bf511bb38f7..ef3e6599b429d2f518909c566367bbf232809e82 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -1021,12 +1021,14 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin

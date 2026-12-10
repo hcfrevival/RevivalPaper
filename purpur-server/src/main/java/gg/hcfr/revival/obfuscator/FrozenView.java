@@ -1,6 +1,5 @@
 package gg.hcfr.revival.obfuscator;
 
-import ca.spottedleaf.moonrise.common.util.TickThread;
 import com.mojang.datafixers.util.Pair;
 import gg.hcfr.revival.Revival;
 import gg.hcfr.revival.config.FrozenViewSettings;
@@ -28,6 +27,7 @@ import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerPlayerConnection;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -43,7 +43,11 @@ import org.jspecify.annotations.Nullable;
  *   <li>A hand slot change is withheld when the old or new item is in {@code hand-items}, or the old one is in
  *       {@code hand-items-on-removal}; once a slot is frozen for a viewer, every later change to it is withheld until
  *       the viewer is caught up, or until the slot is back to what the viewer has.</li>
- *   <li>Changes to the using-item bits, and to the effect particles, are always withheld.</li>
+ *   <li>Changes to the using-item bits, and to the effect particles, are always withheld. With the particles goes
+ *       the shake of a fully frozen player, which is all another client draws from the frozen ticks: other players
+ *       get that value when the shake starts or stops, the player itself every change.</li>
+ *   <li>The hand's item 26.x sends again when use starts would say when use started, so it goes out only if the hand
+ *       changed, as that hand change.</li>
  *   <li>A frozen viewer is retested every 2 ticks within 16 blocks, every 4 within 32 and every 10 beyond (twice that
  *       when only particles are frozen), at once after either player teleports, and never beyond {@code max-distance}.
  *       On the first clear test it gets the real values as ordinary packets.</li>
@@ -51,7 +55,7 @@ import org.jspecify.annotations.Nullable;
  *       an old answer.</li>
  *   <li>A hand swap goes out as two hand changes, not as the swap event every tracker would get.</li>
  *   <li>A newly paired viewer who can't see the player gets neutral values: no listed hand items, no using bits, no
- *       particles.</li>
+ *       particles, not frozen.</li>
  * </ul>
  * Everything runs on the player's world thread: the gated data values are taken out of the tracker's dirty flush and
  * sent from {@link #tick}, at the start of the tracker's tick.
@@ -100,7 +104,7 @@ public final class FrozenView {
 
     /** Whether {@code SynchedEntityData.packDirty} leaves the data id out for {@link #tick} to send. Entity's world thread. */
     public static boolean manages(final net.minecraft.network.syncher.SyncedDataHolder entity, final int id) {
-        if (!(entity instanceof ServerPlayer) || id != Data.FLAGS_ID && id != Data.PARTICLES_ID && id != Data.AMBIENCE_ID) {
+        if (!(entity instanceof ServerPlayer) || id != Data.FLAGS_ID && id != Data.PARTICLES_ID && id != Data.AMBIENCE_ID && id != Data.FROZEN_ID) {
             return false;
         }
         final FrozenViewSettings view = active(Revival.settings());
@@ -212,7 +216,29 @@ public final class FrozenView {
     }
 
     /**
-     * From {@code LivingEntity.handleEquipmentChanges}: sends a player's equipment changes to its trackers, holding
+     * From {@code LivingEntity.startUsingItem}. 26.x sends the hand's item again whenever use starts. To a viewer who
+     * can't see the player that packet says when use started, which the withheld using bits hide. So a hand that
+     * changed since its last equipment update goes out now as that change, through {@link #sendEquipment}, and an
+     * unchanged one, which tells no client anything new, not at all. Returns false to let the caller send as before.
+     * Entity's world thread.
+     */
+    public static boolean useStart(final LivingEntity entity, final InteractionHand hand) {
+        if (!(entity instanceof final ServerPlayer player)) {
+            return false;
+        }
+        final Target target = player.revivalObfuscator.frozen;
+        if (target == null || active(Revival.settings()) == null) {
+            return false;
+        }
+        final ItemStack stack = player.getItemInHand(hand);
+        if (!ItemStack.matches(hand == InteractionHand.MAIN_HAND ? target.main : target.off, stack)) {
+            sendEquipment(player, List.of(Pair.of(hand.asEquipmentSlot(), stack.copy()))); // a copy: the record must not share the hand's own stack
+        }
+        return true;
+    }
+
+    /**
+     * From {@code LivingEntity.updatePlayersWithNewEquipment}: sends a player's equipment changes to its trackers, holding
      * back frozen hand slots from those who can't see it. Returns false to let the caller send as before. Entity's
      * world thread.
      */
@@ -346,8 +372,8 @@ public final class FrozenView {
         }
         final RevivalSettings settings = Revival.settings();
         final FrozenViewSettings view = active(settings);
-        if (view == null || !TickThread.isTickThreadFor(player)) {
-            return values; // shortcut: both trackers pair on the world thread; anything else pairs unfrozen
+        if (view == null) {
+            return values;
         }
         Target target = player.revivalObfuscator.frozen;
         if (target == null || target.level != player.level()) {
@@ -364,7 +390,7 @@ public final class FrozenView {
             if ((flags & USING_BITS) != 0) {
                 mask |= FLAGS;
             }
-            if (view.effectParticles() && (!particles.isEmpty() || ambient)) {
+            if (view.effectParticles() && (!particles.isEmpty() || ambient || player.isFullyFrozen())) {
                 mask |= PARTICLES;
             }
             if (view.handItems().contains(key(player.getItemBySlot(EquipmentSlot.MAINHAND)))) {
@@ -379,11 +405,11 @@ public final class FrozenView {
             pair.mask = mask;
             target.pairs.put(viewer.getId(), pair);
         }
-        final List<SynchedEntityData.DataValue<?>> result = new ArrayList<>(values == null ? 3 : values.size() + 1);
+        final List<SynchedEntityData.DataValue<?>> result = new ArrayList<>(values == null ? 4 : values.size() + 1);
         if (values != null) {
             for (int i = 0; i < values.size(); i++) {
                 final SynchedEntityData.DataValue<?> value = values.get(i);
-                if (value.id() != Data.FLAGS_ID && value.id() != Data.PARTICLES_ID && value.id() != Data.AMBIENCE_ID) {
+                if (value.id() != Data.FLAGS_ID && value.id() != Data.PARTICLES_ID && value.id() != Data.AMBIENCE_ID && value.id() != Data.FROZEN_ID) {
                     result.add(value);
                 }
             }
@@ -391,6 +417,7 @@ public final class FrozenView {
         result.add(SynchedEntityData.DataValue.create(Data.FLAGS, (mask & FLAGS) != 0 ? (byte) (flags & ~USING_BITS) : flags));
         result.add(SynchedEntityData.DataValue.create(Data.PARTICLES, (mask & PARTICLES) != 0 ? List.of() : particles));
         result.add(SynchedEntityData.DataValue.create(Data.AMBIENCE, (mask & PARTICLES) == 0 && ambient));
+        result.add(SynchedEntityData.DataValue.create(Entity.DATA_TICKS_FROZEN, answer != PerceptionGate.PERCEIVED && view.effectParticles() ? 0 : player.getTicksFrozen()));
         return result;
     }
 
@@ -497,7 +524,8 @@ public final class FrozenView {
         final ClientboundSetEntityDataPacket baseline = new ClientboundSetEntityDataPacket(player.getId(), List.of(
             SynchedEntityData.DataValue.create(Data.FLAGS, target.flags),
             SynchedEntityData.DataValue.create(Data.PARTICLES, target.particles),
-            SynchedEntityData.DataValue.create(Data.AMBIENCE, target.ambient)));
+            SynchedEntityData.DataValue.create(Data.AMBIENCE, target.ambient),
+            SynchedEntityData.DataValue.create(Entity.DATA_TICKS_FROZEN, target.frozenTicks)));
         broadcast(player, baseline);
         return target;
     }
@@ -521,13 +549,15 @@ public final class FrozenView {
             data.markDirty(Data.FLAGS);
             data.markDirty(Data.PARTICLES);
             data.markDirty(Data.AMBIENCE);
+            data.markDirty(Entity.DATA_TICKS_FROZEN);
             return;
         }
         // Changes since the last tick were taken out of the dirty flush
         broadcast(player, new ClientboundSetEntityDataPacket(player.getId(), List.of(
             SynchedEntityData.DataValue.create(Data.FLAGS, data.get(Data.FLAGS)),
             SynchedEntityData.DataValue.create(Data.PARTICLES, data.get(Data.PARTICLES)),
-            SynchedEntityData.DataValue.create(Data.AMBIENCE, data.get(Data.AMBIENCE)))));
+            SynchedEntityData.DataValue.create(Data.AMBIENCE, data.get(Data.AMBIENCE)),
+            SynchedEntityData.DataValue.create(Entity.DATA_TICKS_FROZEN, data.get(Entity.DATA_TICKS_FROZEN)))));
     }
 
     private static void broadcast(final ServerPlayer player, final ClientboundSetEntityDataPacket packet) {
@@ -548,23 +578,33 @@ public final class FrozenView {
         final byte flags = data.get(Data.FLAGS);
         final List<ParticleOptions> particles = data.get(Data.PARTICLES);
         final boolean ambient = data.get(Data.AMBIENCE);
+        final int frozenTicks = data.get(Entity.DATA_TICKS_FROZEN);
+        final boolean shaking = player.isFullyFrozen();
+        if (view.effectParticles() && frozenTicks != target.frozenTicks) {
+            // Its own client draws the frost on its screen from every value. Other clients only shake a fully frozen
+            // player, so they get the value below, when that starts or stops, and not once a tick while it climbs
+            player.connection.send(new ClientboundSetEntityDataPacket(player.getId(), List.of(SynchedEntityData.DataValue.create(Entity.DATA_TICKS_FROZEN, frozenTicks))));
+        }
+        target.frozenTicks = frozenTicks;
         final boolean flagsChanged = flags != target.flags;
         // A list is replaced, never changed in place
-        final boolean particlesChanged = view.effectParticles() && (particles != target.particles || ambient != target.ambient);
+        final boolean particlesChanged = view.effectParticles() && (particles != target.particles || ambient != target.ambient || shaking != target.shaking);
         if (!view.effectParticles()) {
             target.particles = particles;
             target.ambient = ambient;
+            target.shaking = shaking;
         }
         if (!flagsChanged && !particlesChanged) {
             return;
         }
-        final List<SynchedEntityData.DataValue<?>> values = new ArrayList<>(3);
+        final List<SynchedEntityData.DataValue<?>> values = new ArrayList<>(4);
         if (flagsChanged) {
             values.add(SynchedEntityData.DataValue.create(Data.FLAGS, flags));
         }
         if (particlesChanged) {
             values.add(SynchedEntityData.DataValue.create(Data.PARTICLES, particles));
             values.add(SynchedEntityData.DataValue.create(Data.AMBIENCE, ambient));
+            values.add(SynchedEntityData.DataValue.create(Entity.DATA_TICKS_FROZEN, frozenTicks));
         }
         final ClientboundSetEntityDataPacket truth = new ClientboundSetEntityDataPacket(player.getId(), values);
         player.connection.send(truth);
@@ -601,7 +641,8 @@ public final class FrozenView {
                     final boolean frozen = pair != null && (pair.mask & PARTICLES) != 0;
                     final List<ParticleOptions> hasParticles = frozen ? pair.particles : target.particles;
                     final boolean hasAmbient = frozen ? pair.ambient : target.ambient;
-                    if (!Objects.equals(particles, hasParticles) || ambient != hasAmbient) {
+                    final boolean hasShaking = frozen ? pair.shaking : target.shaking;
+                    if (!Objects.equals(particles, hasParticles) || ambient != hasAmbient || shaking != hasShaking) {
                         freeze |= frozen ? 0 : PARTICLES;
                     } else if (frozen) {
                         unfreeze |= PARTICLES;
@@ -618,6 +659,7 @@ public final class FrozenView {
                     if ((freeze & PARTICLES) != 0) {
                         pair.particles = target.particles;
                         pair.ambient = target.ambient;
+                        pair.shaking = target.shaking;
                     }
                     pair.mask = (pair.mask | freeze) & ~unfreeze;
                     if (pair.mask == 0) {
@@ -634,19 +676,21 @@ public final class FrozenView {
         target.flags = flags;
         target.particles = particles;
         target.ambient = ambient;
+        target.shaking = shaking;
     }
 
     /** Sends a viewer the real values of the fields in {@code fields}, as ordinary packets. */
     private static void catchUp(final Target target, final Viewer pair, final int fields) {
         final ServerPlayer player = target.player;
         if ((fields & (FLAGS | PARTICLES)) != 0) {
-            final List<SynchedEntityData.DataValue<?>> values = new ArrayList<>(3);
+            final List<SynchedEntityData.DataValue<?>> values = new ArrayList<>(4);
             if ((fields & FLAGS) != 0) {
                 values.add(SynchedEntityData.DataValue.create(Data.FLAGS, target.flags));
             }
             if ((fields & PARTICLES) != 0) {
                 values.add(SynchedEntityData.DataValue.create(Data.PARTICLES, target.particles));
                 values.add(SynchedEntityData.DataValue.create(Data.AMBIENCE, target.ambient));
+                values.add(SynchedEntityData.DataValue.create(Entity.DATA_TICKS_FROZEN, target.frozenTicks));
             }
             pair.viewer.connection.send(new ClientboundSetEntityDataPacket(player.getId(), values));
         }
@@ -689,6 +733,10 @@ public final class FrozenView {
         byte flags;
         List<ParticleOptions> particles;
         boolean ambient;
+        /** Whether it is fully frozen, which other clients draw as a shake. */
+        boolean shaking;
+        /** The frozen ticks last sent to the player itself. */
+        int frozenTicks;
         ItemStack main;
         ItemStack off;
         double x;
@@ -705,6 +753,8 @@ public final class FrozenView {
             this.flags = data.get(Data.FLAGS);
             this.particles = data.get(Data.PARTICLES);
             this.ambient = data.get(Data.AMBIENCE);
+            this.shaking = player.isFullyFrozen();
+            this.frozenTicks = player.getTicksFrozen();
             this.main = player.getItemBySlot(EquipmentSlot.MAINHAND).copy();
             this.off = player.getItemBySlot(EquipmentSlot.OFFHAND).copy();
             this.x = player.getX();
@@ -722,6 +772,7 @@ public final class FrozenView {
         byte using;
         List<ParticleOptions> particles = List.of();
         boolean ambient;
+        boolean shaking;
         ItemStack main = ItemStack.EMPTY;
         ItemStack off = ItemStack.EMPTY;
 
@@ -761,6 +812,8 @@ public final class FrozenView {
         static final int FLAGS_ID = FLAGS.id();
         static final int PARTICLES_ID = PARTICLES.id();
         static final int AMBIENCE_ID = AMBIENCE.id();
+        /** The frozen ticks, gated with the particles: the Freezing effect's shake. */
+        static final int FROZEN_ID = Entity.DATA_TICKS_FROZEN.id();
 
         @SuppressWarnings("unchecked")
         private static <T> EntityDataAccessor<T> accessor(final String name) {

@@ -1255,6 +1255,8 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         // Eating behind the wall: no using flag, no particles
         this.eat("golden apple", Items.GOLDEN_APPLE, true);
         this.eat("bread", Items.BREAD, false);
+        this.useStartWithNewHand();
+        this.freezing();
         this.after(1, "frozen view: catch-up once the wall goes", () -> {
             this.victim.removeAllEffects();
             this.victim.setHealth(20.0F);
@@ -1441,6 +1443,9 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.clearConnections();
             this.victim.startUsingItem(InteractionHand.MAIN_HAND);
             this.check(this.victim.isUsingItem(), "the victim eats");
+            // 26.x sends the hand again when use starts; unchanged, it would only tell the attacker when the meal began
+            this.check(this.equipment(this.attackerConnection).isEmpty() && this.equipment(this.bystanderConnection).isEmpty(),
+                "the use start sends an unchanged hand to nobody " + this.equipment(this.attackerConnection) + " " + this.equipment(this.bystanderConnection));
         });
         this.after(45, "frozen view: eating " + name + " behind the wall (check)", () -> {
             this.check(!this.victim.isUsingItem(), "the victim finished eating");
@@ -1451,6 +1456,53 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             if (particles) {
                 this.check(this.particleValues(this.bystanderConnection) > 0, "the bystander gets the new particles");
             }
+        });
+    }
+
+    // 26.x sends the hand's item again when use starts, so a client reads the use from the right item. Under frozen
+    // view a hand that changed in that tick goes out at once, as the hand change it is
+    private void useStartWithNewHand() {
+        final String name = "frozen view: use start in the tick the hand changed";
+        this.after(2, name, () -> {
+            this.victim.getFoodData().setFoodLevel(10);
+            this.clearConnections();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GOLDEN_APPLE));
+            this.victim.startUsingItem(InteractionHand.MAIN_HAND);
+            this.check(this.equipment(this.bystanderConnection).equals(List.of("mainhand=minecraft:golden_apple")),
+                "the bystander has the new hand before the using flag " + this.equipment(this.bystanderConnection));
+            this.check(this.equipment(this.attackerConnection).isEmpty(), "the attacker behind the wall gets nothing " + this.equipment(this.attackerConnection));
+        });
+        this.after(2, name + " (stop)", () -> {
+            this.victim.stopUsingItem();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        });
+    }
+
+    // 26.x's Freezing effect: its particles ride with the other effects', its shake on the frozen ticks
+    private void freezing() {
+        final String name = "frozen view: Freezing behind the wall";
+        this.after(2, name, () -> {
+            this.victim.removeAllEffects();
+            this.clearConnections();
+            this.victim.setTicksFrozen(this.victim.getTicksRequiredToFreeze() - 6);
+            this.victim.addEffect(new MobEffectInstance(MobEffects.FREEZING, 600));
+        });
+        this.after(12, name + " (check)", () -> {
+            final int full = this.victim.getTicksRequiredToFreeze();
+            final List<Integer> seen = this.frozenTicks(this.bystanderConnection);
+            this.check(this.victim.isFullyFrozen(), "the victim is fully frozen (" + this.victim.getTicksFrozen() + " of " + full + ")");
+            this.check(this.frozenTicks(this.attackerConnection).isEmpty() && this.particleValues(this.attackerConnection) == 0,
+                "neither the Freezing particles nor the frozen ticks reach the attacker " + this.frozenTicks(this.attackerConnection));
+            this.check(!seen.isEmpty() && seen.getLast() == full && seen.size() <= 2, "the bystander gets the shake, and not a value a tick while it builds " + seen);
+            this.check(this.frozenTicks(this.victimConnection).size() >= 5, "the victim's own client gets every value " + this.frozenTicks(this.victimConnection));
+            this.clearConnections();
+            this.victim.removeAllEffects();
+        });
+        this.after(4, name + " (thaw)", () -> {
+            final List<Integer> seen = this.frozenTicks(this.bystanderConnection);
+            this.check(!seen.isEmpty() && seen.getLast() < this.victim.getTicksRequiredToFreeze() && seen.size() <= 2, "the bystander sees the shake stop " + seen);
+            this.check(this.frozenTicks(this.attackerConnection).isEmpty(), "the thaw doesn't reach the attacker either " + this.frozenTicks(this.attackerConnection));
+            this.victim.setTicksFrozen(0);
         });
     }
 
@@ -1782,6 +1834,12 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             }
         }
         return using;
+    }
+
+    // The victim's frozen ticks in each data value a connection got
+    private List<Integer> frozenTicks(final RecordingConnection connection) {
+        final int id = net.minecraft.world.entity.Entity.DATA_TICKS_FROZEN.id();
+        return this.dataValues(connection).stream().filter(value -> value.id() == id).map(value -> (Integer) value.value()).toList();
     }
 
     private int particleValues(final RecordingConnection connection) {

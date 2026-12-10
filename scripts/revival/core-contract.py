@@ -86,6 +86,7 @@ def main() -> int:
         "pathlib.Path(__file__).resolve().parents[3]": f"pathlib.Path({str(core)!r})",
         'pathlib.Path.home() / ".m2/repository/io/papermc/paper/paper-api/26.2.build.115-stable/paper-api-26.2.build.115-stable.jar"': f"pathlib.Path({str(apis[-1])!r})",
         'ROOT / "run/cache/paper-26.2-115.jar"': f"pathlib.Path({str(launcher)!r})",
+        'CACHE / "paper-26.2-115.jar"': f"pathlib.Path({str(launcher)!r})",  # essentials names it through its CACHE folder
         'ROOT / "run/': f'pathlib.Path({str(run)!r}) / "',
         'ROOT / "run"': f"pathlib.Path({str(run)!r})",
         'ROOT / f"environments/': f'pathlib.Path({str(work)!r}) / f"environments/',

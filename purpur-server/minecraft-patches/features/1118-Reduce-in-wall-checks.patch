@@ -28,7 +28,7 @@ but is so much cheaper than the suffocation check that it's worth
 keeping it.
 
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index fa5f7147b9e90a0f76f6ddbd18ef55c53766e1d2..982518f41c4bd506979c0a6f5bf6397350ae21ed 100644
+index 67b5e7eb4037941c6d261395b38f995177bbe5f4..8b1f5581af000131ceed64edfcda48193c7fa400 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -456,7 +456,10 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin

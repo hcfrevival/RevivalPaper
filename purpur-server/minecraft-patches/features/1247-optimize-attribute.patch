@@ -5,10 +5,10 @@ Subject: [PATCH] optimize attribute
 
 
 diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index 7ea3d1739f3734107ba095111a2b339bc1829532..5c6a2c1ca498acf96a7ee1574e6905c5b6867979 100644
+index 1ed8b7fde0b5d8c5d4997ed17e7372abc97c161c..096c0b6cc9be970fc6d72ec668fd34c19efd9d5f 100644
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
-@@ -516,7 +516,7 @@ public class ServerEntity {
+@@ -520,7 +520,7 @@ public class ServerEntity {
                  this.synchronizer.sendToTrackingPlayersAndSelf(new ClientboundUpdateAttributesPacket(this.entity.getId(), attributes));
              }
  
@@ -18,7 +18,7 @@ index 7ea3d1739f3734107ba095111a2b339bc1829532..5c6a2c1ca498acf96a7ee1574e6905c5
      }
  
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 76bb42ac6fe694f22356774d84aa499b175c0afe..809070d8bb15856a3400f7e0b0011fdd5cbb2c47 100644
+index ef3e6599b429d2f518909c566367bbf232809e82..286e466892202041cdd12a27b1ad4aa310e36d0f 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -386,7 +386,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin

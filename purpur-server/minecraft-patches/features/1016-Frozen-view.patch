@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Wed, 2 Dec 2026 22:26:35 -0800
+Subject: [PATCH] Frozen view
+
+For a viewer who can't see a player, the player's listed hand items, using-item
+flag and effect particles stop updating until just before the player comes
+into view. The gated data values are left out of the dirty flush and sent by
+FrozenView at the start of the tracker tick; pairing sends neutral values to a
+viewer who can't see the player; hand-slot equipment changes go through
+FrozenView, and a hand swap goes out as two of them instead of the swap event.
+
+diff --git a/net/minecraft/network/syncher/SynchedEntityData.java b/net/minecraft/network/syncher/SynchedEntityData.java
+index bdb4f9f5052fa5c919783b9cbe744c4c55cf9cae..ad4ef3cb712550f65e8166b8ee6077e620bc69fd 100644
+--- a/net/minecraft/network/syncher/SynchedEntityData.java
++++ b/net/minecraft/network/syncher/SynchedEntityData.java
+@@ -89,10 +89,12 @@ public class SynchedEntityData {
+         for (SynchedEntityData.DataItem<?> dataItem : this.itemsById) {
+             if (dataItem.isDirty()) {
+                 dataItem.setDirty(false);
++                if (gg.hcfr.revival.obfuscator.FrozenView.manages(this.entity, dataItem.accessor.id())) continue; // Revival - Frozen view
+                 result.add(dataItem.value());
+             }
+         }
+ 
++        if (result.isEmpty()) return null; // Revival - Frozen view
+         return result;
+     }
+ 
+diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
+index 33e36a0fcea6e337a330d912b5f6f9bfec5e4274..4bf4d91194309ff024a52125d48ca611c747b08f 100644
+--- a/net/minecraft/server/level/ChunkMap.java
++++ b/net/minecraft/server/level/ChunkMap.java
+@@ -1097,6 +1097,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+ 
+     protected void tick() {
+         gg.hcfr.revival.obfuscator.GatedEntities.tick(this.level, this.revivalGated); // Revival - Gated entities
++        gg.hcfr.revival.obfuscator.FrozenView.tick(this.level); // Revival - Frozen view
+         // Paper start - optimise entity tracker
+         if (true) {
+             this.newTrackerTick();
+diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
+index 4e6400c1f9598e1d7398731de526223b19026d02..1a11eed4e574ed32ff48de77380e27d5386ea894 100644
+--- a/net/minecraft/server/level/ServerEntity.java
++++ b/net/minecraft/server/level/ServerEntity.java
+@@ -430,9 +430,12 @@ public class ServerEntity {
+ 
+         Packet<ClientGamePacketListener> packet = gg.hcfr.revival.obfuscator.GatedEntities.addPacket(this.entity, this.entity.getAddEntityPacket(this), player); // Revival - Gated entities
+         broadcast.accept(packet);
+-        if (this.trackedDataValues != null) {
+-            broadcast.accept(new ClientboundSetEntityDataPacket(this.entity.getId(), this.trackedDataValues));
++        // Revival start - Frozen view
++        List<SynchedEntityData.DataValue<?>> dataValues = gg.hcfr.revival.obfuscator.FrozenView.pairingData(this.entity, player, this.trackedDataValues);
++        if (dataValues != null) {
++            broadcast.accept(new ClientboundSetEntityDataPacket(this.entity.getId(), dataValues));
+         }
++        // Revival end - Frozen view
+ 
+         if (this.entity instanceof LivingEntity livingEntity) {
+             Collection<AttributeInstance> attributes = livingEntity.getAttributes().getSyncableAttributes();
+@@ -456,6 +459,7 @@ public class ServerEntity {
+                 }
+             }
+ 
++            gg.hcfr.revival.obfuscator.FrozenView.pairingEquipment(this.entity, player, slots); // Revival - Frozen view
+             if (!slots.isEmpty()) {
+                 broadcast.accept(new ClientboundSetEquipmentPacket(this.entity.getId(), slots, true)); // Paper - data sanitization
+             }
+diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
+index fa5f7147b9e90a0f76f6ddbd18ef55c53766e1d2..67b5e7eb4037941c6d261395b38f995177bbe5f4 100644
+--- a/net/minecraft/world/entity/LivingEntity.java
++++ b/net/minecraft/world/entity/LivingEntity.java
+@@ -3778,6 +3778,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+     }
+ 
+     private void handleHandSwap(final Map<EquipmentSlot, ItemStack> changedItems) {
++        if (gg.hcfr.revival.obfuscator.FrozenView.sendsSwapAsSlots(this)) return; // Revival - Frozen view
+         ItemStack currentMainHand = changedItems.get(EquipmentSlot.MAINHAND);
+         ItemStack currentOffHand = changedItems.get(EquipmentSlot.OFFHAND);
+         if (currentMainHand != null
+@@ -3803,6 +3804,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+     }
+ 
+     private void updatePlayersWithNewEquipment(final ServerLevel level, final List<Pair<EquipmentSlot, ItemStack>> itemsToSend) {
++        if (gg.hcfr.revival.obfuscator.FrozenView.sendEquipment(this, itemsToSend)) return; // Revival - Frozen view
+         level.getChunkSource().sendToTrackingPlayers(this, new ClientboundSetEquipmentPacket(this.getId(), itemsToSend, true)); // Paper - data sanitization
+     }
+ 
+@@ -4424,7 +4426,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+             this.eatStartTime = System.nanoTime();
+             // Paper end - lag compensate eating
+             if (!this.level().isClientSide()) {
+-                this.updatePlayersWithNewEquipment((ServerLevel)this.level(), List.of(Pair.of(hand.asEquipmentSlot(), this.useItem)));
++                if (!gg.hcfr.revival.obfuscator.FrozenView.useStart(this, hand)) this.updatePlayersWithNewEquipment((ServerLevel)this.level(), List.of(Pair.of(hand.asEquipmentSlot(), this.useItem))); // Revival - Frozen view
+                 this.setLivingEntityFlag(LIVING_ENTITY_FLAG_IS_USING, true);
+                 this.setLivingEntityFlag(LIVING_ENTITY_FLAG_OFF_HAND, hand == InteractionHand.OFF_HAND);
+                 this.useItem.causeUseVibration(this, GameEvent.ITEM_INTERACT_START);
