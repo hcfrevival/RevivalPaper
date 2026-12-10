@@ -1,0 +1,2075 @@
+package gg.hcfr.revival.livetest;
+
+import com.mojang.authlib.GameProfile;
+import gg.hcfr.revival.api.event.RevivalKnockbackEvent;
+import gg.hcfr.revival.combat.LegacyHitRegistration;
+import io.netty.buffer.Unpooled;
+import io.papermc.paper.event.entity.EntityKnockbackEvent;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.UUID;
+import java.util.logging.Level;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelEventPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.EntityEvent;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownSplashPotion;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.component.Consumable;
+import net.minecraft.world.level.block.LevelEvent;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import gg.hcfr.revival.obfuscator.LineOfSight;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.PlayerTeam;
+import java.io.File;
+import org.bukkit.Location;
+import org.bukkit.craftbukkit.CraftServer;
+import org.bukkit.craftbukkit.CraftWorld;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.PotionSplashEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.player.PlayerVelocityEvent;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/**
+ * Live-server tests for RevivalPaper's combat layer, player obfuscator, equipment updates and perception gate. Two fake players on recording connections fight through the
+ * server's real packet handlers (attack, sprint, use item), on real ticks, with the real event pipeline.
+ * <p>
+ * Nonce-gated: it only runs when {@code scripts/revival/live-tests.py} starts the server with
+ * {@code -Drevival.livetest.nonce=<nonce>} in offline mode, and every result line carries that nonce, so a stray copy
+ * on a real server does nothing and an old log can't pass a new run.
+ */
+public final class RevivalLiveTests extends JavaPlugin implements Listener {
+
+    static final String NONCE_PROPERTY = "revival.livetest.nonce";
+    private static final double EPSILON = 1.0E-3;
+
+    private final Deque<Step> steps = new ArrayDeque<>();
+    private String nonce = "";
+    private MinecraftServer server;
+    private ServerLevel level;
+    private Location spawn;
+    private ServerPlayer attacker;
+    private ServerPlayer victim;
+    private RecordingConnection attackerConnection;
+    private RecordingConnection victimConnection;
+    private ServerPlayer bystander;
+    private RecordingConnection bystanderConnection;
+    private int checks;
+
+    private int knockbacks;
+    private int velocityEvents;
+    private int revivalKnocks;
+    private boolean cancelNextDamage;
+    private float healthBefore;
+    private int ticksUntilFresh;
+
+    private record Step(int delay, String name, Runnable action) {
+    }
+
+    @Override
+    public void onEnable() {
+        final String property = System.getProperty(NONCE_PROPERTY);
+        if (property == null || property.isBlank() || this.getServer().getOnlineMode()) {
+            this.getLogger().warning("RevivalLiveTests only runs when started by scripts/revival/live-tests.py; doing nothing");
+            return;
+        }
+        this.nonce = property;
+        this.getServer().getPluginManager().registerEvents(this, this);
+        this.getServer().getScheduler().runTask(this, this::start);
+    }
+
+    // Events -------------------------------------------------------------------------------------------------------
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onDamage(final EntityDamageByEntityEvent event) {
+        if (this.cancelNextDamage && event.getEntity().getUniqueId().equals(this.victim.getUUID())) {
+            this.cancelNextDamage = false;
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onKnockback(final EntityKnockbackEvent event) {
+        if (this.victim != null && event.getEntity().getUniqueId().equals(this.victim.getUUID())) {
+            this.knockbacks++;
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onVelocity(final PlayerVelocityEvent event) {
+        if (this.victim != null && event.getPlayer().getUniqueId().equals(this.victim.getUUID())) {
+            this.velocityEvents++;
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRevivalKnock(final RevivalKnockbackEvent event) {
+        this.revivalKnocks++;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onLaunch(final ProjectileLaunchEvent event) {
+        if (this.gatedPotion != null && event.getEntity().getEntityId() == this.gatedPotion.getId()) {
+            this.launchShooter = event.getEntity().getShooter();
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSplash(final PotionSplashEvent event) {
+        if (this.gatedPotion != null && event.getEntity().getEntityId() == this.gatedPotion.getId()) {
+            this.splashShooter = event.getEntity().getShooter();
+        }
+    }
+
+    // Scenarios ----------------------------------------------------------------------------------------------------
+
+    private void start() {
+        try {
+            this.server = ((CraftServer) this.getServer()).getServer();
+            this.level = ((CraftWorld) this.getServer().getWorlds().getFirst()).getHandle();
+            this.spawn = this.level.getWorld().getSpawnLocation();
+            // Slimes spawn at this height in a flat world's slime chunks, a different handful every run, then hop at the
+            // players and shove them mid-scenario. server.properties can't stop them: 26.x has spawn_mobs as a game rule instead
+            this.level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SPAWN_MOBS, false, this.level);
+            this.attackerConnection = new RecordingConnection();
+            this.victimConnection = new RecordingConnection();
+            this.attacker = this.fakePlayer("RevivalAttacker", this.attackerConnection);
+            this.victim = this.fakePlayer("RevivalVictim", this.victimConnection);
+            // Players tick their physics through their connection; these have none, so tick them here
+            this.getServer().getScheduler().runTaskTimer(this, () -> {
+                this.attacker.doTick();
+                this.victim.doTick();
+            }, 1L, 1L);
+        } catch (final Throwable failure) {
+            this.fail("setup", failure);
+            return;
+        }
+
+        // Spawn protection and the join grace period have to run out first
+        this.after(80, "one knock and one velocity packet per legacy hit", this::oneKnockPerHit);
+        this.after(1, "non-legacy hits stay 26.x", this::axeStaysModern);
+        this.after(30, "non-legacy hits stay 26.x (hit)", this::axeHit);
+        this.after(1, "a cancelled hit has no side effects", this::cancelledHit);
+        this.after(25, "sprint knock once per sprint start", this::sprintFirstHit);
+        this.after(25, "held sprint gets no second sprint knock", this::sprintHeldHit);
+        this.after(1, "w-tap re-arms the sprint knock", this::sprintWTap);
+        this.after(25, "w-tap re-arms the sprint knock (hit)", this::sprintAfterWTap);
+        this.windowScenarios();
+        this.after(25, "overflow hit deals the excess with no knock", this::overflowFirst);
+        this.after(3, "overflow hit deals the excess with no knock (stronger hit)", this::overflowSecond);
+        this.after(25, "a w-tapped overflow hit on a falling player sends no velocity", this::wTapOverflowFirst);
+        this.after(3, "a w-tapped overflow hit on a falling player sends no velocity (w-tap hit)", this::wTapOverflowSecond);
+        this.after(25, "a hit on a levitating player lifts them", this::levitationStart);
+        this.after(20, "a hit on a levitating player lifts them (hit)", this::levitationHit);
+        this.after(25, "rod then sword in the window: full damage, no second knock", this::rodHit);
+        this.after(3, "rod then sword in the window: full damage, no second knock (sword)", this::swordAfterRod);
+        this.after(25, "snowball knocks away from the thrower", this::snowballHit);
+        this.after(2, "snowball knocks away from the thrower (packet)", this::snowballPacket);
+        this.after(25, "a hit on a player who jumped has its push scaled by jump-horizontal", this::jumperHit);
+        this.after(25, "a player knocked off the ground is not a jumper", this::knockedUpHit);
+        this.after(25, "sword-block items, packets and damage", this::swordBlock);
+        this.after(25, "damage windows off: fire inside a sword window is dropped, as in 26.x", this::windowsOffFire);
+        this.after(1, "damage windows on", () -> this.damageWindows(true));
+        this.damageWindowScenarios();
+        this.obfuscatorScenarios();
+        this.equipmentScenarios();
+        this.perceptionScenarios();
+        this.gatedEntityScenarios();
+        this.gateBudgetScenarios();
+        this.frozenViewScenarios();
+        this.facingScenarios();
+        this.forgottenViewerScenario();
+        this.next();
+    }
+
+    private void oneKnockPerHit() {
+        this.reset(Items.DIAMOND_SWORD, 20);
+        this.hit();
+        this.check(this.knockbacks == 1, "exactly one EntityKnockbackEvent (got " + this.knockbacks + ")");
+        this.check(this.revivalKnocks == 1, "exactly one RevivalKnockbackEvent (got " + this.revivalKnocks + ")");
+        this.check(this.velocityEvents == 1, "exactly one PlayerVelocityEvent (got " + this.velocityEvents + ")");
+        final List<Vec3> motions = this.motionPackets();
+        this.check(motions.size() == 1, "exactly one velocity packet to the victim (got " + motions.size() + ")");
+        this.check(near(motions.getFirst(), 0.0, 0.3608, 0.4), "standing knock is (0, 0.3608, 0.4): " + motions.getFirst());
+        this.check(this.victim.getHealth() == 12.0F, "diamond sword deals 8 (health " + this.victim.getHealth() + ")");
+        this.check(this.attacker.getAttribute(Attributes.ATTACK_SPEED).hasModifier(LegacyHitRegistration.NO_COOLDOWN), "no-cooldown modifier while a sword is held");
+    }
+
+    private void axeStaysModern() {
+        this.attacker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_AXE));
+    }
+
+    private void axeHit() {
+        this.reset(Items.IRON_AXE, 20);
+        this.hit();
+        this.check(this.revivalKnocks == 0, "an axe hit isn't a legacy hit");
+        this.check(this.victim.getHealth() == 11.0F, "a charged iron axe deals 26.x's 9 (health " + this.victim.getHealth() + ")");
+        this.check(!this.attacker.getAttribute(Attributes.ATTACK_SPEED).hasModifier(LegacyHitRegistration.NO_COOLDOWN), "no no-cooldown modifier with an axe");
+    }
+
+    private void cancelledHit() {
+        this.reset(Items.DIAMOND_SWORD, 20);
+        this.sprint(false);
+        this.sprint(true);
+        this.cancelNextDamage = true;
+        this.hit();
+        this.check(this.knockbacks == 0 && this.motionPackets().isEmpty() && this.velocityEvents == 0, "no knock, no velocity packet");
+        this.check(this.victim.getHealth() == 20.0F, "no damage");
+        this.check(this.attacker.revivalSprintLedger.armed(false), "the sprint knock is still armed");
+        this.check(this.victim.getInvulnerableTime() == 0, "no damage window opened");
+    }
+
+    private void sprintFirstHit() {
+        this.reset(Items.DIAMOND_SWORD, 20);
+        this.hit();
+        final List<Vec3> motions = this.motionPackets();
+        this.check(motions.size() == 1 && near(motions.getFirst(), 0.0, 0.4608, 0.9), "armed sprint hit knocks (0, 0.4608, 0.9): " + motions);
+        this.check(this.attacker.isSprinting(), "the attacker is still sprinting (sprint never cleared)");
+    }
+
+    private void sprintHeldHit() {
+        this.reset(Items.DIAMOND_SWORD, 20);
+        this.hit();
+        final List<Vec3> motions = this.motionPackets();
+        this.check(motions.size() == 1 && near(motions.getFirst(), 0.0, 0.3608, 0.4), "held sprint hit knocks like a standing hit: " + motions);
+    }
+
+    private void sprintWTap() {
+        this.sprint(false);
+        this.sprint(true);
+    }
+
+    private void sprintAfterWTap() {
+        this.reset(Items.DIAMOND_SWORD, 20);
+        this.hit();
+        final List<Vec3> motions = this.motionPackets();
+        this.check(motions.size() == 1 && near(motions.getFirst(), 0.0, 0.4608, 0.9), "re-armed sprint hit knocks (0, 0.4608, 0.9): " + motions);
+        this.sprint(false);
+    }
+
+    // Retries a same-damage hit every tick until one lands fresh, so the window is measured on real ticks
+    private void windowScenarios() {
+        for (final int window : new int[] {20, 18, 0}) {
+            this.after(25, "damage window follows the entity's " + window + " ticks", () -> {
+                this.reset(Items.DIAMOND_SWORD, window);
+                this.hit();
+                this.healthBefore = this.victim.getHealth();
+                this.ticksUntilFresh = 0;
+            });
+            for (int tick = 1; tick <= 15; tick++) {
+                final int elapsed = tick;
+                this.after(1, "damage window follows the entity's " + window + " ticks (tick " + tick + ")", () -> {
+                    if (this.ticksUntilFresh == 0) {
+                        this.hit();
+                        if (this.victim.getHealth() < this.healthBefore) {
+                            this.ticksUntilFresh = elapsed;
+                        }
+                    }
+                });
+            }
+            this.after(1, "damage window follows the entity's " + window + " ticks (result)", () -> {
+                // The first fresh hit lands once the window has fallen to half its length or below
+                final int expected = window / 2 + (window == 0 ? 1 : 0);
+                this.check(Math.abs(this.ticksUntilFresh - expected) <= 1, "window " + window + ": second hit landed after " + this.ticksUntilFresh + " ticks, expected about " + expected);
+                this.windowFresh[window == 20 ? 0 : window == 18 ? 1 : 2] = this.ticksUntilFresh;
+                if (window == 18) {
+                    this.check(this.windowFresh[0] - this.windowFresh[1] == 1, "an 18-tick window reopens one tick before a 20-tick one");
+                }
+            });
+        }
+    }
+
+    private final int[] windowFresh = new int[3];
+
+    private void overflowFirst() {
+        this.reset(Items.WOODEN_SWORD, 20);
+        this.hit();
+        this.check(this.victim.getHealth() == 15.0F, "wooden sword deals 5 (health " + this.victim.getHealth() + ")");
+    }
+
+    private void overflowSecond() {
+        this.attacker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+        this.hit();
+        this.check(this.victim.getHealth() == 12.0F, "diamond sword inside the window deals only the excess 3 (health " + this.victim.getHealth() + ")");
+        this.check(this.knockbacks == 1, "the overflow hit doesn't knock (knock events " + this.knockbacks + ")");
+    }
+
+    // John's floor pull: a sprint hit inside the window used to send the victim their falling 1.7 server motion
+    private void wTapOverflowFirst() {
+        this.reset(Items.WOODEN_SWORD, 20);
+        this.sprint(false);
+        this.sprint(true);
+        this.hit();
+        this.check(this.motionPackets().size() == 1, "the first sprint hit sends one velocity packet");
+    }
+
+    private void wTapOverflowSecond() {
+        this.victim.revivalMotionShadow.set(new Vec3(0.0, -0.45, 0.0)); // a few ticks into the air on the victim's screen
+        this.attacker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+        this.sprint(false);
+        this.sprint(true); // w-tap: re-arms the sprint knock
+        this.hit();
+        final List<Vec3> motions = this.motionPackets();
+        this.check(motions.size() == 1, "the w-tapped overflow hit sends no velocity packet, as 1.7.10 never did (packets " + motions + ")");
+        this.check(near(this.victim.revivalMotionShadow.motion(), 0.0, -0.35, 0.5), "its sprint push lands in the victim's 1.7 server motion: " + this.victim.revivalMotionShadow.motion()
+            + " (health " + this.victim.getHealth() + ", knock events " + this.knockbacks + ", sprinting " + this.attacker.isSprinting() + ", armed " + this.attacker.revivalSprintLedger.armed(false) + ")");
+        this.sprint(false);
+    }
+
+    private void jumperHit() {
+        this.getServer().dispatchCommand(this.getServer().getConsoleSender(), "revival kb set legacy-1.7 jump-horizontal 0.5");
+        this.leaveGround(0.41999998688697815); // EntityLivingBase.jump: motionY = 0.42F
+        this.check(this.victim.revivalMotionShadow.jumped(), "leaving the ground at jump speed marks a jump");
+        this.hit();
+        final List<Vec3> motions = this.motionPackets();
+        this.check(motions.size() == 1 && near(motions.getFirst(), 0.0, 0.3608, 0.2), "a jumper's knock is (0, 0.3608, 0.2), half the push: " + motions);
+    }
+
+    private void knockedUpHit() {
+        this.check(!this.victim.revivalMotionShadow.jumped(), "landing clears the jump");
+        this.leaveGround(0.3608); // the first tick of a standing knock
+        this.check(!this.victim.revivalMotionShadow.jumped(), "leaving the ground at a knock's lift is not a jump");
+        this.hit();
+        final List<Vec3> motions = this.motionPackets();
+        this.check(motions.size() == 1 && near(motions.getFirst(), 0.0, 0.3608, 0.4), "a knocked-up player's knock is the full (0, 0.3608, 0.4): " + motions);
+        this.getServer().dispatchCommand(this.getServer().getConsoleSender(), "revival kb set legacy-1.7 jump-horizontal 1");
+    }
+
+    // The victim's client reports its first tick off the ground, rise blocks up
+    private void leaveGround(final double rise) {
+        this.reset(Items.DIAMOND_SWORD, 20);
+        // The server ignores movement until the client confirms a teleport, and these clients never confirmed their spawn
+        this.victim.connection.teleport(this.victim.getX(), this.victim.getY(), this.victim.getZ(), this.victim.getYRot(), this.victim.getXRot());
+        for (final Packet<?> packet : List.copyOf(this.victimConnection.sent)) {
+            if (packet instanceof final ClientboundPlayerPositionPacket position) {
+                this.victim.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(position.id(), this.victim.getX(), this.victim.getY(), this.victim.getZ(), this.victim.getYRot(), this.victim.getXRot()));
+            }
+        }
+        this.check(this.victim.onGround(), "the victim stands on the ground");
+        this.victim.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Pos(this.victim.getX(), this.victim.getY() + rise, this.victim.getZ(), false, false));
+        this.check(!this.victim.onGround(), "the victim is off the ground");
+        this.victimConnection.sent.clear();
+    }
+
+    // Levitation used to leave the victim's 1.7 server motion falling with air gravity, so a hit pushed them down
+    private void levitationStart() {
+        this.reset(Items.DIAMOND_SWORD, 20);
+        this.victim.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 200, 0));
+    }
+
+    private void levitationHit() {
+        this.check(!this.victim.onGround(), "the levitating victim left the ground");
+        this.hit();
+        final List<Vec3> motions = this.motionPackets();
+        this.check(motions.size() == 1 && near(motions.getFirst(), 0.0, 0.4, 0.4), "a hit after 20 ticks of levitation knocks (0, 0.4, 0.4): " + motions);
+        this.victim.removeEffect(MobEffects.LEVITATION);
+    }
+
+    private void rodHit() {
+        this.reset(Items.DIAMOND_SWORD, 20);
+        final FishingHook hook = new FishingHook(this.attacker, this.level, 0, 0);
+        final boolean landed = this.victim.hurtServer(this.level, this.level.damageSources().thrown(hook, this.attacker), 0.0F);
+        this.check(landed, "a 0-damage rod hit lands on a player");
+        this.check(this.knockbacks == 1, "the rod knocks the victim");
+        this.check(this.victim.getHealth() == 20.0F && this.victim.lastHurt == 0.0F, "the rod deals 0 and opens the window with lastHurt 0");
+        this.check(this.victim.getInvulnerableTime() == 20, "the rod opened the damage window");
+    }
+
+    private void swordAfterRod() {
+        this.hit();
+        this.check(this.victim.getHealth() == 12.0F, "the sword inside the rod's window deals its full 8 (health " + this.victim.getHealth() + ")");
+        this.check(this.knockbacks == 1, "the sword inside the rod's window doesn't knock again (knock events " + this.knockbacks + ")");
+    }
+
+    private void snowballHit() {
+        this.reset(Items.DIAMOND_SWORD, 20);
+        final Snowball snowball = new Snowball(this.level, this.attacker, new ItemStack(Items.SNOWBALL));
+        snowball.setDeltaMovement(1.5, 0.0, 0.0); // flying sideways; 1.7 knocks away from the thrower anyway
+        final boolean landed = this.victim.hurtServer(this.level, this.level.damageSources().thrown(snowball, this.attacker), 0.0F);
+        this.check(landed && this.knockbacks == 1, "a 0-damage snowball lands and knocks");
+        this.check(near(this.victim.getDeltaMovement(), 0.0, 0.3608, 0.4), "the snowball knocks away from the thrower, not along its flight: " + this.victim.getDeltaMovement());
+    }
+
+    private void snowballPacket() {
+        final List<Vec3> motions = this.motionPackets();
+        // The tracker sends it at the end of the tick, after the victim's own physics tick, so check the direction only
+        this.check(motions.size() == 1, "one velocity packet for the snowball knock, from the tracker (got " + motions.size() + ")");
+        this.check(!motions.isEmpty() && motions.getFirst().z > 0.2 && Math.abs(motions.getFirst().x) < 0.05, "the velocity packet pushes away from the thrower: " + motions);
+    }
+
+    private void swordBlock() {
+        this.reset(Items.DIAMOND_SWORD, 20);
+        final ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        final DataComponentPatch clientPatch = this.encodedPatch(sword);
+        final var edible = clientPatch.get(DataComponentMap.EMPTY, DataComponents.CONSUMABLE);
+        this.check(edible != null && edible.animation() == net.minecraft.world.item.ItemUseAnimation.BLOCK, "clients get an edible sword with the block animation");
+        this.check(!sword.has(DataComponents.CONSUMABLE) && !sword.has(DataComponents.BLOCKS_ATTACKS), "the server's sword is neither edible nor a shield");
+        this.check(!this.roundTrip(sword).has(DataComponents.CONSUMABLE), "a sword a client sends back loses the decoration");
+
+        this.victim.setItemInHand(InteractionHand.MAIN_HAND, sword);
+        this.victim.connection.handleUseItem(new ServerboundUseItemPacket(InteractionHand.MAIN_HAND, 0, 180.0F, 0.0F));
+        this.check(this.victim.isBlocking() && this.victim.getBukkitEntity().isBlocking(), "right click with a sword blocks; Bukkit isBlocking() is true");
+        this.hit();
+        this.check(this.victim.getHealth() == 15.5F, "a blocked 8 takes (8 + 1) x 0.5 = 4.5 (health " + this.victim.getHealth() + ")");
+        final List<Vec3> motions = this.motionPackets();
+        this.check(this.knockbacks == 1 && motions.size() == 1 && near(motions.getFirst(), 0.0, 0.3608, 0.4), "a blocked hit still knocks fully: " + motions);
+        this.victim.stopUsingItem();
+    }
+
+    // Damage windows (legacy-combat.damage-windows), with an 18-tick window like core's ---------------------------
+
+    private void windowsOffFire() {
+        this.reset(Items.DIAMOND_SWORD, 18);
+        this.hit();
+        this.check(!this.hurt(this.level.damageSources().onFire(), 1.0F) && this.victim.getHealth() == 12.0F, "a fire tick inside the sword window is dropped (health " + this.victim.getHealth() + ")");
+    }
+
+    private void damageWindowScenarios() {
+        this.after(25, "windows on: ticking damage lands inside a sword window", () -> {
+            final DamageSource[] ticking = {this.level.damageSources().onFire(), this.level.damageSources().magic(), this.level.damageSources().drown()};
+            final float[] amounts = {1.0F, 1.0F, 2.0F};
+            for (int i = 0; i < ticking.length; i++) {
+                this.reset(Items.DIAMOND_SWORD, 18);
+                this.hit();
+                final boolean landed = this.hurt(ticking[i], amounts[i]);
+                this.check(landed && this.victim.getHealth() == 12.0F - amounts[i], ticking[i].getMsgId() + " " + amounts[i] + " lands after a sword hit (health " + this.victim.getHealth() + ")");
+            }
+        });
+        this.after(1, "windows on: an arrow lands with knockback inside a sword window", () -> {
+            this.reset(Items.DIAMOND_SWORD, 18);
+            this.hit();
+            this.check(this.arrow(3.0F) && this.victim.getHealth() == 9.0F, "the arrow deals its 3 (health " + this.victim.getHealth() + ")");
+            this.check(this.knockbacks == 2, "the arrow knocks too (knock events " + this.knockbacks + ")");
+        });
+        this.after(1, "windows on: a zombie hit lands inside a sword window", () -> {
+            this.reset(Items.DIAMOND_SWORD, 18);
+            this.hit();
+            final Zombie zombie = new Zombie(this.level);
+            this.check(this.hurt(this.level.damageSources().mobAttack(zombie), 3.0F) && this.victim.getHealth() < 12.0F, "the zombie hit lands (health " + this.victim.getHealth() + ")");
+        });
+        this.after(1, "windows on: fire doesn't eat the next sword hit", () -> {
+            this.reset(Items.DIAMOND_SWORD, 18);
+            this.check(this.hurt(this.level.damageSources().onFire(), 1.0F), "the fire tick lands");
+        });
+        this.after(1, "windows on: fire doesn't eat the next sword hit (sword)", () -> {
+            this.hit();
+            this.check(this.victim.getHealth() == 11.0F, "the sword deals its full 8 after the fire tick (health " + this.victim.getHealth() + ")");
+            this.check(this.knockbacks == 1, "and knocks (knock events " + this.knockbacks + ")");
+        });
+        this.after(1, "windows on: lava keeps 26.x's rate", () -> {
+            this.reset(Items.DIAMOND_SWORD, 18);
+            this.check(this.hurt(this.level.damageSources().lava(), 4.0F), "lava lands");
+        });
+        this.after(5, "windows on: lava keeps 26.x's rate (5 ticks)", () -> {
+            this.check(!this.hurt(this.level.damageSources().lava(), 4.0F), "lava 5 ticks later is dropped");
+            this.check(!this.hurt(this.level.damageSources().onFire(), 1.0F), "burning shares lava's window");
+            this.check(this.victim.getHealth() == 16.0F, "one lava hit so far (health " + this.victim.getHealth() + ")");
+        });
+        this.after(5, "windows on: lava keeps 26.x's rate (10 ticks)", () -> {
+            this.check(this.hurt(this.level.damageSources().lava(), 4.0F) && this.victim.getHealth() == 12.0F, "lava 10 ticks later lands (health " + this.victim.getHealth() + ")");
+        });
+        this.after(1, "windows on: two arrows within 9 ticks don't both land", () -> {
+            this.reset(Items.DIAMOND_SWORD, 18);
+            this.check(this.arrow(3.0F), "the first arrow lands");
+        });
+        this.after(5, "windows on: two arrows within 9 ticks don't both land (5 ticks)", () -> {
+            this.check(!this.arrow(3.0F) && this.victim.getHealth() == 17.0F, "a second arrow 5 ticks later is dropped (health " + this.victim.getHealth() + ")");
+        });
+        this.after(5, "windows on: arrows 10 ticks apart both land", () -> {
+            this.check(this.arrow(3.0F) && this.victim.getHealth() == 14.0F, "an arrow 10 ticks after the first lands (health " + this.victim.getHealth() + ")");
+            this.check(this.knockbacks == 2, "with knockback (knock events " + this.knockbacks + ")");
+        });
+        this.after(25, "windows on: a fire tick during a knock sends no velocity", () -> {
+            this.reset(Items.DIAMOND_SWORD, 20);
+            this.hit();
+            this.check(this.hurt(this.level.damageSources().onFire(), 1.0F), "the fire tick lands inside the sword window");
+        });
+        this.after(2, "windows on: a fire tick during a knock sends no velocity (packets)", () -> {
+            final List<Vec3> motions = this.motionPackets();
+            this.check(motions.size() == 1 && this.velocityEvents == 1, "only the sword's knock reached the victim: " + motions);
+        });
+        this.after(25, "windows on: a fire tick outside every window sends the victim's motion, as 1.7.10 did", () -> {
+            this.reset(Items.DIAMOND_SWORD, 20);
+            this.check(this.hurt(this.level.damageSources().onFire(), 1.0F), "the fire tick lands");
+        });
+        this.after(2, "windows on: a fire tick outside every window sends the victim's motion, as 1.7.10 did (packets)", () -> {
+            this.check(this.motionPackets().size() == 1, "one velocity packet from the tracker (got " + this.motionPackets().size() + ")");
+            this.revivalYml("world-settings.default.legacy-combat.damage-windows.environment-velocity", "never");
+        });
+        this.after(25, "windows on: environment-velocity never", () -> {
+            this.reset(Items.DIAMOND_SWORD, 20);
+            this.check(this.hurt(this.level.damageSources().onFire(), 1.0F), "the fire tick lands");
+        });
+        this.after(2, "windows on: environment-velocity never (packets)", () -> {
+            this.check(this.motionPackets().isEmpty() && this.velocityEvents == 0, "no velocity packet (got " + this.motionPackets().size() + ")");
+            this.revivalYml("world-settings.default.legacy-combat.damage-windows.environment-velocity", "legacy");
+        });
+        this.after(25, "windows on: rod then sword is unchanged", this::rodHit);
+        this.after(3, "windows on: rod then sword is unchanged (sword)", this::swordAfterRod);
+        this.after(1, "damage windows off", () -> this.damageWindows(false));
+    }
+
+    // Flips legacy-combat.damage-windows.enabled in revival.yml and reloads it, as an owner would
+    private void damageWindows(final boolean enabled) {
+        try {
+            final File file = new File("revival.yml");
+            final YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+            yaml.set("world-settings.default.legacy-combat.damage-windows.enabled", enabled);
+            yaml.save(file);
+        } catch (final java.io.IOException failure) {
+            throw new IllegalStateException(failure);
+        }
+        gg.hcfr.revival.config.RevivalConfig.reload();
+        this.check(gg.hcfr.revival.Revival.settings().legacyCombat(this.level.getWorld().getName()).damageWindows().enabled() == enabled, "damage-windows.enabled is " + enabled + " after /revival reload");
+    }
+
+    // Player obfuscator (player-obfuscator.enabled): a sneaking or invisible victim the attacker can't see is withheld --
+
+    private static final int HIDE_DELAY = 10;
+    // A hide takes at most 21 ticks: 1 for the pose, 8 for a clear pair's next test, the delay, 2 for the tracker
+    private static final int HIDE_WAIT = HIDE_DELAY + 14;
+    private int hideTick;
+    private int strafeSpawnTick;
+    private int strafeClearTick;
+
+    private void obfuscatorScenarios() {
+        this.after(1, "obfuscator on", () -> this.obfuscator(true));
+        this.after(1, "obfuscator: a standing player behind a wall stays sent", () -> {
+            this.obfuscatorReset();
+            this.wall(true);
+        });
+        this.after(HIDE_DELAY + 14, "obfuscator: a standing player behind a wall stays sent (check)", () ->
+            this.check(!removed(this.attackerConnection, this.victim), "no remove packet for a standing victim behind a wall"));
+        this.after(1, "obfuscator: a sneaking player behind a wall is withheld", () -> this.sneak(true));
+        this.after(2, "obfuscator: a sneaking player behind a wall is withheld (pose)", () -> {
+            this.check(this.victim.isCrouching(), "the victim is crouching");
+            this.attackerConnection.sent.clear();
+            this.victimConnection.sent.clear();
+        });
+        this.hidden("obfuscator: a sneaking player behind a wall is withheld (check)", "the attacker got a remove packet for the sneaking victim", () -> {
+            this.check(this.attackerConnection.sent.stream().noneMatch(packet -> packet instanceof ClientboundPlayerInfoRemovePacket), "the tab list entry stays");
+            this.check(!removed(this.victimConnection, this.attacker), "the standing attacker is still sent to the victim");
+            this.check(this.victim.revivalObfuscator.hides(this.attacker.getId()), "the victim's state withholds the attacker");
+        });
+        this.after(1, "obfuscator: removing the wall re-sends the player", () -> {
+            this.attackerConnection.sent.clear();
+            this.wall(false);
+        });
+        this.after(4, "obfuscator: removing the wall re-sends the player (check)", () ->
+            this.check(spawned(this.attackerConnection, this.victim), "the attacker got a spawn packet once the wall was gone"));
+        this.after(1, "obfuscator: hidden again behind the rebuilt wall", () -> {
+            this.wall(true);
+            this.attackerConnection.sent.clear();
+        });
+        this.hidden("obfuscator: hidden again behind the rebuilt wall (check)", "withheld again behind the rebuilt wall", () -> {
+            this.attackerConnection.sent.clear();
+            this.strafeSpawnTick = -1;
+            this.strafeClearTick = -1;
+        });
+        for (int tick = 1; tick <= 40; tick++) {
+            final int elapsed = tick;
+            this.after(1, "obfuscator: strafing out is spawned before the eye line clears (tick " + tick + ")", () -> {
+                if (this.strafeSpawnTick < 0 && spawned(this.attackerConnection, this.victim)) {
+                    this.strafeSpawnTick = elapsed;
+                }
+                if (this.strafeClearTick < 0 && this.eyeLineClear()) {
+                    this.strafeClearTick = elapsed;
+                }
+                this.victim.snapTo(this.victim.getX() + 0.2, this.victim.getY(), this.victim.getZ(), 180.0F, 0.0F);
+            });
+        }
+        this.after(1, "obfuscator: strafing out is spawned before the eye line clears (result)", () -> {
+            this.check(this.strafeSpawnTick > 0 && this.strafeClearTick > 0, "the victim was spawned (tick " + this.strafeSpawnTick + ") and the eye line cleared (tick " + this.strafeClearTick + ")");
+            this.check(this.strafeSpawnTick + 2 <= this.strafeClearTick, "spawned at tick " + this.strafeSpawnTick + ", at least 2 ticks before the eye line cleared at " + this.strafeClearTick);
+            this.check(!removed(this.attackerConnection, this.victim), "no remove packet after the reveal (no flicker)");
+        });
+        this.after(1, "obfuscator: un-sneaking behind the wall restores vanilla", () -> {
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 4.5, 180.0F, 0.0F);
+            this.attackerConnection.sent.clear();
+        });
+        this.hidden("obfuscator: un-sneaking behind the wall restores vanilla (hidden)", "withheld behind the wall again", () -> {
+            this.attackerConnection.sent.clear();
+            this.sneak(false);
+        });
+        this.after(4, "obfuscator: un-sneaking behind the wall restores vanilla (check)", () ->
+            this.check(spawned(this.attackerConnection, this.victim), "re-sent once standing, as vanilla shows the nametag through the wall"));
+        this.after(1, "obfuscator: an invisible player behind a wall is withheld", () -> {
+            this.attackerConnection.sent.clear();
+            this.victim.setInvisible(true);
+        });
+        this.hidden("obfuscator: an invisible player behind a wall is withheld (check)", "the attacker got a remove packet for the invisible victim", () -> {
+            this.attackerConnection.sent.clear();
+            this.victim.setInvisible(false);
+        });
+        this.after(4, "obfuscator: an invisible player behind a wall is withheld (visible again)", () ->
+            this.check(spawned(this.attackerConnection, this.victim), "re-sent once the potion wears off"));
+        this.after(1, "obfuscator: an invisible teammate stays sent", () -> {
+            final PlayerTeam team = this.level.getScoreboard().addPlayerTeam("revivalLive"); // see-friendly-invisibles is on by default
+            this.level.getScoreboard().addPlayerToTeam(this.attacker.getScoreboardName(), team);
+            this.level.getScoreboard().addPlayerToTeam(this.victim.getScoreboardName(), team);
+            this.attackerConnection.sent.clear();
+            this.victim.setInvisible(true);
+        });
+        this.after(HIDE_DELAY + 14, "obfuscator: an invisible teammate stays sent (check)", () -> {
+            this.check(!removed(this.attackerConnection, this.victim), "no remove packet: vanilla draws a friendly invisible through walls");
+            this.level.getScoreboard().removePlayerTeam(this.level.getScoreboard().getPlayerTeam("revivalLive"));
+            this.victim.setInvisible(false);
+        });
+        this.after(1, "obfuscator: spectators see everyone", () -> {
+            this.sneak(true);
+            this.attackerConnection.sent.clear();
+        });
+        this.hidden("obfuscator: spectators see everyone (hidden)", "withheld from the surviving attacker", () -> {
+            this.attackerConnection.sent.clear();
+            this.attacker.setGameMode(GameType.SPECTATOR);
+        });
+        this.after(4, "obfuscator: spectators see everyone (check)", () -> {
+            this.check(spawned(this.attackerConnection, this.victim), "re-sent to the spectating attacker");
+            this.attacker.setGameMode(GameType.SURVIVAL);
+            this.attackerConnection.sent.clear();
+        });
+        this.hidden("obfuscator: creative sees everyone (hidden)", "withheld again once the attacker is back in survival", () -> {
+            this.attackerConnection.sent.clear();
+            this.attacker.setGameMode(GameType.CREATIVE);
+        });
+        this.after(4, "obfuscator: creative sees everyone (check)", () -> {
+            this.check(spawned(this.attackerConnection, this.victim), "re-sent to the creative attacker");
+            this.attacker.setGameMode(GameType.SURVIVAL);
+            // A second viewer on the attacker's side of the wall, two blocks along it. It only watches, so it needs no physics tick
+            this.bystanderConnection = new RecordingConnection();
+            this.bystander = this.fakePlayer("RevivalBystander", this.bystanderConnection);
+            this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+        });
+        // Longer than the others: the new viewer's chunks have to be sent before the tracker could pair it
+        this.after(HIDE_DELAY + 30, "obfuscator: a viewer past the budget is sent the player", () -> {
+            this.check(this.victim.revivalObfuscator.hides(this.attacker.getId()) && this.victim.revivalObfuscator.hides(this.bystander.getId()), "withheld from both viewers behind the wall");
+            this.attackerConnection.sent.clear();
+            this.bystanderConnection.sent.clear();
+            // One lookup a tick tests one viewer, and a teleport makes both due at once, so the other is past the budget
+            this.revivalYml("player-obfuscator.block-checks-per-tick", 1);
+            this.victim.snapTo(this.spawn.getX() + 1.5, this.spawn.getY(), this.spawn.getZ() + 4.5, 180.0F, 0.0F);
+        });
+        this.after(3, "obfuscator: a viewer past the budget is sent the player (check)", () -> {
+            this.check(spawned(this.attackerConnection, this.victim) || spawned(this.bystanderConnection, this.victim), "the viewer past the budget was re-sent the victim behind the wall, not left on its old answer");
+            this.revivalYml("player-obfuscator.block-checks-per-tick", 8000);
+            this.sneak(false);
+            this.wall(false);
+            this.obfuscator(false);
+        });
+    }
+
+    // Watches every tick for the victim's remove packet, then checks it on a fixed tick, so the schedule doesn't depend on how long the hide took
+    private void hidden(final String name, final String detail, final Runnable then) {
+        for (int tick = 1; tick <= HIDE_WAIT; tick++) {
+            final int elapsed = tick;
+            this.after(1, name + (tick < HIDE_WAIT ? " (tick " + tick + ")" : ""), () -> {
+                if (elapsed == 1) {
+                    this.hideTick = -1;
+                }
+                if (this.hideTick < 0 && removed(this.attackerConnection, this.victim)) {
+                    this.hideTick = elapsed;
+                }
+                if (elapsed == HIDE_WAIT) {
+                    this.check(this.hideTick > 0, detail + (this.hideTick > 0 ? " (after " + this.hideTick + " ticks)" : ": no remove packet in " + HIDE_WAIT
+                        + " ticks (server tick " + net.minecraft.server.MinecraftServer.currentTick + ", attacker id " + this.attacker.getId()
+                        + ", crouching " + this.victim.isCrouching() + ", invisible " + this.victim.isInvisible()
+                        + ", state hides " + this.victim.revivalObfuscator.hides(this.attacker.getId()) + ", attacker mode " + this.attacker.gameMode() + ")"));
+                    then.run();
+                }
+            });
+        }
+    }
+
+    private void obfuscatorReset() {
+        this.reset(Items.DIAMOND_SWORD, 20);
+        this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 4.5, 180.0F, 0.0F);
+        this.victim.setInvisible(false);
+        this.sneak(false);
+        this.attackerConnection.sent.clear();
+    }
+
+    // A 7-wide, 4-high stone wall 3 blocks in front of the attacker, between the two players
+    private void wall(final boolean build) {
+        final BlockPos base = BlockPos.containing(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 3.0);
+        for (int x = -3; x <= 3; x++) {
+            for (int y = 0; y < 4; y++) {
+                this.level.setBlock(base.offset(x, y, 0), (build ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 3);
+            }
+        }
+    }
+
+    private void sneak(final boolean shift) {
+        this.victim.connection.handlePlayerInput(new ServerboundPlayerInputPacket(new Input(false, false, false, false, false, shift, false)));
+    }
+
+    // A thin ray from the victim's centre to the attacker's eye, with no lead: the line the obfuscator must beat
+    private boolean eyeLineClear() {
+        final var box = this.victim.getBoundingBox();
+        return LineOfSight.blockedAt(new LineOfSight.LevelOccluder().reset(this.level),
+            (box.minX + box.maxX) * 0.5, (box.minY + box.maxY) * 0.5, (box.minZ + box.maxZ) * 0.5,
+            this.attacker.getX(), this.attacker.getEyeY(), this.attacker.getZ()) < 0;
+    }
+
+    private static boolean removed(final RecordingConnection connection, final ServerPlayer player) {
+        return connection.sent.stream().anyMatch(packet -> packet instanceof final ClientboundRemoveEntitiesPacket remove && remove.entityIds().contains(player.getId()));
+    }
+
+    private static boolean spawned(final RecordingConnection connection, final ServerPlayer player) {
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundAddEntityPacket add && add.getId() == player.getId()) {
+                return true;
+            }
+            if (packet instanceof final ClientboundBundlePacket bundle) {
+                for (final Packet<?> sub : bundle.subPackets()) {
+                    if (sub instanceof final ClientboundAddEntityPacket add && add.getId() == player.getId()) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    // Flips player-obfuscator.enabled in revival.yml and reloads it, as an owner would
+    private void obfuscator(final boolean enabled) {
+        this.revivalYml("player-obfuscator.enabled", enabled);
+        this.check(gg.hcfr.revival.Revival.settings().playerObfuscator().enabled() == enabled, "player-obfuscator.enabled is " + enabled + " after /revival reload");
+    }
+
+    // Sets one key in revival.yml and reloads it, as an owner would
+    private void revivalYml(final String key, final Object value) {
+        try {
+            final File file = new File("revival.yml");
+            final YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+            yaml.set(key, value);
+            yaml.save(file);
+        } catch (final java.io.IOException failure) {
+            throw new IllegalStateException(failure);
+        }
+        gg.hcfr.revival.config.RevivalConfig.reload();
+    }
+
+    // Quiet equipment updates (equipment.skip-identical-obfuscated-updates) under Paper's item obfuscation --------
+
+    private int armorDamage;
+
+    private void equipmentScenarios() {
+        this.after(25, "equipment: armor hits with item obfuscation off are broadcast", () -> {
+            this.itemObfuscation(false);
+            this.wearChestplate(Items.DIAMOND_CHESTPLATE);
+        });
+        this.armorHits("equipment: armor hits with item obfuscation off are broadcast");
+        this.after(2, "equipment: armor hits with item obfuscation off are broadcast (check)", () ->
+            this.check(this.victim.getItemBySlot(EquipmentSlot.CHEST).getDamageValue() > this.armorDamage
+                && equipmentPackets(this.attackerConnection, this.victim, EquipmentSlot.CHEST) > 0,
+                "without obfuscation each durability loss reaches the attacker (packets " + equipmentPackets(this.attackerConnection, this.victim, EquipmentSlot.CHEST) + ")"));
+        this.after(1, "equipment: armor hits with item obfuscation on send nothing", () -> {
+            this.itemObfuscation(true);
+            this.wearChestplate(Items.DIAMOND_CHESTPLATE);
+        });
+        this.armorHits("equipment: armor hits with item obfuscation on send nothing");
+        this.after(2, "equipment: armor hits with item obfuscation on send nothing (check)", () -> {
+            final int damage = this.victim.getItemBySlot(EquipmentSlot.CHEST).getDamageValue();
+            this.check(damage >= this.armorDamage + 3, "three hits wore the chestplate (damage " + this.armorDamage + " -> " + damage + ")");
+            this.check(equipmentPackets(this.attackerConnection, this.victim, EquipmentSlot.CHEST) == 0,
+                "no equipment packet for the chestplate reached the attacker (got " + equipmentPackets(this.attackerConnection, this.victim, EquipmentSlot.CHEST) + ")");
+            this.victim.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        });
+        this.after(2, "equipment: a real armor swap is still broadcast", () -> {
+            this.check(equipmentPackets(this.attackerConnection, this.victim, EquipmentSlot.CHEST) == 1, "the swap to iron reached the attacker once (got "
+                + equipmentPackets(this.attackerConnection, this.victim, EquipmentSlot.CHEST) + ")");
+            this.victim.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            this.itemObfuscation(false);
+        });
+    }
+
+    // Three sword hits on the chestplate, a few ticks apart so the tick after each one runs the equipment check
+    private void armorHits(final String name) {
+        for (int i = 1; i <= 3; i++) {
+            this.after(3, name + " (hit " + i + ")", () -> {
+                this.victim.setInvulnerableTime(0);
+                this.victim.setHealth(20.0F);
+                this.hit();
+            });
+        }
+    }
+
+    private void wearChestplate(final Item chestplate) {
+        this.reset(Items.DIAMOND_SWORD, 20);
+        this.victim.setItemSlot(EquipmentSlot.CHEST, new ItemStack(chestplate));
+        this.victim.detectEquipmentUpdates();
+        this.armorDamage = this.victim.getItemBySlot(EquipmentSlot.CHEST).getDamageValue();
+        this.attackerConnection.sent.clear();
+    }
+
+    // Paper reads anticheat.obfuscation.items at startup; set it and rebind as a restart would
+    private void itemObfuscation(final boolean enabled) {
+        final io.papermc.paper.configuration.GlobalConfiguration.Anticheat.Obfuscation.Items items = io.papermc.paper.configuration.GlobalConfiguration.get().anticheat.obfuscation.items;
+        items.enableItemObfuscation = enabled;
+        items.bindDataSanitizer();
+    }
+
+    private static int equipmentPackets(final RecordingConnection connection, final ServerPlayer player, final EquipmentSlot slot) {
+        int count = 0;
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundBundlePacket bundle) {
+                for (final Packet<?> sub : bundle.subPackets()) {
+                    count += equipmentSlots(sub, player, slot);
+                }
+            } else {
+                count += equipmentSlots(packet, player, slot);
+            }
+        }
+        return count;
+    }
+
+    private static int equipmentSlots(final Packet<?> packet, final ServerPlayer player, final EquipmentSlot slot) {
+        if (packet instanceof final ClientboundSetEquipmentPacket equipment && equipment.getEntity() == player.getId()) {
+            return (int) equipment.getSlots().stream().filter(pair -> pair.getFirst() == slot).count();
+        }
+        return 0;
+    }
+
+    // Perception gate (perception-gate.*): one-off events reach only players who could see them ---------------------
+
+    private ItemEntity perceptionItem;
+
+    private void perceptionScenarios() {
+        // The victim 6 blocks away, past a 2-block near-radius and close enough that every blurred point is in earshot
+        // (6.3 + a 6x6x3 cell < 16); the bystander 2 blocks beside the attacker; the wall between them
+        this.perceptionCase("perception: gate off, behind a wall, sends today's packets", () -> {
+            this.revivalYml("perception-gate.near-radius", 2.0);
+            this.revivalYml("perception-gate.enabled", false);
+            this.wall(true);
+        }, () -> {
+            this.expectExact(this.attackerConnection, "attacker");
+            this.expectExact(this.bystanderConnection, "bystander");
+        });
+        this.perceptionCase("perception: behind a wall, events are withheld and sounds blurred", () -> {
+            this.revivalYml("perception-gate.enabled", true);
+            this.check(gg.hcfr.revival.Revival.settings().perceptionGate().enabled(), "perception-gate.enabled is true after /revival reload");
+        }, () -> {
+            this.expectBlurred(this.attackerConnection, "attacker");
+            this.expectBlurred(this.bystanderConnection, "bystander");
+        });
+        this.perceptionCase("perception: in the open, everyone who can see gets today's packets", () -> this.wall(false), () -> {
+            this.expectExact(this.attackerConnection, "attacker");
+            this.expectExact(this.bystanderConnection, "bystander");
+        });
+        this.perceptionCase("perception: a spectator behind the wall sees everything", () -> {
+            this.wall(true);
+            this.attacker.setGameMode(GameType.SPECTATOR);
+        }, () -> {
+            this.expectExact(this.attackerConnection, "spectating attacker");
+            this.expectBlurred(this.bystanderConnection, "bystander");
+        });
+        this.after(1, "perception: cleanup", () -> {
+            final gg.hcfr.revival.obfuscator.PerceptionGate.Stats stats = gg.hcfr.revival.obfuscator.PerceptionGate.stats();
+            this.check(gg.hcfr.revival.Revival.settings().perceptionGate().enabled() && stats.decisions() > 0 && stats.hidden() > 0 && stats.hidden() <= stats.decisions(),
+                "/revival status counts the gate's viewer decisions: " + stats);
+            this.attacker.setGameMode(GameType.SURVIVAL);
+            this.wall(false);
+            this.revivalYml("perception-gate.enabled", false);
+            this.revivalYml("perception-gate.near-radius", 8.0);
+        });
+    }
+
+    // Gated entities (perception-gate.entities.*): thrown potions and listed dropped items are sent only to who could see them
+
+    private ThrownSplashPotion gatedPotion;
+    private org.bukkit.projectiles.ProjectileSource launchShooter;
+    private org.bukkit.projectiles.ProjectileSource splashShooter;
+    private ItemEntity gatedItem;
+    // Tick (from the spawn, 0 = the same tick) each viewer first got the spawn packet, and its owner field; -1 = not yet
+    private final int[] potionSpawnTick = new int[3];
+    private final int[] potionOwner = new int[3];
+    private int potionClearTick;
+    private int potionGoneTick;
+    private int bystanderControlTick;
+
+    private void gatedEntityScenarios() {
+        // The attacker behind the wall, the thrower (victim) 6 blocks away past it, the bystander out in the open beside it
+        this.after(25, "gated entities: setup", () -> {
+            this.reset(Items.DIAMOND_SWORD, 20);
+            this.revivalYml("perception-gate.near-radius", 2.0);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+            this.bystander.snapTo(this.spawn.getX() + 6.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 90.0F, 0.0F);
+            this.wall(true);
+        });
+        this.potionThrow("gate off", false, 1.2);
+        this.after(1, "gated entities: thrown potion, gate off (check)", () -> {
+            this.check(this.potionSpawnTick[0] == 0 && this.potionOwner[0] == this.victim.getId(), "gate off: the attacker behind the wall gets the potion at once, naming the thrower (" + this.potionResult() + ")");
+            this.check(this.potionSpawnTick[2] == 0 && this.potionOwner[2] == this.victim.getId(), "gate off: the bystander gets it at once, naming the thrower");
+            this.bystanderControlTick = this.potionSpawnTick[2];
+        });
+        this.potionThrow("gate on, low", true, 0.3);
+        this.after(1, "gated entities: thrown potion, gate on, low (check)", () -> {
+            this.check(this.potionGoneTick > 0 && this.potionClearTick < 0, "the low potion never cleared the wall and splashed (" + this.potionResult() + ")");
+            this.check(this.potionSpawnTick[0] < 0, "the attacker behind the wall never gets a potion it could not see");
+            this.check(this.potionSpawnTick[1] == 0 && this.potionOwner[1] == this.victim.getId(), "the thrower gets its own potion at once, naming itself");
+            this.check(this.potionSpawnTick[2] == this.bystanderControlTick && this.potionOwner[2] == this.victim.getId(),
+                "the bystander in the open gets it on the same tick as with the gate off, naming the thrower");
+        });
+        this.potionThrow("gate on, over the wall", true, 1.2);
+        this.after(1, "gated entities: thrown potion, gate on, over the wall (check)", () -> {
+            this.check(this.potionSpawnTick[1] == 0 && this.potionOwner[1] == this.victim.getId(), "the thrower gets its own potion at once, naming itself (" + this.potionResult() + ")");
+            this.check(this.potionSpawnTick[2] == this.bystanderControlTick && this.potionOwner[2] == this.victim.getId(),
+                "the bystander in the open gets it on the same tick as with the gate off, naming the thrower");
+            this.check(this.potionClearTick > 0, "the potion rose into the attacker's eye line over the wall (tick " + this.potionClearTick + ")");
+            this.check(this.potionSpawnTick[0] >= 0 && this.potionSpawnTick[0] < this.potionClearTick,
+                "the attacker behind the wall gets it at tick " + this.potionSpawnTick[0] + ", before it clears the wall at tick " + this.potionClearTick);
+            this.check(this.potionOwner[0] == 0, "the attacker, who can't see the thrower, gets the spawn with no thrower");
+            this.check(this.gatedPotion.getOwner() == this.victim, "the server keeps the thrower");
+            this.check(this.launchShooter == this.victim.getBukkitEntity(), "ProjectileLaunchEvent names the thrower");
+            this.check(this.potionGoneTick > 0 && this.splashShooter == this.victim.getBukkitEntity(), "PotionSplashEvent names the thrower");
+        });
+        // A potion dropped behind the wall: the bystander now 25 blocks out in the open
+        this.after(1, "gated entities: a dropped potion behind the wall", () -> {
+            this.bystander.snapTo(this.spawn.getX() + 25.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 90.0F, 0.0F);
+            this.clearConnections();
+            this.gatedItem = this.dropItem(Items.POTION);
+            this.check(addPacket(this.victimConnection, this.gatedItem.getId()) != null, "the player who dropped it gets it at once");
+            this.check(addPacket(this.bystanderConnection, this.gatedItem.getId()) != null, "the bystander in the open 25 blocks away gets it at once");
+            this.check(addPacket(this.attackerConnection, this.gatedItem.getId()) == null, "the attacker behind the wall does not");
+        });
+        this.after(12, "gated entities: a dropped potion behind the wall (still hidden)", () -> {
+            this.check(addPacket(this.attackerConnection, this.gatedItem.getId()) == null, "still not sent to the attacker behind the wall");
+            this.wall(false);
+        });
+        this.after(5, "gated entities: a dropped potion behind the wall (wall gone)", () -> {
+            this.check(addPacket(this.attackerConnection, this.gatedItem.getId()) != null, "sent within 5 ticks of the wall coming down");
+            this.attackerConnection.sent.clear();
+            this.wall(true);
+        });
+        this.after(9, "gated entities: a dropped potion behind the wall (rebuilt, brief)", () ->
+            this.check(!removedId(this.attackerConnection, this.gatedItem.getId()), "not taken away within 9 ticks of losing sight"));
+        this.after(16, "gated entities: a dropped potion behind the wall (rebuilt)", () -> {
+            this.check(removedId(this.attackerConnection, this.gatedItem.getId()), "taken away after two failed tests in a row");
+            this.attackerConnection.sent.clear();
+            this.wall(false);
+        });
+        this.after(5, "gated entities: a dropped potion behind the wall (back in sight)", () -> {
+            this.check(addPacket(this.attackerConnection, this.gatedItem.getId()) != null, "sent again within 5 ticks of a line clearing");
+            this.check(!removedId(this.bystanderConnection, this.gatedItem.getId()), "never taken away from the bystander in the open");
+            this.gatedItem.discard();
+            this.wall(true);
+        });
+        this.after(1, "gated entities: an item not in the list is untouched", () -> {
+            this.clearConnections();
+            final ItemEntity bread = this.dropItem(Items.BREAD);
+            this.check(addPacket(this.attackerConnection, bread.getId()) != null && bread.revivalGate == null, "bread behind the wall is sent to the attacker at once");
+            bread.discard();
+        });
+        this.after(1, "gated entities: gate off sends a dropped potion as before", () -> {
+            this.revivalYml("perception-gate.enabled", false);
+            this.clearConnections();
+            final ItemEntity potion = this.dropItem(Items.POTION);
+            this.check(addPacket(this.attackerConnection, potion.getId()) != null && potion.revivalGate == null, "gate off: the potion behind the wall is sent to the attacker at once");
+            potion.discard();
+        });
+        this.after(1, "gated entities: cleanup", () -> {
+            this.check(!gg.hcfr.revival.Revival.settings().perceptionGate().enabled(), "/revival status: the gate is off");
+            this.wall(false);
+            this.revivalYml("perception-gate.near-radius", 8.0);
+            this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+        });
+    }
+
+    // A viewer who leaves a gated entity's range is forgotten once a second, not on every tick. Runs last of all: the
+    // bystander's chunks would have to be sent again before another scenario could use it
+    private void forgottenViewerScenario() {
+        this.after(25, "gated entities: a viewer who leaves (setup)", () -> {
+            this.revivalYml("perception-gate.enabled", true);
+            this.wall(false);
+            this.attacker.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+            this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+            this.gatedItem = this.dropItem(Items.POTION);
+        });
+        this.after(4, "gated entities: a viewer who leaves (gone)", () -> {
+            this.check(this.gatedItem.revivalGate.pairs(this.bystander.getId()), "the bystander near a dropped potion is paired with it");
+            this.bystander.snapTo(this.spawn.getX() + 120.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+        });
+        // One tick more than the second between two forgetting passes
+        this.after(21, "gated entities: a viewer who leaves (check)", () -> {
+            this.check(!this.gatedItem.revivalGate.pairs(this.bystander.getId()), "120 blocks away, past the potion's tracking range, the bystander is forgotten within a second");
+            this.check(this.gatedItem.revivalGate.pairs(this.attacker.getId()), "the attacker still in range stays paired");
+            this.gatedItem.discard();
+            this.revivalYml("perception-gate.enabled", false);
+        });
+    }
+
+    // A death pile: 30 potions in one block behind the wall cost a test per viewer, not one per potion, and leave the events their budget
+    private final java.util.List<ItemEntity> pile = new java.util.ArrayList<>();
+    private int pileMaxTests;
+
+    private void gateBudgetScenarios() {
+        this.after(25, "gate budget: setup", () -> {
+            this.reset(Items.DIAMOND_SWORD, 20);
+            this.revivalYml("perception-gate.near-radius", 2.0);
+            this.revivalYml("perception-gate.enabled", true);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+            this.bystander.snapTo(this.spawn.getX() + 6.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 90.0F, 0.0F);
+            this.wall(true);
+        });
+        this.after(1, "gate budget: 30 potions dropped in one spot behind the wall, and a totem pop in the open", () -> {
+            this.clearConnections();
+            this.pileMaxTests = 0;
+            for (int i = 0; i < 30; i++) {
+                final ItemEntity item = new ItemEntity(this.level, this.victim.getX(), this.victim.getY(), this.victim.getZ(), new ItemStack(Items.POTION));
+                item.setPickUpDelay(32767);
+                item.setDeltaMovement(Vec3.ZERO);
+                this.level.addFreshEntity(item);
+                this.pile.add(item);
+            }
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+            this.victim.setHealth(1.0F);
+            this.victim.setInvulnerableTime(0);
+            this.hurt(this.level.damageSources().magic(), 5.0F);
+            this.check(this.victim.isAlive() && this.victim.getOffhandItem().isEmpty(), "the totem saved the victim");
+            this.check(this.totemEvents(this.bystanderConnection) == 1, "the bystander in the open gets the totem pop in the same tick as the pile");
+            this.check(this.totemEvents(this.attackerConnection) == 0 && this.sounds(this.attackerConnection, SoundEvents.TOTEM_USE).size() == 1,
+                "the attacker behind the wall gets only the blurred totem sound");
+            this.check(this.pile.stream().noneMatch(item -> addPacket(this.attackerConnection, item.getId()) != null), "no potion of the pile reaches the attacker behind the wall");
+            this.check(this.pile.stream().allMatch(item -> addPacket(this.bystanderConnection, item.getId()) != null), "every potion of the pile reaches the bystander in the open at once");
+        });
+        for (int tick = 1; tick <= 12; tick++) {
+            this.after(1, "gate budget: pile tests (tick " + tick + ")", () -> this.pileMaxTests = Math.max(this.pileMaxTests, this.entityTestsLastTick()));
+        }
+        this.after(1, "gate budget: pile tests (result)", () -> {
+            this.check(this.pileMaxTests >= 1 && this.pileMaxTests <= 6, "at most " + this.pileMaxTests + " gated-entity tests a tick for 30 potions and 2 viewers (one per potion would be 60)");
+            this.check(this.pile.stream().noneMatch(item -> addPacket(this.attackerConnection, item.getId()) != null), "still none reaches the attacker");
+            this.pile.forEach(net.minecraft.world.entity.Entity::discard);
+            this.pile.clear();
+            this.victim.setHealth(20.0F);
+            this.wall(false);
+            this.revivalYml("perception-gate.enabled", false);
+            this.revivalYml("perception-gate.near-radius", 8.0);
+            this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+        });
+    }
+
+    // Frozen view (perception-gate.frozen-view.*): what a viewer who can't see a player stops being sent ------------
+
+    private final java.util.Map<String, List<String>> handRuns = new java.util.HashMap<>();
+    private int walkCatchUp;
+    private int walkClear;
+
+    private void frozenViewScenarios() {
+        this.after(25, "frozen view: setup", () -> {
+            this.reset(Items.DIAMOND_SWORD, 20);
+            this.revivalYml("perception-gate.near-radius", 2.0);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+            this.bystander.snapTo(this.spawn.getX() + 6.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 90.0F, 0.0F);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+            this.victim.removeAllEffects(); // the last totem pop's
+            this.victim.setAbsorptionAmount(0.0F);
+        });
+        // Select a potion, throw it, back to the sword: the same sequence under each setting
+        this.handRun("gate off, open", false, false, false);
+        this.handRun("gate off, wall", false, false, true);
+        this.handRun("frozen view off, wall", true, false, true);
+        this.handRun("frozen view, open", true, true, false);
+        this.handRun("frozen view, wall", true, true, true);
+        this.after(1, "frozen view: hand items", () -> {
+            final List<String> today = this.handRuns.get("gate off, open");
+            this.check(today.size() == 3, "today the attacker gets all three hand changes " + today);
+            this.check(this.handRuns.get("frozen view, open").equals(today), "in the open with frozen view on, identical to gate off " + this.handRuns.get("frozen view, open"));
+            this.check(this.handRuns.get("frozen view off, wall").equals(this.handRuns.get("gate off, wall")), "frozen view off: identical to today behind the wall");
+            this.check(this.handRuns.get("frozen view, wall").isEmpty(), "behind the wall the attacker gets no equipment packet " + this.handRuns.get("frozen view, wall"));
+            this.check(this.handRuns.get("frozen view, wall bystander").equals(today), "the bystander in the open still gets all three " + this.handRuns.get("frozen view, wall bystander"));
+        });
+        // Totem: equipping is sent, losing it on a pop is not
+        this.after(1, "frozen view: totem equip", () -> {
+            this.clearConnections();
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+        });
+        this.after(2, "frozen view: totem pop", () -> {
+            this.check(this.equipment(this.attackerConnection).equals(List.of("offhand=minecraft:totem_of_undying")), "the totem equip reaches the attacker behind the wall " + this.equipment(this.attackerConnection));
+            this.clearConnections();
+            this.victim.setHealth(1.0F);
+            this.victim.setInvulnerableTime(0);
+            this.victim.lastHurt = 0.0F;
+            this.victim.revivalDamageWindows = null;
+            final boolean hurt = this.hurt(this.level.damageSources().magic(), 5.0F);
+            this.check(this.victim.isAlive() && this.victim.getOffhandItem().isEmpty(), "the totem saved the victim (hurt " + hurt + ", health " + this.victim.getHealth()
+                + ", off hand " + this.victim.getOffhandItem() + ", alive " + this.victim.isAlive() + ", absorption " + this.victim.getAbsorptionAmount()
+                + ", effects " + this.victim.getActiveEffects() + ", mode " + this.victim.gameMode() + ", invulnerable " + this.victim.isInvulnerable() + ")");
+        });
+        this.after(2, "frozen view: totem pop (check)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty(), "its loss doesn't reach the attacker behind the wall " + this.equipment(this.attackerConnection));
+            this.check(this.equipment(this.bystanderConnection).equals(List.of("offhand=minecraft:air")), "the bystander sees it go " + this.equipment(this.bystanderConnection));
+            this.check(this.particleValues(this.attackerConnection) == 0 && this.particleValues(this.bystanderConnection) > 0, "the pop's effect particles reach only the bystander");
+            this.check(this.frozenPairs() >= 1, "/revival status counts the frozen pair");
+        });
+        // Eating behind the wall: no using flag, no particles
+        this.eat("golden apple", Items.GOLDEN_APPLE, true);
+        this.eat("bread", Items.BREAD, false);
+        this.after(1, "frozen view: catch-up once the wall goes", () -> {
+            this.victim.removeAllEffects();
+            this.victim.setHealth(20.0F);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+            this.clearConnections();
+            this.wall(false);
+        });
+        this.after(12, "frozen view: catch-up once the wall goes (check)", () -> {
+            this.check(this.equipment(this.attackerConnection).contains("offhand=minecraft:air"), "the attacker is caught up on the popped totem " + this.equipment(this.attackerConnection));
+            this.check(this.frozenPairs() == 0, "nothing stays frozen in the open");
+        });
+        this.walkIntoView();
+        this.pairing();
+        this.scrollRun("in the open", false);
+        this.scrollRun("behind the wall", true);
+        this.frozenScroll();
+        this.damagedSword(true);
+        this.damagedSword(false);
+        this.twoSnapshots();
+        this.handSwap();
+        this.switchedOff();
+        this.after(1, "frozen view: teardown", () -> {
+            this.victim.stopUsingItem();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            this.victim.removeAllEffects();
+            this.wall(false);
+            this.revivalYml("perception-gate.frozen-view.enabled", false);
+            this.revivalYml("perception-gate.enabled", false);
+            this.revivalYml("perception-gate.near-radius", 8.0);
+            this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+        });
+    }
+
+    // The facing rule (perception-gate.view-angle): in the open, a viewer turned away gets what one behind a wall gets ---
+
+    private void facingScenarios() {
+        // The victim 6 blocks in front of the attacker's spawn, past a 2-block near-radius, and no wall anywhere; the
+        // bystander beside the attacker keeps facing the victim
+        this.perceptionCase("facing: in the open, a viewer turned away gets the hidden versions", () -> {
+            this.revivalYml("perception-gate.near-radius", 2.0);
+            this.revivalYml("perception-gate.enabled", true);
+            this.check(gg.hcfr.revival.Revival.settings().perceptionGate().viewAngle() == 120.0, "perception-gate.view-angle defaults to 120");
+            this.wall(false);
+            this.turnAttacker(180.0F);
+        }, () -> {
+            this.expectBlurred(this.attackerConnection, "attacker turned away");
+            this.expectExact(this.bystanderConnection, "bystander facing");
+        });
+        // The bystander's test for the totem pop spends the 1-lookup budget; the splash has its own answer, so the
+        // attacker's is decided after the budget ran out
+        this.perceptionCase("facing: out of budget, a viewer turned away still gets the hidden versions", () -> {
+            this.revivalYml("perception-gate.block-checks-per-tick", 1);
+            this.turnAttacker(180.0F);
+        }, () -> this.expectBlurred(this.attackerConnection, "attacker turned away, budget spent"));
+        this.perceptionCase("facing: view-angle 0 leaves only the line of sight", () -> {
+            this.revivalYml("perception-gate.block-checks-per-tick", 24000);
+            this.revivalYml("perception-gate.view-angle", 0.0);
+            this.turnAttacker(180.0F);
+        }, () -> {
+            this.expectExact(this.attackerConnection, "attacker turned away, no facing rule");
+            this.expectExact(this.bystanderConnection, "bystander");
+        });
+        // Frozen view: hands and the eating flag are held back from the attacker turned away, and sent once it turns back
+        this.after(25, "facing: frozen view, turned away (setup)", () -> {
+            this.reset(Items.DIAMOND_SWORD, 20);
+            this.revivalYml("perception-gate.view-angle", 120.0);
+            this.revivalYml("perception-gate.frozen-view.enabled", true);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+            this.victim.getFoodData().setFoodLevel(10);
+            this.victim.removeAllEffects();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            this.turnAttacker(180.0F);
+        });
+        this.after(4, "facing: frozen view, turned away (hands)", () -> {
+            this.clearConnections();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GOLDEN_APPLE));
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+        });
+        this.after(3, "facing: frozen view, turned away (eat)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty(), "no hand change reaches the attacker turned away " + this.equipment(this.attackerConnection));
+            this.check(this.equipment(this.bystanderConnection).contains("mainhand=minecraft:golden_apple") && this.equipment(this.bystanderConnection).contains("offhand=minecraft:splash_potion"),
+                "the bystander facing the victim gets both hands " + this.equipment(this.bystanderConnection));
+            this.victim.startUsingItem(InteractionHand.MAIN_HAND);
+        });
+        this.after(3, "facing: frozen view, turned away (check)", () -> {
+            this.check(this.victim.isUsingItem(), "the victim is eating");
+            this.check(this.usingFlags(this.attackerConnection).isEmpty(), "no using flag reaches the attacker turned away " + this.usingFlags(this.attackerConnection));
+            this.check(this.usingFlags(this.bystanderConnection).contains(true), "the bystander sees the eating start");
+            this.check(this.frozenPairs() >= 1, "/revival status counts the frozen pair");
+            this.clearConnections();
+            this.turnAttacker(0.0F);
+        });
+        this.after(4, "facing: frozen view, turned back", () -> {
+            this.check(this.equipment(this.attackerConnection).contains("mainhand=minecraft:golden_apple") && this.equipment(this.attackerConnection).contains("offhand=minecraft:splash_potion")
+                && this.usingFlags(this.attackerConnection).contains(true), "the attacker has the hands and the eating flag within 4 ticks of turning back "
+                + this.equipment(this.attackerConnection) + " " + this.usingFlags(this.attackerConnection));
+            this.check(this.frozenPairs() == 0, "nothing stays frozen once it faces the victim");
+            this.victim.stopUsingItem();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        });
+        // Gated entities: a potion thrown almost straight up, and one dropped, where the attacker isn't looking
+        this.after(3, "facing: a potion thrown where the attacker isn't looking", () -> {
+            this.turnAttacker(180.0F);
+            this.clearConnections();
+            this.gatedPotion = new ThrownSplashPotion(this.level, this.victim, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+            this.gatedPotion.setDeltaMovement(0.0, 1.2, 0.02);
+            this.level.addFreshEntity(this.gatedPotion);
+        });
+        this.after(6, "facing: a potion thrown where the attacker isn't looking (in the air)", () -> {
+            final ClientboundAddEntityPacket seen = addPacket(this.bystanderConnection, this.gatedPotion.getId());
+            this.check(seen != null && seen.getData() == this.victim.getId(), "the bystander facing the thrower gets the potion, naming the thrower");
+            this.check(!this.gatedPotion.isRemoved() && addPacket(this.attackerConnection, this.gatedPotion.getId()) == null, "the attacker turned away gets no potion while it flies");
+            this.turnAttacker(0.0F);
+        });
+        this.after(3, "facing: a potion thrown where the attacker isn't looking (turned toward it)", () -> {
+            this.check(!this.gatedPotion.isRemoved() && addPacket(this.attackerConnection, this.gatedPotion.getId()) != null, "the attacker gets it within 3 ticks of turning toward it");
+            this.gatedPotion.discard();
+        });
+        this.after(1, "facing: a potion dropped where the attacker isn't looking", () -> {
+            this.turnAttacker(180.0F);
+            this.clearConnections();
+            this.gatedItem = this.dropItem(Items.POTION);
+            this.check(addPacket(this.bystanderConnection, this.gatedItem.getId()) != null, "the bystander facing it gets it at once");
+            this.check(addPacket(this.attackerConnection, this.gatedItem.getId()) == null, "the attacker turned away does not");
+        });
+        this.after(12, "facing: a potion dropped where the attacker isn't looking (still turned away)", () -> {
+            this.check(addPacket(this.attackerConnection, this.gatedItem.getId()) == null, "still not sent to the attacker turned away");
+            this.turnAttacker(0.0F);
+        });
+        this.after(5, "facing: a potion dropped where the attacker isn't looking (turned toward it)", () -> {
+            this.check(addPacket(this.attackerConnection, this.gatedItem.getId()) != null, "sent within 5 ticks of the attacker turning toward it");
+            this.attackerConnection.sent.clear();
+            this.turnAttacker(180.0F);
+        });
+        this.after(9, "facing: a potion dropped where the attacker isn't looking (turned away again, brief)", () ->
+            this.check(!removedId(this.attackerConnection, this.gatedItem.getId()), "not taken away within 9 ticks of turning away"));
+        this.after(16, "facing: a potion dropped where the attacker isn't looking (turned away again)", () -> {
+            this.check(removedId(this.attackerConnection, this.gatedItem.getId()), "taken away after two failed tests in a row");
+            this.check(!removedId(this.bystanderConnection, this.gatedItem.getId()), "never taken away from the bystander facing it");
+            this.gatedItem.discard();
+        });
+        this.after(1, "facing: teardown", () -> {
+            this.turnAttacker(0.0F);
+            this.revivalYml("perception-gate.frozen-view.enabled", false);
+            this.revivalYml("perception-gate.enabled", false);
+            this.revivalYml("perception-gate.near-radius", 8.0);
+        });
+    }
+
+    // The attacker at its spawn: yaw 0 faces the victim at +z, yaw 180 turns its back
+    private void turnAttacker(final float yaw) {
+        this.attacker.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ(), yaw, 0.0F);
+    }
+
+    private void handRun(final String name, final boolean gate, final boolean frozen, final boolean wall) {
+        this.after(1, "frozen view: hands, " + name, () -> {
+            this.revivalYml("perception-gate.enabled", gate);
+            this.revivalYml("perception-gate.frozen-view.enabled", frozen);
+            this.wall(wall);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+        });
+        this.after(4, "frozen view: hands, " + name + " (potion)", () -> {
+            this.clearConnections();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+        });
+        this.after(2, "frozen view: hands, " + name + " (thrown)", () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY));
+        this.after(2, "frozen view: hands, " + name + " (sword)", () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD)));
+        this.after(2, "frozen view: hands, " + name + " (record)", () -> {
+            this.handRuns.put(name, this.equipment(this.attackerConnection));
+            this.handRuns.put(name + " bystander", this.equipment(this.bystanderConnection));
+        });
+    }
+
+    private void eat(final String name, final Item food, final boolean particles) {
+        this.after(1, "frozen view: eating " + name + " behind the wall", () -> {
+            this.victim.getFoodData().setFoodLevel(10);
+            this.victim.removeAllEffects(); // the pop's, so the apple's are new
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(food));
+        });
+        this.after(2, "frozen view: eating " + name + " behind the wall (start)", () -> {
+            this.clearConnections();
+            this.victim.startUsingItem(InteractionHand.MAIN_HAND);
+            this.check(this.victim.isUsingItem(), "the victim eats");
+        });
+        this.after(45, "frozen view: eating " + name + " behind the wall (check)", () -> {
+            this.check(!this.victim.isUsingItem(), "the victim finished eating");
+            this.check(this.usingFlags(this.attackerConnection).isEmpty(), "no using-flag change reaches the attacker " + this.usingFlags(this.attackerConnection));
+            this.check(this.particleValues(this.attackerConnection) == 0, "no effect particles reach the attacker");
+            this.check(this.usingFlags(this.bystanderConnection).contains(true) && this.usingFlags(this.bystanderConnection).contains(false), "the bystander sees the eating start and stop");
+            this.check(this.usingFlags(this.victimConnection).contains(true), "the victim's own client still gets its flags");
+            if (particles) {
+                this.check(this.particleValues(this.bystanderConnection) > 0, "the bystander gets the new particles");
+            }
+        });
+    }
+
+    // The victim walks out from behind the wall, eating with a potion in its off hand; the catch-up must not lag the line
+    private void walkIntoView() {
+        this.after(1, "frozen view: walking into view", () -> {
+            this.wall(true);
+            this.bystander.snapTo(this.spawn.getX() - 6.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 270.0F, 0.0F);
+            this.victim.getFoodData().setFoodLevel(10);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GOLDEN_APPLE));
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+        });
+        this.after(4, "frozen view: walking into view (eat)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty() || !this.equipment(this.attackerConnection).contains("offhand=minecraft:splash_potion"), "the off-hand potion is withheld behind the wall");
+            this.clearConnections();
+            this.victim.startUsingItem(InteractionHand.MAIN_HAND);
+            this.walkCatchUp = -1;
+            this.walkClear = -1;
+        });
+        for (int tick = 1; tick <= 20; tick++) {
+            final int elapsed = tick;
+            this.after(1, "frozen view: walking into view (tick " + tick + ")", () -> {
+                // Packets from the last tick and the position they were sent for, before this tick's step
+                if (this.walkCatchUp < 0 && this.equipment(this.attackerConnection).contains("offhand=minecraft:splash_potion")
+                    && this.equipment(this.attackerConnection).contains("mainhand=minecraft:golden_apple") && this.usingFlags(this.attackerConnection).contains(true)) {
+                    this.walkCatchUp = elapsed;
+                }
+                if (this.walkClear < 0 && this.eyeLineClear()) {
+                    this.walkClear = elapsed;
+                }
+                this.victim.snapTo(this.victim.getX() + 0.5, this.victim.getY(), this.victim.getZ(), 180.0F, 0.0F);
+            });
+        }
+        this.after(1, "frozen view: walking into view (check)", () -> {
+            this.check(this.victim.isUsingItem(), "still eating when it came into view");
+            this.check(this.walkClear > 0, "the line cleared on tick " + this.walkClear);
+            this.check(this.walkCatchUp > 0 && this.walkCatchUp <= this.walkClear, "the attacker had the hands and using flag by tick " + this.walkCatchUp + ", the line cleared on tick " + this.walkClear);
+            this.victim.stopUsingItem();
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+        });
+    }
+
+    // Unpairs the victim from the attacker and pairs it again, holding a potion, eating and with effects
+    private void pairing() {
+        for (final boolean wall : new boolean[] {false, true}) {
+            final String name = wall ? "behind the wall" : "in the open";
+            this.after(4, "frozen view: a new viewer " + name, () -> {
+                this.wall(wall);
+                this.victim.getFoodData().setFoodLevel(10);
+                this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GOLDEN_APPLE));
+                this.victim.setItemInHand(InteractionHand.OFF_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+                this.victim.addEffect(new MobEffectInstance(MobEffects.SPEED, 600));
+                this.victim.startUsingItem(InteractionHand.MAIN_HAND);
+                this.attacker.getBukkitEntity().hidePlayer(this, this.victim.getBukkitEntity());
+            });
+            this.after(2, "frozen view: a new viewer " + name + " (pair)", () -> {
+                this.check(removed(this.attackerConnection, this.victim), "unpaired");
+                this.clearConnections();
+                this.attacker.getBukkitEntity().showPlayer(this, this.victim.getBukkitEntity());
+            });
+            this.after(1, "frozen view: a new viewer " + name + " (check)", () -> {
+                this.check(spawned(this.attackerConnection, this.victim), "paired again");
+                final List<String> hands = this.equipment(this.attackerConnection);
+                if (wall) {
+                    this.check(!hands.contains("offhand=minecraft:splash_potion") && !hands.contains("mainhand=minecraft:golden_apple"), "neutral hands behind the wall " + hands);
+                    this.check(!this.usingFlags(this.attackerConnection).contains(true) && this.particleValues(this.attackerConnection) == this.emptyParticleValues(this.attackerConnection),
+                        "no using flag and no particles behind the wall");
+                } else {
+                    this.check(hands.contains("offhand=minecraft:splash_potion") && hands.contains("mainhand=minecraft:golden_apple"), "the real hands within a tick in the open " + hands);
+                    this.check(this.usingFlags(this.attackerConnection).contains(true) && this.particleValues(this.attackerConnection) > this.emptyParticleValues(this.attackerConnection),
+                        "the real using flag and particles within a tick in the open");
+                }
+                this.victim.stopUsingItem();
+                this.victim.removeAllEffects();
+            });
+        }
+        this.after(1, "frozen view: a new viewer behind the wall is caught up in the open", () -> {
+            this.clearConnections();
+            this.wall(false);
+        });
+        this.after(6, "frozen view: a new viewer behind the wall is caught up in the open (check)", () -> {
+            final List<String> hands = this.equipment(this.attackerConnection);
+            this.check(hands.contains("offhand=minecraft:splash_potion") && hands.contains("mainhand=minecraft:golden_apple"), "caught up on the hands " + hands);
+            this.check(this.frozenPairs() == 0, "nothing stays frozen");
+        });
+    }
+
+    private int scrollTests;
+
+    // Hands set in the open, then the wall (or not), so nothing is frozen when the scrolling starts
+    private void handsThenWall(final String name, final boolean wall, final Runnable then) {
+        this.after(1, name + " (hands)", () -> {
+            this.victim.stopUsingItem();
+            this.victim.removeAllEffects();
+            this.wall(false);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        });
+        this.after(8, name + " (wall)", () -> this.wall(wall));
+        this.after(4, name + " (start)", () -> {
+            this.check(this.frozenPairs() == 0, name + ": nothing frozen to start with");
+            this.clearConnections();
+            this.scrollTests = 0;
+            then.run();
+        });
+    }
+
+    // Scrolling between two unlisted items: every change is sent, and frozen view runs no test
+    private void scrollRun(final String where, final boolean wall) {
+        final String name = "frozen view: scrolling unlisted items " + where;
+        this.handsThenWall(name, wall, () -> { });
+        for (int i = 1; i <= 20; i++) {
+            final boolean axe = i % 2 == 1;
+            this.after(1, name + " (scroll " + i + ")", () -> {
+                this.scrollTests += this.frozenTestsLastTick();
+                this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(axe ? Items.STONE_AXE : Items.DIAMOND_SWORD));
+            });
+        }
+        this.after(2, name + " (check)", () -> {
+            this.scrollTests += this.frozenTestsLastTick();
+            final long sent = this.equipment(this.attackerConnection).stream().filter(slot -> slot.startsWith("mainhand=")).count();
+            this.check(sent == 20, name + ": the attacker gets all 20 changes (got " + sent + ")");
+            this.check(this.scrollTests == 0, name + ": frozen view ran no test (ran " + this.scrollTests + ")");
+        });
+    }
+
+    // Once a hand is frozen, more changes to it cost no test beyond the cadence retests (every 2 ticks at this distance)
+    private void frozenScroll() {
+        final String name = "frozen view: scrolling a frozen hand";
+        this.handsThenWall(name, true, () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING)));
+        this.after(2, name + " (frozen)", () -> {
+            this.check(this.frozenPairs() >= 1, name + ": the potion froze the hand");
+            this.scrollTests = 0;
+        });
+        for (int i = 1; i <= 20; i++) {
+            final boolean axe = i % 2 == 1;
+            final boolean first = i == 1;
+            this.after(1, name + " (scroll " + i + ")", () -> {
+                if (!first) {
+                    this.scrollTests += this.frozenTestsLastTick();
+                }
+                // Neither is the sword the attacker has, which would unfreeze the hand silently
+                this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(axe ? Items.STONE_AXE : Items.BOW));
+            });
+        }
+        this.after(1, name + " (check)", () -> {
+            this.scrollTests += this.frozenTestsLastTick();
+            this.check(this.equipment(this.attackerConnection).stream().noneMatch(slot -> slot.startsWith("mainhand=")),
+                name + ": nothing reaches the attacker " + this.equipment(this.attackerConnection));
+            this.check(this.scrollTests >= 5 && this.scrollTests <= 12, name + ": " + this.scrollTests + " tests over 20 changes in 20 ticks, only the cadence retests (every 2 ticks), not one per change");
+            this.check(this.frozenPairs() >= 1, name + ": still frozen behind the wall");
+        });
+    }
+
+    private long comparedBefore;
+
+    // Sword, potion, then the same sword damaged: with item obfuscation the viewer can't tell, so the hand unfreezes silently
+    private void damagedSword(final boolean obfuscation) {
+        final String name = "frozen view: sword, potion, damaged sword, item obfuscation " + (obfuscation ? "on" : "off");
+        // The bystander behind the wall too: two viewers frozen by the same change share one comparison
+        this.after(1, name + " (bystander behind the wall)", () -> this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F));
+        this.handsThenWall(name, true, () -> {
+            this.itemObfuscation(obfuscation);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+        });
+        this.after(2, name + " (damaged sword)", () -> {
+            final ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+            sword.setDamageValue(100);
+            this.comparedBefore = gg.hcfr.revival.obfuscator.EquipmentUpdates.compared();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, sword);
+        });
+        this.after(2, name + " (check)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty(), name + ": nothing reaches the attacker " + this.equipment(this.attackerConnection));
+            final long compares = gg.hcfr.revival.obfuscator.EquipmentUpdates.compared() - this.comparedBefore;
+            this.check(compares == (obfuscation ? 1 : 0), name + ": " + (obfuscation ? "one byte compare for the two viewers behind the wall, not one each" : "no byte compare") + " (" + compares + ")");
+            if (obfuscation) {
+                this.check(this.frozenPairs() == 0, name + ": back to what the attacker has, unfrozen");
+            } else {
+                this.check(this.frozenPairs() >= 1, name + ": the durability shows, so it stays frozen");
+            }
+            this.clearConnections();
+            this.wall(false);
+        });
+        this.after(8, name + " (open)", () -> {
+            final List<String> hands = this.equipment(this.attackerConnection);
+            this.check(obfuscation ? hands.isEmpty() : hands.equals(List.of("mainhand=minecraft:diamond_sword")), name + ": in the open, " + (obfuscation ? "nothing to catch up " : "caught up ") + hands);
+            this.check(this.frozenPairs() == 0, name + ": nothing stays frozen");
+            this.itemObfuscation(false);
+            this.bystander.snapTo(this.spawn.getX() + 6.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 90.0F, 0.0F);
+        });
+    }
+
+    // Two viewers frozen on the same hand at different times, each on another potion: an answer worked out for one
+    // viewer's snapshot must not be reused for the other's
+    private void twoSnapshots() {
+        final String name = "frozen view: two viewers, two snapshots";
+        this.handsThenWall(name, false, () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING)));
+        this.after(4, name + " (wall)", () -> this.wall(true));
+        // Only the attacker is behind the wall: it is frozen on the healing potion
+        this.after(4, name + " (second potion)", () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HARMING)));
+        this.after(2, name + " (bystander behind the wall)", () -> this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F));
+        // Now the bystander too: it is frozen on the harming potion
+        this.after(2, name + " (sword)", () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD)));
+        this.after(2, name + " (back to the first potion)", () -> {
+            this.check(this.frozenPairs() == 2, name + ": both viewers are frozen (" + this.frozenPairs() + ")");
+            this.clearConnections();
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+        });
+        this.after(2, name + " (check)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty() && this.equipment(this.bystanderConnection).isEmpty(),
+                name + ": nothing reaches either viewer behind the wall " + this.equipment(this.attackerConnection) + " " + this.equipment(this.bystanderConnection));
+            this.check(this.frozenPairs() == 1, name + ": the attacker has that potion and is unfrozen, the bystander has the other and stays frozen (" + this.frozenPairs() + ")");
+            this.clearConnections();
+            this.wall(false);
+        });
+        this.after(8, name + " (open)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty(), name + ": the attacker has nothing to catch up " + this.equipment(this.attackerConnection));
+            this.check(this.equipment(this.bystanderConnection).equals(List.of("mainhand=minecraft:splash_potion")),
+                name + ": the bystander is caught up on the hand " + this.equipment(this.bystanderConnection));
+            this.check(this.frozenPairs() == 0, name + ": nothing stays frozen");
+            this.bystander.snapTo(this.spawn.getX() + 6.0, this.spawn.getY(), this.spawn.getZ() + 6.0, 90.0F, 0.0F);
+        });
+    }
+
+    // A hand swap (F) behind the wall: vanilla's swap event would reach every tracker and leave frozen view's record of the hands the wrong way round
+    private void handSwap() {
+        final String apple = "frozen view: a golden apple swapped to the off hand";
+        this.handsThenWall(apple, true, () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GOLDEN_APPLE)));
+        this.after(2, apple + " (swap)", () -> {
+            this.clearConnections();
+            this.swapHands();
+        });
+        this.after(2, apple + " (check)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty() && this.entityEvents(this.attackerConnection, EntityEvent.SWAP_HANDS) == 0,
+                apple + ": nothing reaches the attacker behind the wall " + this.equipment(this.attackerConnection));
+            this.check(this.equipment(this.bystanderConnection).equals(List.of("mainhand=minecraft:air", "offhand=minecraft:golden_apple")),
+                apple + ": the bystander in the open gets both hands " + this.equipment(this.bystanderConnection));
+            this.clearConnections();
+            this.wall(false);
+        });
+        this.after(8, apple + " (open)", () -> {
+            final List<String> hands = this.equipment(this.attackerConnection);
+            this.check(hands.contains("mainhand=minecraft:air") && hands.contains("offhand=minecraft:golden_apple") && !hands.contains("mainhand=minecraft:golden_apple"),
+                apple + ": the attacker is caught up on the hands as they are " + hands);
+            this.check(this.frozenPairs() == 0, apple + ": nothing stays frozen");
+        });
+        final String totem = "frozen view: a totem swapped to the off hand";
+        this.handsThenWall(totem, true, () -> this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.TOTEM_OF_UNDYING)));
+        this.after(2, totem + " (swap)", () -> {
+            this.clearConnections();
+            this.swapHands();
+        });
+        this.after(2, totem + " (lost)", () -> {
+            this.check(this.equipment(this.attackerConnection).equals(List.of("offhand=minecraft:totem_of_undying")) && this.entityEvents(this.attackerConnection, EntityEvent.SWAP_HANDS) == 0,
+                totem + ": the attacker behind the wall gets the off hand's totem and no swap event " + this.equipment(this.attackerConnection));
+            this.clearConnections();
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        });
+        this.after(2, totem + " (check)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty(), totem + ": its loss from the off hand doesn't reach the attacker " + this.equipment(this.attackerConnection));
+            this.clearConnections();
+            this.wall(false);
+        });
+        this.after(8, totem + " (open)", () -> {
+            final List<String> hands = this.equipment(this.attackerConnection);
+            this.check(hands.contains("mainhand=minecraft:air") && hands.contains("offhand=minecraft:air"), totem + ": the attacker is caught up on both empty hands " + hands);
+            this.check(this.frozenPairs() == 0, totem + ": nothing stays frozen");
+        });
+    }
+
+    // What the swap-hands key does: ServerGamePacketListenerImpl.handlePlayerAction, SWAP_ITEM_WITH_OFFHAND
+    private void swapHands() {
+        final ItemStack off = this.victim.getItemInHand(InteractionHand.OFF_HAND);
+        this.victim.setItemInHand(InteractionHand.OFF_HAND, this.victim.getItemInHand(InteractionHand.MAIN_HAND));
+        this.victim.setItemInHand(InteractionHand.MAIN_HAND, off);
+    }
+
+    // Frozen view turned off while a player eats: a viewer paired afterwards gets the real using flag, not the one from before the meal
+    private void switchedOff() {
+        final String name = "frozen view: turned off mid-meal";
+        this.handsThenWall(name, false, () -> {
+            this.victim.getFoodData().setFoodLevel(10);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BREAD));
+        });
+        this.after(2, name + " (eat)", () -> this.victim.startUsingItem(InteractionHand.MAIN_HAND));
+        this.after(2, name + " (off)", () -> {
+            this.revivalYml("perception-gate.frozen-view.enabled", false);
+            this.attacker.getBukkitEntity().hidePlayer(this, this.victim.getBukkitEntity());
+        });
+        this.after(2, name + " (pair)", () -> {
+            this.clearConnections();
+            this.attacker.getBukkitEntity().showPlayer(this, this.victim.getBukkitEntity());
+        });
+        this.after(1, name + " (check)", () -> {
+            this.check(this.victim.isUsingItem() && spawned(this.attackerConnection, this.victim), name + ": paired again while still eating");
+            this.check(this.usingFlags(this.attackerConnection).contains(true), name + ": the new viewer gets the real using flag " + this.usingFlags(this.attackerConnection));
+            this.victim.stopUsingItem();
+        });
+    }
+
+    // Frozen view's tests of the last tick, from /revival status
+    private int frozenTestsLastTick() {
+        return gg.hcfr.revival.obfuscator.PerceptionGate.stats().frozenTests();
+    }
+
+    // The victim's equipment slots in what a connection got, in order, as "slot=item"
+    private List<String> equipment(final RecordingConnection connection) {
+        final List<String> slots = new java.util.ArrayList<>();
+        for (final Packet<?> packet : this.flatten(connection)) {
+            if (packet instanceof final ClientboundSetEquipmentPacket equipment && equipment.getEntity() == this.victim.getId()) {
+                for (final var pair : equipment.getSlots()) {
+                    if (pair.getFirst() == EquipmentSlot.MAINHAND || pair.getFirst() == EquipmentSlot.OFFHAND) {
+                        slots.add(pair.getFirst().getName() + "=" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(pair.getSecond().getItem()));
+                    }
+                }
+            }
+        }
+        return slots;
+    }
+
+    // The victim's using-item bit in each flags value a connection got
+    private List<Boolean> usingFlags(final RecordingConnection connection) {
+        final List<Boolean> using = new java.util.ArrayList<>();
+        final int id = dataId("DATA_LIVING_ENTITY_FLAGS");
+        for (final var value : this.dataValues(connection)) {
+            if (value.id() == id) {
+                using.add(((Byte) value.value() & 1) != 0);
+            }
+        }
+        return using;
+    }
+
+    private int particleValues(final RecordingConnection connection) {
+        final int id = dataId("DATA_EFFECT_PARTICLES");
+        return (int) this.dataValues(connection).stream().filter(value -> value.id() == id).count();
+    }
+
+    private int emptyParticleValues(final RecordingConnection connection) {
+        final int id = dataId("DATA_EFFECT_PARTICLES");
+        return (int) this.dataValues(connection).stream().filter(value -> value.id() == id && ((List<?>) value.value()).isEmpty()).count();
+    }
+
+    private List<net.minecraft.network.syncher.SynchedEntityData.DataValue<?>> dataValues(final RecordingConnection connection) {
+        final List<net.minecraft.network.syncher.SynchedEntityData.DataValue<?>> values = new java.util.ArrayList<>();
+        for (final Packet<?> packet : this.flatten(connection)) {
+            if (packet instanceof final net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket data && data.id() == this.victim.getId()) {
+                values.addAll(data.packedItems());
+            }
+        }
+        return values;
+    }
+
+    private List<Packet<?>> flatten(final RecordingConnection connection) {
+        final List<Packet<?>> packets = new java.util.ArrayList<>();
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundBundlePacket bundle) {
+                bundle.subPackets().forEach(packets::add);
+            } else {
+                packets.add(packet);
+            }
+        }
+        return packets;
+    }
+
+    private static int dataId(final String field) {
+        try {
+            final java.lang.reflect.Field accessor = net.minecraft.world.entity.LivingEntity.class.getDeclaredField(field);
+            accessor.setAccessible(true);
+            return ((net.minecraft.network.syncher.EntityDataAccessor<?>) accessor.get(null)).id();
+        } catch (final ReflectiveOperationException failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    // The frozen pairs of the last tick, from /revival status
+    private int frozenPairs() {
+        return gg.hcfr.revival.obfuscator.PerceptionGate.stats().frozenPairs();
+    }
+
+    // The gated-entity tests of the last tick, from /revival status
+    private int entityTestsLastTick() {
+        return gg.hcfr.revival.obfuscator.PerceptionGate.stats().entityTests();
+    }
+
+    // The victim throws a splash potion almost straight up from behind the wall; records, tick by tick, who gets it when
+    private void potionThrow(final String name, final boolean gate, final double up) {
+        this.after(1, "gated entities: thrown potion, " + name, () -> {
+            this.revivalYml("perception-gate.enabled", gate);
+            this.clearConnections();
+            java.util.Arrays.fill(this.potionSpawnTick, -1);
+            java.util.Arrays.fill(this.potionOwner, -1);
+            this.potionClearTick = -1;
+            this.potionGoneTick = -1;
+            this.launchShooter = null;
+            this.splashShooter = null;
+            this.gatedPotion = new ThrownSplashPotion(this.level, this.victim, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+            this.gatedPotion.setDeltaMovement(0.0, up, 0.02);
+            this.level.addFreshEntity(this.gatedPotion);
+            this.recordPotion(0);
+        });
+        for (int tick = 1; tick <= 70; tick++) {
+            final int elapsed = tick;
+            this.after(1, "gated entities: thrown potion, " + name + " (tick " + tick + ")", () -> this.recordPotion(elapsed));
+        }
+    }
+
+    private void recordPotion(final int tick) {
+        final RecordingConnection[] connections = {this.attackerConnection, this.victimConnection, this.bystanderConnection};
+        for (int i = 0; i < connections.length; i++) {
+            final ClientboundAddEntityPacket add = addPacket(connections[i], this.gatedPotion.getId());
+            if (this.potionSpawnTick[i] < 0 && add != null) {
+                this.potionSpawnTick[i] = tick;
+                this.potionOwner[i] = add.getData();
+            }
+        }
+        if (this.gatedPotion.isRemoved()) {
+            if (this.potionGoneTick < 0) {
+                this.potionGoneTick = tick;
+            }
+            return;
+        }
+        final var box = this.gatedPotion.getBoundingBox();
+        if (this.potionClearTick < 0 && LineOfSight.blockedAt(new LineOfSight.LevelOccluder().reset(this.level),
+            (box.minX + box.maxX) * 0.5, (box.minY + box.maxY) * 0.5, (box.minZ + box.maxZ) * 0.5,
+            this.attacker.getX(), this.attacker.getEyeY(), this.attacker.getZ()) < 0) {
+            this.potionClearTick = tick;
+        }
+    }
+
+    private String potionResult() {
+        return "spawn ticks attacker/thrower/bystander " + java.util.Arrays.toString(this.potionSpawnTick) + ", owners " + java.util.Arrays.toString(this.potionOwner)
+            + ", clear tick " + this.potionClearTick + ", gone tick " + this.potionGoneTick;
+    }
+
+    // A still item at the victim's feet, dropped by the victim, that nobody picks up
+    private ItemEntity dropItem(final Item item) {
+        final ItemEntity entity = new ItemEntity(this.level, this.victim.getX(), this.victim.getY(), this.victim.getZ(), new ItemStack(item));
+        entity.setThrower(this.victim);
+        entity.setPickUpDelay(32767);
+        entity.setDeltaMovement(Vec3.ZERO);
+        this.level.addFreshEntity(entity);
+        return entity;
+    }
+
+    private void clearConnections() {
+        this.attackerConnection.sent.clear();
+        this.victimConnection.sent.clear();
+        this.bystanderConnection.sent.clear();
+    }
+
+    private static ClientboundAddEntityPacket addPacket(final RecordingConnection connection, final int id) {
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundAddEntityPacket add && add.getId() == id) {
+                return add;
+            }
+            if (packet instanceof final ClientboundBundlePacket bundle) {
+                for (final Packet<?> sub : bundle.subPackets()) {
+                    if (sub instanceof final ClientboundAddEntityPacket add && add.getId() == id) {
+                        return add;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean removedId(final RecordingConnection connection, final int id) {
+        return connection.sent.stream().anyMatch(packet -> packet instanceof final ClientboundRemoveEntitiesPacket remove && remove.entityIds().contains(id));
+    }
+
+    // Places everyone and a potion on the ground in front of the victim (behind the wall, when there is one, and where
+    // the victim and both viewers face it), then fires every gated event and checks the packets
+    private void perceptionCase(final String name, final Runnable setup, final Runnable checks) {
+        this.after(25, name + " (setup)", () -> {
+            this.reset(Items.DIAMOND_SWORD, 20);
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 6.0, 180.0F, 0.0F);
+            this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+            setup.run();
+            this.perceptionItem = new ItemEntity(this.level, this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ() + 4.5, new ItemStack(Items.POTION));
+            this.perceptionItem.setPickUpDelay(200);
+            this.level.addFreshEntity(this.perceptionItem);
+        });
+        this.after(5, name, () -> {
+            this.attackerConnection.sent.clear();
+            this.bystanderConnection.sent.clear();
+            this.victimConnection.sent.clear();
+            // Totem pop
+            this.victim.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+            this.victim.setHealth(1.0F);
+            this.victim.setInvulnerableTime(0);
+            this.hurt(this.level.damageSources().magic(), 5.0F);
+            this.check(this.victim.isAlive() && this.victim.getOffhandItem().isEmpty(), "the totem saved the victim");
+            // Eating: a golden apple and bread, chew and finish sounds
+            for (final Item food : new Item[] {Items.GOLDEN_APPLE, Items.BREAD}) {
+                final ItemStack stack = new ItemStack(food);
+                final Consumable consumable = stack.get(DataComponents.CONSUMABLE);
+                consumable.emitParticlesAndSounds(this.victim.getRandom(), this.victim, stack, 16);
+                stack.get(DataComponents.FOOD).onConsume(this.level, this.victim, stack, consumable);
+            }
+            // A splash potion the victim threw, splashing at their feet
+            final ThrownSplashPotion potion = new ThrownSplashPotion(this.level, this.victim, PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING));
+            potion.snapTo(this.victim.getX(), this.victim.getY(), this.victim.getZ());
+            potion.splash(null);
+            // The victim picks up the potion on the ground
+            this.perceptionItem.setPickUpDelay(0);
+            this.perceptionItem.snapTo(this.victim.getX(), this.victim.getY(), this.victim.getZ());
+            this.perceptionItem.playerTouch(this.victim);
+            this.check(this.perceptionItem.isRemoved(), "the victim picked up the potion");
+            this.check(this.totemEvents(this.victimConnection) == 1, "the victim always gets its own totem pop");
+            this.check(this.takes(this.victimConnection) == 1, "the picker always gets its own pickup animation");
+            this.check(this.levelEvents(this.victimConnection) == 1, "the thrower always gets its own splash");
+            checks.run();
+            this.victim.setHealth(20.0F);
+            this.victim.removeAllEffects();
+        });
+    }
+
+    private void expectExact(final RecordingConnection connection, final String who) {
+        this.check(this.totemEvents(connection) == 1 && this.sounds(connection, SoundEvents.TOTEM_USE).isEmpty(), who + " gets the totem pop and no separate sound");
+        final List<ClientboundSoundPacket> eating = this.sounds(connection, SoundEvents.GENERIC_EAT.value());
+        this.check(eating.size() == 4 && eating.stream().allMatch(this::atVictim), who + " gets 4 eating sounds at the victim (" + this.describe(eating) + ")");
+        this.check(this.levelEvents(connection) == 1 && this.sounds(connection, SoundEvents.SPLASH_POTION_BREAK).isEmpty(), who + " gets the splash level event");
+        this.check(this.takes(connection) == 1, who + " sees the pickup animation");
+    }
+
+    private void expectBlurred(final RecordingConnection connection, final String who) {
+        final List<ClientboundSoundPacket> totem = this.sounds(connection, SoundEvents.TOTEM_USE);
+        this.check(this.totemEvents(connection) == 0, who + " gets no totem pop event");
+        this.check(totem.size() == 1 && this.blurredOffset(totem.getFirst()), who + " hears the totem from within one 6x6x3 cell of the victim (" + this.describe(totem) + ")");
+        final List<ClientboundSoundPacket> eating = this.sounds(connection, SoundEvents.GENERIC_EAT.value());
+        this.check(eating.size() == 4 && eating.stream().allMatch(this::blurredOffset), who + " hears all 4 eating sounds, golden apple and bread alike, blurred (" + this.describe(eating) + ")");
+        // The victim stands still, so every blurred sound this listener hears comes from the one point of its cell
+        this.check(totem.size() == 1 && eating.stream().allMatch(sound -> sound.getX() == totem.getFirst().getX() && sound.getY() == totem.getFirst().getY() && sound.getZ() == totem.getFirst().getZ()),
+            who + " hears every blurred sound from the same point");
+        final List<ClientboundSoundPacket> breaks = this.sounds(connection, SoundEvents.SPLASH_POTION_BREAK);
+        this.check(this.levelEvents(connection) == 0, who + " gets no splash level event");
+        this.check(breaks.size() == 1 && this.blurredSplash(breaks.getFirst()), who + " hears the glass break from a blurred point, not from the splash point (" + this.describe(breaks) + ")");
+        this.check(this.takes(connection) == 0, who + " sees no pickup animation");
+    }
+
+    private int totemEvents(final RecordingConnection connection) {
+        return this.entityEvents(connection, EntityEvent.PROTECTED_FROM_DEATH);
+    }
+
+    private int entityEvents(final RecordingConnection connection, final byte id) {
+        int count = 0;
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundEntityEventPacket event && event.getEventId() == id && event.getEntity(this.level) == this.victim) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private int levelEvents(final RecordingConnection connection) {
+        int count = 0;
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundLevelEventPacket event
+                && (event.getType() == LevelEvent.PARTICLES_INSTANT_POTION_SPLASH || event.getType() == LevelEvent.PARTICLES_SPELL_POTION_SPLASH)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private int takes(final RecordingConnection connection) {
+        int count = 0;
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundTakeItemEntityPacket take && take.itemId() == this.perceptionItem.getId()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private List<ClientboundSoundPacket> sounds(final RecordingConnection connection, final net.minecraft.sounds.SoundEvent sound) {
+        final List<ClientboundSoundPacket> sounds = new java.util.ArrayList<>();
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundSoundPacket played && played.getSound().value() == sound) {
+                sounds.add(played);
+            }
+        }
+        return sounds;
+    }
+
+    // Sound packets carry positions in eighths of a block
+    private boolean atVictim(final ClientboundSoundPacket sound) {
+        return Math.abs(sound.getX() - this.victim.getX()) < 0.2 && Math.abs(sound.getZ() - this.victim.getZ()) < 0.2;
+    }
+
+    // Within one cell (6 wide, 3 high) of the victim on each axis; y is blurred too, so it need not match
+    private boolean blurredOffset(final ClientboundSoundPacket sound) {
+        return Math.abs(sound.getX() - this.victim.getX()) < 6.0 + 0.2 && Math.abs(sound.getZ() - this.victim.getZ()) < 6.0 + 0.2
+            && Math.abs(sound.getY() - this.victim.getY()) < 3.0 + 0.2;
+    }
+
+    // Within one cell of the splash point (the centre of the victim's block, where the exact sound would be) and not at it.
+    // A sound packet's position is in eighths of a block, so a blurred point lands on it about once in 55,000
+    private boolean blurredSplash(final ClientboundSoundPacket sound) {
+        final double dx = Math.abs(sound.getX() - (this.victim.getBlockX() + 0.5));
+        final double dy = Math.abs(sound.getY() - (this.victim.getBlockY() + 0.5));
+        final double dz = Math.abs(sound.getZ() - (this.victim.getBlockZ() + 0.5));
+        return dx < 6.0 + 0.2 && dy < 3.0 + 0.2 && dz < 6.0 + 0.2 && (dx > 0.01 || dy > 0.01 || dz > 0.01);
+    }
+
+    private String describe(final List<ClientboundSoundPacket> sounds) {
+        final StringBuilder out = new StringBuilder();
+        for (final ClientboundSoundPacket sound : sounds) {
+            out.append(String.format(java.util.Locale.ROOT, "[%.2f %.2f %.2f]", sound.getX() - this.victim.getX(), sound.getY() - this.victim.getY(), sound.getZ() - this.victim.getZ()));
+        }
+        return out.length() == 0 ? "none" : "offsets " + out;
+    }
+
+    private boolean hurt(final DamageSource source, final float damage) {
+        return this.victim.hurtServer(this.level, source, damage);
+    }
+
+    // An arrow from the attacker, flying at the victim
+    private boolean arrow(final float damage) {
+        final Arrow arrow = new Arrow(this.level, this.attacker, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+        arrow.setDeltaMovement(0.0, 0.0, 2.0);
+        return this.hurt(this.level.damageSources().arrow(arrow, this.attacker), damage);
+    }
+
+    // Helpers ------------------------------------------------------------------------------------------------------
+
+    private ServerPlayer fakePlayer(final String name, final RecordingConnection connection) {
+        final GameProfile profile = new GameProfile(UUID.nameUUIDFromBytes(("revival-live-" + name).getBytes()), name);
+        final ServerPlayer player = new ServerPlayer(this.server, this.level, profile, ClientInformation.createDefault());
+        this.server.getPlayerList().placeNewPlayer(connection, player, CommonListenerCookie.createInitial(profile, false));
+        player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+        return player;
+    }
+
+    // Attacker at spawn facing +z (yaw 0), victim 2.5 blocks ahead, both standing, fresh counters
+    private void reset(final Item weapon, final int window) {
+        this.attacker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(weapon));
+        this.victim.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        this.attacker.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+        this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 2.5, 180.0F, 0.0F);
+        this.victim.setDeltaMovement(Vec3.ZERO);
+        this.victim.setHealth(20.0F);
+        this.victim.invulnerableDuration = window;
+        this.victim.setInvulnerableTime(0);
+        this.victim.lastHurt = 0.0F;
+        this.victim.revivalDamageWindows = null;
+        this.knockbacks = 0;
+        this.velocityEvents = 0;
+        this.revivalKnocks = 0;
+        this.victimConnection.sent.clear();
+    }
+
+    private void hit() {
+        this.attacker.connection.handleAttack(new ServerboundAttackPacket(this.victim.getId()));
+    }
+
+    private void sprint(final boolean start) {
+        this.attacker.connection.handlePlayerCommand(new ServerboundPlayerCommandPacket(this.attacker,
+            start ? ServerboundPlayerCommandPacket.Action.START_SPRINTING : ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
+    }
+
+    private List<Vec3> motionPackets() {
+        return this.victimConnection.sent.stream()
+            .filter(packet -> packet instanceof final ClientboundSetEntityMotionPacket motion && motion.id() == this.victim.getId())
+            .map(packet -> ((ClientboundSetEntityMotionPacket) packet).movement())
+            .toList();
+    }
+
+    private DataComponentPatch encodedPatch(final ItemStack stack) {
+        final RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), this.level.registryAccess());
+        ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, stack);
+        buffer.readVarInt();
+        Item.STREAM_CODEC.decode(buffer);
+        return DataComponentPatch.STREAM_CODEC.decode(buffer);
+    }
+
+    private ItemStack roundTrip(final ItemStack stack) {
+        final RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), this.level.registryAccess());
+        ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, stack);
+        return ItemStack.OPTIONAL_STREAM_CODEC.decode(buffer);
+    }
+
+    private static boolean near(final Vec3 motion, final double x, final double y, final double z) {
+        return Math.abs(motion.x - x) < EPSILON && Math.abs(motion.y - y) < EPSILON && Math.abs(motion.z - z) < EPSILON;
+    }
+
+    private void after(final int ticks, final String name, final Runnable action) {
+        this.steps.add(new Step(ticks, name, action));
+    }
+
+    private void next() {
+        final Step step = this.steps.poll();
+        if (step == null) {
+            this.getLogger().info("REVIVAL_LIVE_DONE " + this.nonce + " checks=" + this.checks);
+            this.getServer().shutdown();
+            return;
+        }
+        this.getServer().getScheduler().runTaskLater(this, () -> {
+            try {
+                step.action().run();
+            } catch (final Throwable failure) {
+                this.fail(step.name(), failure);
+                return;
+            }
+            this.next();
+        }, Math.max(1, step.delay()));
+    }
+
+    private void check(final boolean passed, final String detail) {
+        if (!passed) {
+            throw new AssertionError(detail);
+        }
+        this.checks++;
+        this.getLogger().info("REVIVAL_LIVE_PASS " + this.nonce + " " + detail);
+    }
+
+    private void fail(final String step, final Throwable failure) {
+        this.getLogger().log(Level.SEVERE, "REVIVAL_LIVE_FAIL " + this.nonce + " " + step + ": " + failure.getMessage(), failure);
+        this.getServer().shutdown();
+    }
+}

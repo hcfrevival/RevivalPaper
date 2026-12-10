@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Wed, 9 Dec 2026 22:53:11 -0800
+Subject: [PATCH] RevivalPaper config
+
+Loads revival.yml at startup and registers /revival. The config and
+command live in gg.hcfr.revival; this patch only calls into them.
+
+diff --git a/net/minecraft/server/dedicated/DedicatedServer.java b/net/minecraft/server/dedicated/DedicatedServer.java
+index 26e72c3bbe3bcd7de58b792ea48f0928ac00d320..3415f64c861a61d05c61f9f7cd85d9fd76d9e367 100644
+--- a/net/minecraft/server/dedicated/DedicatedServer.java
++++ b/net/minecraft/server/dedicated/DedicatedServer.java
+@@ -262,6 +262,15 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
+         }
+         org.purpurmc.purpur.PurpurConfig.registerCommands();
+         // Purpur end - Purpur config files
++        // Revival start - RevivalPaper config
++        try {
++            gg.hcfr.revival.config.RevivalConfig.init((java.io.File) options.valueOf("revival-settings"));
++        } catch (Exception e) {
++            DedicatedServer.LOGGER.error("Unable to load RevivalPaper configuration (revival.yml)", e);
++            return false;
++        }
++        gg.hcfr.revival.config.RevivalConfig.registerCommands();
++        // Revival end - RevivalPaper config
+         com.destroystokyo.paper.VersionHistoryManager.INSTANCE.getClass(); // Paper - load version history now
+ 
+         // this.worldData.setGameType(properties.gameMode.get()); // CraftBukkit - moved to world loading

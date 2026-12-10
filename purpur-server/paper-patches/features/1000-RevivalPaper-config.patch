@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Wed, 9 Dec 2026 22:53:11 -0800
+Subject: [PATCH] RevivalPaper config
+
+Adds the --revival-settings option (default revival.yml), reloads
+revival.yml and re-registers /revival on /reload, and keeps plugins
+that check for the Purpur brand working now that the jar reports
+hcfrevival:revivalpaper.
+
+diff --git a/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java b/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java
+index 1b0ee48e28aaa68ddb1f28c23d3c5f5f40505c98..1654951ce4f6284ee667de6d20724900838ee191 100644
+--- a/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java
++++ b/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java
+@@ -62,7 +62,8 @@ public record ServerBuildInfoImpl(
+ 
+     @Override
+     public boolean isBrandCompatible(final @NotNull Key brandId) {
+-        return brandId.equals(this.brandId) || brandId.equals(BRAND_PAPER_ID); // Purpur - Fix pufferfish issues // Purpur - Rebrand
++        return brandId.equals(this.brandId) || brandId.equals(BRAND_PAPER_ID) // Purpur - Fix pufferfish issues // Purpur - Rebrand
++            || brandId.equals(BRAND_PURPUR_ID); // Revival - Rebrand
+     }
+ 
+     @Override
+diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
+index c26baeab66e5fbb7fb0fe9d7c56d915ec2b0adea..5a49acccff21a4f18bce70dc41ff5d2dd683d662 100644
+--- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
+@@ -925,6 +925,7 @@ public final class CraftServer implements Server {
+ 
+         this.console.paperConfigurations.reloadConfigs(this.console);
+         this.applyPaperConfiguration();
++        gg.hcfr.revival.config.RevivalConfig.reload(); // Revival - RevivalPaper config
+         for (ServerLevel world : this.console.getAllLevels()) {
+             // world.serverLevelData.setDifficulty(config.difficulty); // Paper - per level difficulty
+             world.setSpawnSettings(world.isSpawningMonsters()); // Paper - per level difficulty (from MinecraftServer#setDifficulty(ServerLevel, Difficulty, boolean))
+@@ -945,6 +946,7 @@ public final class CraftServer implements Server {
+         io.papermc.paper.command.PaperCommands.registerCommands(this.console); // Paper
+         this.spark.registerCommandBeforePlugins(this); // Paper - spark
+         org.purpurmc.purpur.PurpurConfig.registerCommands(); // Purpur - Purpur config files
++        gg.hcfr.revival.config.RevivalConfig.registerCommands(); // Revival - RevivalPaper config
+         this.overrideAllCommandBlockCommands = this.commandsConfiguration.getStringList("command-block-overrides").contains("*");
+         this.ignoreVanillaPermissions = this.commandsConfiguration.getBoolean("ignore-vanilla-permissions");
+ 
+diff --git a/src/main/java/org/bukkit/craftbukkit/Main.java b/src/main/java/org/bukkit/craftbukkit/Main.java
+index a22a03b1bf34eb6958eb1875d96def7e35155e52..330079125afbfc0d48b22e85eabbdccc2ccae9e0 100644
+--- a/src/main/java/org/bukkit/craftbukkit/Main.java
++++ b/src/main/java/org/bukkit/craftbukkit/Main.java
+@@ -153,6 +153,14 @@ public class Main {
+                     .describedAs("Yml file");
+                 // Purpur end - Purpur config files
+ 
++                // Revival start - RevivalPaper config
++                this.acceptsAll(asList("revival", "revival-settings"), "File for RevivalPaper settings")
++                    .withRequiredArg()
++                    .ofType(File.class)
++                    .defaultsTo(new File("revival.yml"))
++                    .describedAs("Yml file");
++                // Revival end - RevivalPaper config
++
+                 this.accepts("server-name", "Name of the server")
+                         .withRequiredArg()
+                         .ofType(String.class)
