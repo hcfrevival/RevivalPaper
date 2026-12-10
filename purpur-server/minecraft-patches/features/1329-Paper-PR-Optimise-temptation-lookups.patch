@@ -333,7 +333,7 @@ index 0293e08a47cd2fa2cdc8b1bce0c06b1f13ffcac1..b07b2627173ecae9d67feb7476fe560f
      );
      private static final EntityDataAccessor<Integer> DATA_VARIANT = SynchedEntityData.defineId(Axolotl.class, EntityDataSerializers.INT);
 diff --git a/net/minecraft/world/entity/animal/bee/Bee.java b/net/minecraft/world/entity/animal/bee/Bee.java
-index b60293749e28e37d8e37e2e77879ed46c1dde65a..39cef864237f9386f6621567ce5d4c6d130a2f30 100644
+index c58e2c745124a8a3ce3bb589c825dbb46f27ca73..de75e289a66584a0e57e535e6f2e17a9700db854 100644
 --- a/net/minecraft/world/entity/animal/bee/Bee.java
 +++ b/net/minecraft/world/entity/animal/bee/Bee.java
 @@ -259,7 +259,7 @@ public class Bee extends Animal implements NeutralMob {
@@ -491,7 +491,7 @@ index 00170df8641776f2c1b97e82dde5ab12b4a19b7e..c392587d246f141b9c5dfa8523be0c24
          this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 1.0));
          this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 6.0F));
 diff --git a/net/minecraft/world/entity/animal/rabbit/Rabbit.java b/net/minecraft/world/entity/animal/rabbit/Rabbit.java
-index 478b99015500235333c8d4c2df3e84f82961a21c..0cc9a4d7ddb3a3da96180c895841b5177bc895e6 100644
+index c73d26232060fc2a5dc82d68edbdeba96bae70b3..44e455ee76db7dd1b4574fe0b80791a4f2d3a442 100644
 --- a/net/minecraft/world/entity/animal/rabbit/Rabbit.java
 +++ b/net/minecraft/world/entity/animal/rabbit/Rabbit.java
 @@ -213,7 +213,7 @@ public class Rabbit extends Animal {
@@ -543,7 +543,7 @@ index 8dab658a707042c5afc2ee64545e3d1c02bdcb87..d43469ca06adb1f499681c6609f4a960
          this.goalSelector.addGoal(4, new Turtle.TurtleGoHomeGoal(this, 1.0));
          this.goalSelector.addGoal(7, new Turtle.TurtleTravelGoal(this, 1.0));
 diff --git a/net/minecraft/world/entity/monster/Strider.java b/net/minecraft/world/entity/monster/Strider.java
-index 7f5754741187332c2f80bea3f80e8bb0aa0e0550..6605f4cefb8aec9cdcae6e0b6693c636b4f65dc8 100644
+index 6f0d6dc334659d66c14175723a55b331783ed3b9..e42a0904cde750dffba37483b040d5f2dc2d5a3a 100644
 --- a/net/minecraft/world/entity/monster/Strider.java
 +++ b/net/minecraft/world/entity/monster/Strider.java
 @@ -220,7 +220,7 @@ public class Strider extends Animal implements ItemSteerable {

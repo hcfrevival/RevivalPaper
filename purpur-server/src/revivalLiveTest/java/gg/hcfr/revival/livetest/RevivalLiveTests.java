@@ -2254,6 +2254,9 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         world.getEntitiesByClass(org.bukkit.entity.Villager.class).forEach(org.bukkit.entity.Entity::remove);
         final Location home = centre.clone().add(14.5, 0.0, -13.5);
         home.getBlock().getRelative(org.bukkit.block.BlockFace.EAST).setType(org.bukkit.Material.LECTERN);
+        // and a bed to claim
+        home.getBlock().getRelative(-1, 0, 0).setBlockData(org.bukkit.Bukkit.createBlockData("minecraft:red_bed[part=head,facing=east]"), false);
+        home.getBlock().getRelative(-2, 0, 0).setBlockData(org.bukkit.Bukkit.createBlockData("minecraft:red_bed[part=foot,facing=east]"), false);
         this.worldVillager = world.spawn(home, org.bukkit.entity.Villager.class, villager -> villager.setRemoveWhenFarAway(false));
         // Tempting: a cow follows by a goal, a goat by its brain
         this.attacker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT));
@@ -2393,6 +2396,8 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         final boolean expectOn = Boolean.getBoolean(PERF_ON_PROPERTY);
         final org.bukkit.World world = this.level.getWorld();
         this.check(this.worldVillager.getProfession() == org.bukkit.entity.Villager.Profession.LIBRARIAN, "a villager beside a free lectern is now a " + this.worldVillager.getProfession().getKey().getKey());
+        final Location bed = this.worldVillager.getMemory(org.bukkit.entity.memory.MemoryKey.HOME);
+        this.check(bed != null && bed.getBlock().getType() == org.bukkit.Material.RED_BED, "and has claimed the bed beside it");
         final double cow = this.worldCow.getLocation().distance(this.perfCentre);
         final double goat = this.worldGoat.getLocation().distance(this.perfCentre);
         this.check(cow < 4.5 && goat < 4.5, "a cow and a goat walked from 7.8 blocks to a player holding wheat (" + cow + " and " + goat + " blocks away)");
@@ -2464,6 +2469,13 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         final int played = this.attacker.getStats().getValue(net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME)) - this.worldPlayTime;
         final int ticks = net.minecraft.server.MinecraftServer.currentTick - this.worldTick;
         this.check(interval == (expectOn ? 20 : 1) && played % interval == 0 && Math.abs(played - ticks) <= interval, "the player's play time grew by " + played + " in " + ticks + " ticks, counted every " + interval);
+        // Async pathfinding: without the switch there is no pool; with it, the paths above were found on it
+        final java.util.concurrent.ThreadPoolExecutor pool = gg.hcfr.revival.perf.async.path.AsyncPathProcessor.PATH_PROCESSING_EXECUTOR;
+        this.check(expectOn ? pool != null && pool.getCompletedTaskCount() > 0 : pool == null,
+            expectOn ? "the pathfinding threads have found " + (pool == null ? 0 : pool.getCompletedTaskCount()) + " paths" : "there are no pathfinding threads without the switch");
+        // A plugin that asks for a path gets a finished one either way
+        final com.destroystokyo.paper.entity.Pathfinder.PathResult asked = this.worldCow.getPathfinder().findPath(this.worldCow.getLocation().add(4.0, 0.0, 0.0));
+        this.check(asked != null && asked.getPoints().size() > 1 && asked.getFinalPoint() != null, "a plugin that asks for a mob's path four blocks away gets a finished one of " + (asked == null ? 0 : asked.getPoints().size()) + " points");
         final java.util.Map<String, Object> changed = gg.hcfr.revival.perf.Perf.applied().intervals().changed();
         this.check(changed.size() == (expectOn ? 7 : 0), "intervals and limits that are not vanilla's: " + (changed.isEmpty() ? "none" : changed));
     }

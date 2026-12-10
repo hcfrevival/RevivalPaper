@@ -123,7 +123,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0089 | Akarin-Save-Json-list-asynchronously | - | Not ported: saves the ban, op and whitelist files on another thread with no switch, which can lose the last change at shutdown; it runs on a ban or op change, not per tick |
 | 0090 | Slice-Smooth-Teleports | - | Gameplay or admin feature, not performance |
 | 0091 | Parchment-Make-FixLight-use-action-bar | - | Gameplay or admin feature, not performance |
-| 0092 | Petal-Async-Pathfinding | 1d | Switch: `async-pathfinding` |
+| 0092 | Petal-Async-Pathfinding | 1d | Switch: `async-pathfinding`. 26.4: `PathType.STICKY` (was `STICKY_HONEY`). 26.4 reworked the stuck checks in `PathNavigation`: `resetTimeout()` in place of `resetStuckTimeout()`, and `moveTo` keeps 26.4's rule of restarting the stuck check only when the path changed. `PoiTypeIds.HOME`, and `PathFinder` without Guava's `Lists`. `SwimNodeEvaluator.allowBreaching` is made public here, as `leaf.at` has it. Leaf's keys `max-threads`, `keepalive`, `queue-size` and `reject-policy` keep their names and Leaf's sizing; `reject-policy` defaults to `CALLER_RUNS`, which is what Leaf's processor-dependent default comes to once the feature is on, and a value that is neither policy falls back to that instead of to `FLUSH_ALL` |
 | 0093 | Petal-reduce-work-done-by-game-event-system | world | Changes behaviour: a listener more than 32 blocks above or below the world's height limits (an allay flown that high) hears nothing, and adding or removing a listener in a chunk section while that section is handing out an event throws instead of waiting for it to finish (a plugin that removes a sculk sensor from inside `BlockReceiveGameEvent` would hit this) |
 | 0094 | Reduce-canSee-work | tracker |  |
 | 0095 | Fix-sprint-glitch | fix | Combat: a health update no longer resends attributes, which reset the client's sprint |
@@ -296,7 +296,7 @@ smoke test checks that a mob in combat leaves it when it changes world.
 | 0262 | configurable-goal-update-interval | - | Gameplay or admin feature, not performance |
 | 0263 | Prevent-entities-from-moving-into-weak-loaded-chunks | - | Leaf feature that was off in production |
 | 0264 | Don-t-load-POI-for-competitor-scan | world | Changes behaviour: the scan skips a job site whose POI data isn't loaded |
-| 0265 | optimize-PathNavigation-followThePath | 1d |  |
+| 0265 | optimize-PathNavigation-followThePath | 1d | 26.4: the node is advanced with `advancePath()`, which also restarts the stuck check |
 | 0266 | reduce-enchantment-allocations | player |  |
 | 0267 | Reduce-AbstractContainerMenu-allocations | player |  |
 | 0268 | Optimize-map-lookups-with-isEmpty-check | player |  |
