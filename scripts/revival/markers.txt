@@ -14,7 +14,6 @@ paper-server/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java | || brandI
 
 # Patch 1099: state fields (temporary). The Java under gg.hcfr.revival reads these fields, so they are declared
 # before their hooks exist. Each keeps its mechanic's name; when that patch lands (#3) it takes its field with it.
-purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | Entity revivalBaseKnockTarget; // Revival - Damage immunity
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | revivalHitRegistration = new gg.hcfr.revival.combat.LegacyHitRegistration(); // Revival - Hit registration
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | public @org.jspecify.annotations.Nullable String revivalKnockbackProfile; // Revival - Live profiles
 purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | public double revivalGravity = -1.0; // Revival - Projectiles
@@ -31,7 +30,6 @@ purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java |
 purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | // Revival start - Knockback engine
 purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | this.setDeltaMovement(this.getDeltaMovement().multiply(attackerSlowdown, 1.0, attackerSlowdown)); // Revival - Knockback engine
 # Lines that a later patch rewrites, as in Legacy. Each goes when that patch lands and its own line below is uncommented.
-purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | if (gg.hcfr.revival.combat.LegacyKnockback.profile(this, damageSource) == null) // Revival - Knockback engine
 purpur-server/src/minecraft/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java | this.player.revivalSprintLedger.start(this.player.onGround()); // Revival - Sprint
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | public final gg.hcfr.revival.combat.MotionShadow revivalMotionShadow = new gg.hcfr.revival.combat.MotionShadow(); // Revival - Consistent knockback
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | this.revivalMotionShadow.tick(this); // Revival - Consistent knockback
@@ -43,12 +41,13 @@ purpur-server/src/minecraft/java/net/minecraft/server/network/ServerGamePacketLi
 purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | gg.hcfr.revival.combat.LegacyKnockback.sprintLevel(this, legacyCombat.knockback()) > 0.0 : this.isSprinting() && fullStrengthAttack) { // Revival - Sprint
 purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | final double attackerSlowdown = gg.hcfr.revival.combat.LegacyKnockback.onExtraKnock(this, damageSource); // Revival - Sprint
 purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | && gg.hcfr.revival.combat.LegacyKnockback.profile(this, damageSource) == null) { // Revival - Sprint: a legacy hit never clears sprint; 1.21.2+ clients latch it off
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | if (gg.hcfr.revival.combat.LegacyKnockback.needsExtraKnock(this, entity, damageSource)) // Revival - Damage immunity
+purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | Entity revivalBaseKnockTarget; // Revival - Damage immunity
+purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | if (gg.hcfr.revival.combat.LegacyKnockback.needsExtraKnock(this, entity, damageSource)) // Revival - Damage immunity
 purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | LegacyKnockback.targetMovement(this, source, attacker, deltaMovement, xd, zd, comesFromEffect);
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | this.lastHurt = gg.hcfr.revival.combat.LegacyDefence.lastHurt(source, damage, event); // Revival - Damage immunity
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | // Revival start - Legacy defence
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | gg.hcfr.revival.combat.LegacyDefence.afterArmor(mod.floatValue(), LivingEntity.this.getArmorValue()) : LivingEntity.this.getDamageAfterArmorAbsorb(damagesource, mod.floatValue()))); // Revival - Legacy defence
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | gg.hcfr.revival.combat.LegacyDefence.afterProtection(mod.floatValue(), legacyProtection) : net.minecraft.world.entity.LivingEntity.this.getDamageAfterMagicAbsorb(damagesource, mod.floatValue()))); // Revival - Legacy defence
+purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | this.lastHurt = gg.hcfr.revival.combat.LegacyDefence.lastHurt(source, damage, event); // Revival - Damage immunity
+purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | // Revival start - Legacy defence
+purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | gg.hcfr.revival.combat.LegacyDefence.afterArmor(mod.floatValue(), LivingEntity.this.getArmorValue()) : LivingEntity.this.getDamageAfterArmorAbsorb(damagesource, mod.floatValue()))); // Revival - Legacy defence
+purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | gg.hcfr.revival.combat.LegacyDefence.afterProtection(mod.floatValue(), legacyProtection) : LivingEntity.this.getDamageAfterMagicAbsorb(damagesource, mod.floatValue()))); // Revival - Legacy defence
 #purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | this.revivalHitRegistration.tick(this); // Revival - Hit registration
 #purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | !serverPlayer.revivalHitRegistration.beforeAttack(serverPlayer)) return; // Revival - Hit registration
 #purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | gg.hcfr.revival.combat.LegacyKnockback.afterKnock(this, source, attacker, comesFromEffect); // Revival - Live profiles

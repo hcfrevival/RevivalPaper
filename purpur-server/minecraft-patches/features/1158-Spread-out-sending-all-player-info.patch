@@ -151,7 +151,7 @@ index 461b90e3671b87c6d8f1e8d8fd897c9d46cccf44..827907e67f27d672b669b4370fe4a064
      public void broadcastAll(Packet packet, net.minecraft.world.entity.player.Player entityhuman) {
          for (ServerPlayer entityplayer : this.players) { // Paper - replace for i with for each for thread safety
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index f3e94f109b677efdbab56fbe8eb41a9af4f04333..c5566616087be0971fc3d84de4b0456c58b4b140 100644
+index fd0ff1e2e41a7f06450076288b6c91ea4c757ce2..11784841d934819be0e286029f1b7e24a3207bf1 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
 @@ -218,9 +218,12 @@ public abstract class Player extends Avatar implements ContainerUser {

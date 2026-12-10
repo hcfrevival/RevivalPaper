@@ -289,7 +289,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.check(this.knockbacks == 0 && this.motionPackets().isEmpty() && this.velocityEvents == 0, "no knock, no velocity packet");
         this.check(this.victim.getHealth() == 20.0F, "no damage");
         this.check(this.attacker.revivalSprintLedger.armed(false), "the sprint knock is still armed");
-        this.check(this.victim.getInvulnerableTime() == 0, "no damage window opened");
+        this.check(this.victim.damageCooldownTime == 0, "no damage window opened");
     }
 
     private void sprintFirstHit() {
@@ -451,7 +451,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.check(landed, "a 0-damage rod hit lands on a player");
         this.check(this.knockbacks == 1, "the rod knocks the victim");
         this.check(this.victim.getHealth() == 20.0F && this.victim.lastHurt == 0.0F, "the rod deals 0 and opens the window with lastHurt 0");
-        this.check(this.victim.getInvulnerableTime() == 20, "the rod opened the damage window");
+        this.check(this.victim.damageCooldownTime == 20, "the rod opened the damage window");
     }
 
     private void swordAfterRod() {
@@ -866,7 +866,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     private void armorHits(final String name) {
         for (int i = 1; i <= 3; i++) {
             this.after(3, name + " (hit " + i + ")", () -> {
-                this.victim.setInvulnerableTime(0);
+                this.victim.damageCooldownTime = 0;
                 this.victim.setHealth(20.0F);
                 this.hit();
             });
@@ -1103,7 +1103,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             }
             this.victim.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
             this.victim.setHealth(1.0F);
-            this.victim.setInvulnerableTime(0);
+            this.victim.damageCooldownTime = 0;
             this.hurt(this.level.damageSources().magic(), 5.0F);
             this.check(this.victim.isAlive() && this.victim.getOffhandItem().isEmpty(), "the totem saved the victim");
             this.check(this.totemEvents(this.bystanderConnection) == 1, "the bystander in the open gets the totem pop in the same tick as the pile");
@@ -1167,7 +1167,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.check(this.equipment(this.attackerConnection).equals(List.of("offhand=minecraft:totem_of_undying")), "the totem equip reaches the attacker behind the wall " + this.equipment(this.attackerConnection));
             this.clearConnections();
             this.victim.setHealth(1.0F);
-            this.victim.setInvulnerableTime(0);
+            this.victim.damageCooldownTime = 0;
             this.victim.lastHurt = 0.0F;
             this.victim.revivalDamageWindows = null;
             final boolean hurt = this.hurt(this.level.damageSources().magic(), 5.0F);
@@ -1870,7 +1870,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             // Totem pop
             this.victim.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
             this.victim.setHealth(1.0F);
-            this.victim.setInvulnerableTime(0);
+            this.victim.damageCooldownTime = 0;
             this.hurt(this.level.damageSources().magic(), 5.0F);
             this.check(this.victim.isAlive() && this.victim.getOffhandItem().isEmpty(), "the totem saved the victim");
             // Eating: a golden apple and bread, chew and finish sounds
@@ -2691,7 +2691,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.victim.setDeltaMovement(Vec3.ZERO);
         this.victim.setHealth(20.0F);
         this.victim.invulnerableDuration = window;
-        this.victim.setInvulnerableTime(0);
+        this.victim.damageCooldownTime = 0;
         this.victim.lastHurt = 0.0F;
         this.victim.revivalDamageWindows = null;
         this.knockbacks = 0;

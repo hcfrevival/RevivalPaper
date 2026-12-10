@@ -1,0 +1,87 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Mon, 12 Oct 2026 14:55:12 -0700
+Subject: [PATCH] Damage immunity and defence
+
+A legacy hit uses 1.7.10 armor and Protection inside CraftBukkit's damage
+modifiers (Protection rolled once per hit), keeps lastHurt as the raw
+damage before blocking, and an overflow hit inside the damage window still
+gets the extra knock. The logic lives in gg.hcfr.revival.combat;
+this patch only calls into it.
+
+diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
+index c57faf824f4ec84e4889668b10e41cd01984a6ff..8ff2b6a4b78a876ebaf4a610526341c543dc7eff 100644
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -219,6 +219,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+     public long lastSave = MinecraftServer.currentTick; // Paper - Incremental chunk and player saving
+     public final gg.hcfr.revival.combat.MotionShadow revivalMotionShadow = new gg.hcfr.revival.combat.MotionShadow(); // Revival - Consistent knockback
+     public final gg.hcfr.revival.combat.SprintLedger revivalSprintLedger = new gg.hcfr.revival.combat.SprintLedger(); // Revival - Sprint
++    public net.minecraft.world.entity.@org.jspecify.annotations.Nullable Entity revivalBaseKnockTarget; // Revival - Damage immunity
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_XZ = 32;
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_Y = 10;
+     private static final int FLY_STAT_RECORDING_SPEED = 25;
+diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
+index 1b563e913ca9511c5aa10fb1b3c890ad480edf3c..2380956bb79321fc2fb37f985cf45d1160bcce50 100644
+--- a/net/minecraft/world/entity/LivingEntity.java
++++ b/net/minecraft/world/entity/LivingEntity.java
+@@ -1561,7 +1561,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+             }
+             if (this instanceof ServerPlayer && event.getDamage() == 0 && originalDamage == 0 && (source.getWeaponItem() == null || !source.getWeaponItem().is(ItemTags.KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE))) return false; // Paper - revert to vanilla damage - players are not affected by damage that is 0 - skip damage if the vanilla damage is 0 and was not modified by plugins in the event.
+             // CraftBukkit end
+-            this.lastHurt = damage;
++            this.lastHurt = gg.hcfr.revival.combat.LegacyDefence.lastHurt(source, damage, event); // Revival - Damage immunity
+             tookFullDamage = false;
+         } else {
+             // Paper start - only call damage event when actuallyHurt will be called - move call logic down
+@@ -1573,7 +1573,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+                 return false;
+             }
+             if (this instanceof ServerPlayer && event.getDamage() == 0 && originalDamage == 0 && (source.getWeaponItem() == null || !source.getWeaponItem().is(ItemTags.KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE))) return false; // Paper - revert to vanilla damage - players are not affected by damage that is 0 - skip damage if the vanilla damage is 0 and was not modified by plugins in the event.
+-            this.lastHurt = damage;
++            this.lastHurt = gg.hcfr.revival.combat.LegacyDefence.lastHurt(source, damage, event); // Revival - Damage immunity
+             this.damageCooldownTime = this.invulnerableDuration; // CraftBukkit - restore use of maxNoDamageTicks
+             // this.actuallyHurt(level, source, damage);
+             // CraftBukkit end
+@@ -2523,6 +2523,10 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+     // CraftBukkit start
+     private EntityDamageEvent handleEntityDamage(final DamageSource damagesource, float damage, final float invulnerabilityRelatedLastDamage) { // Paper - fix invulnerability reduction in EntityDamageEvent
+         float originalDamage = damage;
++        // Revival start - Legacy defence
++        final gg.hcfr.revival.config.LegacyCombatSettings legacyDefence = gg.hcfr.revival.combat.LegacyAttack.settings(damagesource);
++        final int legacyProtection = gg.hcfr.revival.combat.LegacyDefence.rollProtection(this, legacyDefence); // once per hit, so recalculating the modifiers never rerolls
++        // Revival end - Legacy defence
+         // Paper start - fix invulnerability reduction in EntityDamageEvent
+         final com.google.common.base.Function<Double, Double> invulnerabilityReductionEquation = mod -> {
+             if (invulnerabilityRelatedLastDamage == 0) return 0.0; // no last damage, no reduction
+@@ -2566,7 +2570,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+         float blockingModifier = blocking.apply((double) damage).floatValue();
+         damage += blockingModifier;
+ 
+-        com.google.common.base.Function<Double, Double> armor = mod -> -(mod - LivingEntity.this.getDamageAfterArmorAbsorb(damagesource, mod.floatValue()));
++        com.google.common.base.Function<Double, Double> armor = mod -> -(mod - (legacyDefence != null && legacyDefence.legacyArmor() ? gg.hcfr.revival.combat.LegacyDefence.afterArmor(mod.floatValue(), LivingEntity.this.getArmorValue()) : LivingEntity.this.getDamageAfterArmorAbsorb(damagesource, mod.floatValue()))); // Revival - Legacy defence
+         float armorModifier = armor.apply((double) damage).floatValue();
+         damage += armorModifier;
+ 
+@@ -2583,7 +2587,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+         float resistanceModifier = resistance.apply((double) damage).floatValue();
+         damage += resistanceModifier;
+ 
+-        com.google.common.base.Function<Double, Double> magic = mod -> -(mod - LivingEntity.this.getDamageAfterMagicAbsorb(damagesource, mod.floatValue()));
++        com.google.common.base.Function<Double, Double> magic = mod -> -(mod - (legacyProtection != gg.hcfr.revival.combat.LegacyDefence.MODERN ? gg.hcfr.revival.combat.LegacyDefence.afterProtection(mod.floatValue(), legacyProtection) : LivingEntity.this.getDamageAfterMagicAbsorb(damagesource, mod.floatValue()))); // Revival - Legacy defence
+         float magicModifier = magic.apply((double) damage).floatValue();
+         damage += magicModifier;
+ 
+diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
+index 8ec707d9f2f08884573a4c304c42915e27183dbc..b29267ae7f4da68f1d13c349dd65f979a8ffe3ab 100644
+--- a/net/minecraft/world/entity/player/Player.java
++++ b/net/minecraft/world/entity/player/Player.java
+@@ -1317,7 +1317,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+     ) {
+         if (knockbackAmount > 0.0F) {
+             if (entity instanceof LivingEntity livingTarget) {
+-                if (gg.hcfr.revival.combat.LegacyKnockback.profile(this, damageSource) == null) // Revival - Knockback engine
++                if (gg.hcfr.revival.combat.LegacyKnockback.needsExtraKnock(this, entity, damageSource)) // Revival - Damage immunity: an overflow legacy hit still gets the extra knock
+                 livingTarget.knockback(
+                     knockbackAmount, Mth.sin(this.getYRot() * Mth.DEG_TO_RAD), -Mth.cos(this.getYRot() * Mth.DEG_TO_RAD), damageSource, damage, comesFromEffect, this, io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.ENTITY_ATTACK // Paper - knockback events
+                 );
