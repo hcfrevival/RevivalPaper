@@ -5,7 +5,7 @@ Subject: [PATCH] optimize mob despawn
 
 
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 8eff57f8cfda9a69f42b2b037f86aa29eb65720d..b46a34544f5022778584d00c5c68aff0bb9734cd 100644
+index ee395bcf866479f5c1f585139f3da38673a1e187..4b9accf5065d82afae1195f37ba28b22a1927295 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -906,13 +906,14 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -24,7 +24,7 @@ index 8eff57f8cfda9a69f42b2b037f86aa29eb65720d..b46a34544f5022778584d00c5c68aff0
                                  profiler.pop();
                                  if (true) { // Paper - rewrite chunk system
                                      Entity vehicle = entity.getVehicle();
-@@ -1039,6 +1040,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1037,6 +1038,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      }
      // Paper end - optimise random ticking
  

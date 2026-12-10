@@ -1993,8 +1993,8 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
 
     // Performance smoke test ---------------------------------------------------------------------------------------
     // None of the code ported from Leaf runs on an empty server, so a boot check proves nothing about it. This puts a
-    // player among mobs at night and checks that spawning, the mob cap, pathing and despawning still do their job,
-    // with the performance switches as the run's revival.yml has them.
+    // player among mobs at night and checks that spawning, the mob cap, pathing, despawning, random ticks and block
+    // entities still do their job, with the performance switches as the run's revival.yml has them.
 
     private static final int PERF_TICKS = 600;
     private static final double PERF_RING = 20.0;
@@ -2004,6 +2004,8 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     private org.bukkit.entity.Entity perfFarZombie;
     private double perfClosest = Double.MAX_VALUE;
     private int perfPeakMonsters;
+    private final List<org.bukkit.block.Block> perfCacti = new java.util.ArrayList<>();
+    private org.bukkit.block.Block perfFurnace;
 
     private void perfSuite() {
         final boolean expectOn = Boolean.getBoolean(PERF_ON_PROPERTY);
@@ -2049,6 +2051,21 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             world.getChunkAt(far);
             this.perfFarZombie = world.spawnEntity(far, org.bukkit.entity.EntityType.ZOMBIE);
             this.check(this.perfFarZombie.isValid() && this.perfZombies.stream().allMatch(org.bukkit.entity.Entity::isValid), "20 zombies, 20 villagers and 20 cows stand " + PERF_RING + " blocks from the player");
+
+            // Random ticks: cactus grows one block per 16 random ticks, whatever the light. At this speed each gets about 50
+            this.level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.RANDOM_TICK_SPEED, 300, this.level);
+            for (int i = 0; i < 8; i++) {
+                final org.bukkit.block.Block sand = this.perfCentre.clone().add(i * 2 - 7, -1.0, 6.0).getBlock();
+                sand.setType(org.bukkit.Material.SAND);
+                sand.getRelative(org.bukkit.block.BlockFace.UP).setType(org.bukkit.Material.CACTUS);
+                this.perfCacti.add(sand.getRelative(org.bukkit.block.BlockFace.UP, 2));
+            }
+            // Block entities: a furnace smelts one item per 200 ticks
+            this.perfFurnace = this.perfCentre.clone().add(0.0, 0.0, -6.0).getBlock();
+            this.perfFurnace.setType(org.bukkit.Material.FURNACE);
+            final org.bukkit.inventory.FurnaceInventory furnace = ((org.bukkit.block.Furnace) this.perfFurnace.getState(false)).getInventory();
+            furnace.setFuel(new org.bukkit.inventory.ItemStack(org.bukkit.Material.COAL, 2));
+            furnace.setSmelting(new org.bukkit.inventory.ItemStack(org.bukkit.Material.RAW_IRON, 8));
         });
         this.after(PERF_TICKS, "mobs spawn, path and despawn", () -> {
             // The crowd around the player kills some of them (entity cramming), which is vanilla; despawning one would not be
@@ -2062,6 +2079,10 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             // spawn-limits.monsters (70); a spawner that lost count puts several hundred here in this time. The margin
             // is for jockeys, whose rider is only counted the tick after it spawns.
             this.check(this.perfPeakMonsters > 0 && this.perfPeakMonsters <= 75, "at most " + this.perfPeakMonsters + " monsters counted against the player at once; the cap is 70");
+            final long grown = this.perfCacti.stream().filter(block -> block.getType() == org.bukkit.Material.CACTUS).count();
+            this.check(grown >= 4, grown + " of 8 cacti grew from random ticks");
+            final org.bukkit.inventory.ItemStack smelted = ((org.bukkit.block.Furnace) this.perfFurnace.getState(false)).getInventory().getResult();
+            this.check(smelted != null && smelted.getType() == org.bukkit.Material.IRON_INGOT && smelted.getAmount() >= 2, "the furnace smelted " + (smelted == null ? 0 : smelted.getAmount()) + " iron in " + PERF_TICKS + " ticks");
         });
         this.next();
     }

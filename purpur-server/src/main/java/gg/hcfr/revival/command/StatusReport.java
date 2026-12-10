@@ -86,7 +86,7 @@ final class StatusReport {
                     case COMBAT -> combat(lines, settings, runtime);
                     case OBFUSCATOR -> obfuscator(lines, settings, runtime);
                     case GATE -> gate(lines, settings.perceptionGate(), runtime.gate());
-                    case PERFORMANCE -> performance(lines, settings.performance(), gg.hcfr.revival.perf.Perf.applied());
+                    case PERFORMANCE -> performance(lines, gg.hcfr.revival.perf.Perf.applied().switches(), !settings.performance().equals(gg.hcfr.revival.perf.Perf.applied()));
                 }
             }
         }
@@ -322,15 +322,15 @@ final class StatusReport {
         }
     }
 
-    /** The switches the server started with; {@code file} is what revival.yml says now. */
-    static void performance(final List<Line> lines, final gg.hcfr.revival.config.PerformanceSettings file, final gg.hcfr.revival.config.PerformanceSettings running) {
+    /** The switches the server started with, and whether revival.yml has since been changed to something else. */
+    static void performance(final List<Line> lines, final Map<String, Boolean> running, final boolean fileDiffers) {
         lines.add(heading("Performance"));
         final List<String> on = new ArrayList<>();
         final List<String> off = new ArrayList<>();
-        running.switches().forEach((key, enabled) -> (enabled ? on : off).add(key));
+        running.forEach((key, enabled) -> (enabled ? on : off).add(key));
         lines.add(line("On: " + (on.isEmpty() ? "none" : String.join(", ", on))));
         lines.add(line("Off: " + (off.isEmpty() ? "none" : String.join(", ", off))));
-        if (!file.equals(running)) {
+        if (fileDiffers) {
             lines.add(line("revival.yml now differs from this. The section is only read at startup, so restart to apply it."));
         }
     }

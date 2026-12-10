@@ -52,6 +52,9 @@ class PerformanceSettingsTest {
                 monster:
                   min-failed: -1
                   spawn-chance: 50
+              optimize-random-tick: true
+              optimize-player-movement: true
+              optimize-block-entities: true
             """));
         assertTrue(settings.switches().values().stream().allMatch(Boolean::booleanValue), settings.switches().toString());
         assertEquals(new PerformanceSettings.SpawnThrottle(-1, 50.0), settings.spawnThrottles().get(MobCategory.MONSTER));

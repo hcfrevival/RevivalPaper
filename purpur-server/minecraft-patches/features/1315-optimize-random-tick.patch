@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hayanesuru <hayanesuru@outlook.jp>
+Date: Fri, 6 Jun 2025 20:46:10 +0900
+Subject: [PATCH] optimize random tick
+
+
+diff --git a/net/minecraft/server/level/ServerChunkCache.java b/net/minecraft/server/level/ServerChunkCache.java
+index ec53c248dfe89d4ccda36018616d47fdf4e68655..885b90985594986ba34889b9edf67b2987c38096 100644
+--- a/net/minecraft/server/level/ServerChunkCache.java
++++ b/net/minecraft/server/level/ServerChunkCache.java
+@@ -647,7 +647,13 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+         }
+ 
+         profiler.popPush("tickTickingChunks");
+-        this.iterateTickingChunksFaster(); // Paper - chunk tick iteration optimizations
++        // Leaf start - optimize random tick
++        if (gg.hcfr.revival.perf.Perf.optimizeRandomTick) {
++            this.level.randomTickSystem.tick(this.level);
++        } else {
++            this.iterateTickingChunksFaster(); // Paper - chunk tick iteration optimisations
++        }
++        // Leaf end - optimize random tick
+         if (doMobSpawning) {
+             profiler.popPush("customSpawners");
+             this.level.tickCustomSpawners(this.spawnEnemies);
+diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
+index e0f40bad5bdd1987d766517c1e15f873f9090082..2b8baa5407059e295cf2045e8c9e3b72f7380540 100644
+--- a/net/minecraft/server/level/ServerLevel.java
++++ b/net/minecraft/server/level/ServerLevel.java
+@@ -1040,6 +1040,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+ 
+     private final gg.hcfr.revival.perf.world.DespawnMap despawnMap = new gg.hcfr.revival.perf.world.DespawnMap(); // Leaf - optimize despawn
+     public final gg.hcfr.revival.perf.world.NatureSpawnChunkMap natureSpawnChunkMap = new gg.hcfr.revival.perf.world.NatureSpawnChunkMap(); // Leaf - optimize mob spawning
++    public final gg.hcfr.revival.perf.world.RandomTickSystem randomTickSystem = new gg.hcfr.revival.perf.world.RandomTickSystem(); // Leaf - optimize random tick
+     public void tickChunk(final LevelChunk chunk, final int tickSpeed) {
+         final ca.spottedleaf.moonrise.common.util.SimpleThreadUnsafeRandom simpleRandom = this.simpleRandom; // Paper - optimise random ticking
+         ChunkPos chunkPos = chunk.getPos();
+diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
+index 09e4ff387cb2b259086f263aa49b83340013b9d6..343486dedee6ede44d1b9fe682e2c4dff64fbd69 100644
+--- a/net/minecraft/world/level/chunk/LevelChunk.java
++++ b/net/minecraft/world/level/chunk/LevelChunk.java
+@@ -151,6 +151,11 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+     }
+     // Gale end - Airplane - optimize random calls in chunk ticking - instead of using a random every time the chunk is ticked, define when lightning strikes preemptively
+ 
++    // Leaf start - optimize random tick
++    public boolean leaf$tickingBlocksDirty = true;
++    public int[] leaf$tickingCount = {};
++    // Leaf end - optimize random tick
++
+     public LevelChunk(final Level level, final ChunkPos pos) {
+         this(level, pos, UpgradeData.EMPTY, new LevelChunkTicks<>(), new LevelChunkTicks<>(), 0L, null, null, null);
+     }
+@@ -383,6 +388,11 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+         if (oldState == state) {
+             return null;
+         }
++        // Leaf start - optimize random tick
++        if (oldState.isRandomlyTicking() != state.isRandomlyTicking()) {
++            leaf$tickingBlocksDirty = true;
++        }
++        // Leaf end - optimize random tick
+ 
+         Block newBlock = state.getBlock();
+         this.heightmaps.get(Heightmap.Types.MOTION_BLOCKING).update(localX, y, localZ, state);

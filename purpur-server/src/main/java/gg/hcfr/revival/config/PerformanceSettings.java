@@ -15,13 +15,19 @@ import net.minecraft.world.entity.MobCategory;
  * @param optimizeMobDespawn find the player nearest each mob from one index built per tick, instead of a player scan per mob
  * @param throttleMobSpawning skip most spawn attempts in a chunk where attempts keep failing
  * @param spawnThrottles what {@code throttleMobSpawning} does for each mob category
+ * @param optimizeRandomTick pick the blocks to random tick from all ticking chunks at once, weighted by how many tickable blocks each has
+ * @param optimizePlayerMovement skip the server's own edge back-off for moves, and area map updates when a player stays in its chunk
+ * @param optimizeBlockEntities keep each chunk's block entity tickers in a faster map
  */
 public record PerformanceSettings(
     boolean asyncMobSpawning,
     boolean optimizeMobSpawning,
     boolean optimizeMobDespawn,
     boolean throttleMobSpawning,
-    Map<MobCategory, SpawnThrottle> spawnThrottles
+    Map<MobCategory, SpawnThrottle> spawnThrottles,
+    boolean optimizeRandomTick,
+    boolean optimizePlayerMovement,
+    boolean optimizeBlockEntities
 ) {
 
     /**
@@ -44,7 +50,10 @@ public record PerformanceSettings(
                 throttles.put(category, readThrottle(reader, PATH + "throttle-mob-spawning." + category.getSerializedName() + "."));
             }
         }
-        return new PerformanceSettings(asyncMobSpawning, optimizeMobSpawning, optimizeMobDespawn, throttleMobSpawning, Collections.unmodifiableMap(throttles));
+        return new PerformanceSettings(asyncMobSpawning, optimizeMobSpawning, optimizeMobDespawn, throttleMobSpawning, Collections.unmodifiableMap(throttles),
+            reader.getBoolean(PATH + "optimize-random-tick", false),
+            reader.getBoolean(PATH + "optimize-player-movement", false),
+            reader.getBoolean(PATH + "optimize-block-entities", false));
     }
 
     private static SpawnThrottle readThrottle(final ConfigReader reader, final String path) {
@@ -68,6 +77,9 @@ public record PerformanceSettings(
         switches.put("optimize-mob-spawning", this.optimizeMobSpawning);
         switches.put("optimize-mob-despawn", this.optimizeMobDespawn);
         switches.put("throttle-mob-spawning", this.throttleMobSpawning);
+        switches.put("optimize-random-tick", this.optimizeRandomTick);
+        switches.put("optimize-player-movement", this.optimizePlayerMovement);
+        switches.put("optimize-block-entities", this.optimizeBlockEntities);
         return switches;
     }
 }

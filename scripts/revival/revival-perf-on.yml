@@ -9,3 +9,6 @@ performance:
   optimize-mob-despawn: true
   throttle-mob-spawning:
     enabled: true
+  optimize-random-tick: true
+  optimize-player-movement: true
+  optimize-block-entities: true

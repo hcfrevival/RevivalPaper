@@ -12,6 +12,7 @@ import gg.hcfr.revival.obfuscator.PerceptionGate;
 import gg.hcfr.revival.obfuscator.PlayerObfuscator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -73,13 +74,15 @@ class StatusReportTest {
 
     @Test
     void performanceShowsWhatIsRunningAndWhenTheFileDiffers() {
-        final gg.hcfr.revival.config.PerformanceSettings off = RevivalSettings.DEFAULTS.performance();
-        final gg.hcfr.revival.config.PerformanceSettings on = new gg.hcfr.revival.config.PerformanceSettings(true, false, true, false, off.spawnThrottles());
+        final Map<String, Boolean> running = new java.util.LinkedHashMap<>();
+        running.put("async-mob-spawning", true);
+        running.put("optimize-mob-spawning", false);
+        running.put("optimize-mob-despawn", true);
         final List<StatusReport.Line> same = new java.util.ArrayList<>();
-        StatusReport.performance(same, on, on);
-        assertEquals(List.of("Performance", "On: async-mob-spawning, optimize-mob-despawn", "Off: optimize-mob-spawning, throttle-mob-spawning"), same.stream().map(StatusReport.Line::text).toList());
+        StatusReport.performance(same, running, false);
+        assertEquals(List.of("Performance", "On: async-mob-spawning, optimize-mob-despawn", "Off: optimize-mob-spawning"), same.stream().map(StatusReport.Line::text).toList());
         final List<StatusReport.Line> changed = new java.util.ArrayList<>();
-        StatusReport.performance(changed, on, off);
+        StatusReport.performance(changed, Map.of("optimize-mob-spawning", false), true);
         assertEquals("On: none", changed.get(1).text());
         assertTrue(changed.getLast().text().contains("restart"), changed.getLast().text());
     }

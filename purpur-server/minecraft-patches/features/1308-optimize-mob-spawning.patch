@@ -75,10 +75,10 @@ index eb028100ced7487972da1bd50650c3150f415abd..ec53c248dfe89d4ccda36018616d47fd
  
          profiler.popPush("tickTickingChunks");
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index b46a34544f5022778584d00c5c68aff0bb9734cd..b346a17129450d6a4e20bda86f3cddb5c457751e 100644
+index 4b9accf5065d82afae1195f37ba28b22a1927295..e0f40bad5bdd1987d766517c1e15f873f9090082 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -1041,6 +1041,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1039,6 +1039,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      // Paper end - optimise random ticking
  
      private final gg.hcfr.revival.perf.world.DespawnMap despawnMap = new gg.hcfr.revival.perf.world.DespawnMap(); // Leaf - optimize despawn
