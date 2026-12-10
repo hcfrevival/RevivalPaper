@@ -583,7 +583,7 @@ index 6aecffe4390641e664a849acde31437e556982ad..9e4cab2f6d7257d4b8be0c8ea1733a76
              BlockState testState = level.getBlockStateIfLoaded(testPos); // Paper - Prevent chunk loading from fluid flowing
              if (testState == null) continue; // Paper - Prevent chunk loading from fluid flowing
 diff --git a/net/minecraft/world/level/pathfinder/SwimNodeEvaluator.java b/net/minecraft/world/level/pathfinder/SwimNodeEvaluator.java
-index f712603f8d53baec060890f7ef1b2748e4ef10c0..e83c4039c2f371585659b43964d95d18dd7f948c 100644
+index a819625cc31a965163b23ff4f7dbfeacf2045a44..460f7474d66da84c33ef6a11ae42995ca067258c 100644
 --- a/net/minecraft/world/level/pathfinder/SwimNodeEvaluator.java
 +++ b/net/minecraft/world/level/pathfinder/SwimNodeEvaluator.java
 @@ -59,7 +59,7 @@ public class SwimNodeEvaluator extends NodeEvaluator {
@@ -596,10 +596,10 @@ index f712603f8d53baec060890f7ef1b2748e4ef10c0..e83c4039c2f371585659b43964d95d18
              if (hasMalus(nodes.get(direction)) && hasMalus(nodes.get(secondDirection))) {
                  Node diagonalNode = this.findAcceptedNode(
 diff --git a/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java b/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
-index 9900927f285918bbe922e57ae6f737435a10363a..53a21668aa5f3cd46d59275c7353d91d2936fe52 100644
+index 71e586c0f2dd80fc73df58286e05b71db8706fe7..2e59e96cfee0b6258805de08ddcf88f23e790a44 100644
 --- a/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
 +++ b/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
-@@ -122,7 +122,7 @@ public class WalkNodeEvaluator extends NodeEvaluator {
+@@ -149,7 +149,7 @@ public class WalkNodeEvaluator extends NodeEvaluator {
  
          double posHeight = this.getFloorLevel(new BlockPos(pos.x, pos.y, pos.z));
  
@@ -608,7 +608,7 @@ index 9900927f285918bbe922e57ae6f737435a10363a..53a21668aa5f3cd46d59275c7353d91d
              Node node = this.findAcceptedNode(
                  pos.x + direction.getStepX(), pos.y, pos.z + direction.getStepZ(), jumpSize, posHeight, direction, blockPathTypeCurrent
              );
-@@ -132,7 +132,7 @@ public class WalkNodeEvaluator extends NodeEvaluator {
+@@ -159,7 +159,7 @@ public class WalkNodeEvaluator extends NodeEvaluator {
              }
          }
  

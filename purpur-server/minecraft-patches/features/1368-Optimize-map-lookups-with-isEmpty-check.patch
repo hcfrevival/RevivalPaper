@@ -130,10 +130,10 @@ index 4fc7268cf6cd12289f0efde18c74f3bb44d3aa38..462cbdeadf19730d1755b79c6087b03e
      // CraftBukkit end
  
 diff --git a/net/minecraft/world/entity/Mob.java b/net/minecraft/world/entity/Mob.java
-index 6e50f3436cad7f1ec9912f16f2dede1a7e84b63d..66b36aa4a51819aa1c90744258ab9bee894d3c59 100644
+index e88b160fcd6f7e7a879f872741fd26e2235a2171..3676b129ac8636fab91455a66d51f5a35d8ee4f3 100644
 --- a/net/minecraft/world/entity/Mob.java
 +++ b/net/minecraft/world/entity/Mob.java
-@@ -1795,7 +1795,7 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
+@@ -1808,7 +1808,7 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
          if (!player.getItemInHand(hand).isEmpty()) {
              return InteractionResult.PASS;
          }

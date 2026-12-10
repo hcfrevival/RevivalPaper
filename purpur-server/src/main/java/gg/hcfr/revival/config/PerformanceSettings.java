@@ -22,6 +22,7 @@ import net.minecraft.world.entity.MobCategory;
  * @param dab dynamic activation of brain: mobs with a brain think less often the further they are from every player
  * @param optimizeEntityActivation decide which entities are active from one index of players built per tick, instead of a box search per player
  * @param fasterStructureGenFutureSequencing collect the positions of ring structures (strongholds) on a pool thread once they are all found
+ * @param asyncPathfinding find mob paths on worker threads; the mob walks once its path is ready
  * @param intervals Gale's reduced intervals and limits; each defaults to what vanilla does
  */
 public record PerformanceSettings(
@@ -36,6 +37,7 @@ public record PerformanceSettings(
     Dab dab,
     boolean optimizeEntityActivation,
     boolean fasterStructureGenFutureSequencing,
+    AsyncPathfinding asyncPathfinding,
     Intervals intervals
 ) {
 
@@ -99,6 +101,33 @@ public record PerformanceSettings(
         }
     }
 
+    /**
+     * @param maxThreads worker threads; 0 or less means a quarter of the processors, and at least one
+     * @param keepalive seconds an idle worker thread lives; 0 keeps them for good
+     * @param queueSize paths that may wait for a worker; 0 or less means 256 per thread
+     * @param rejectPolicy what happens when the queue is full
+     */
+    public record AsyncPathfinding(boolean enabled, int maxThreads, int keepalive, int queueSize, RejectPolicy rejectPolicy) {
+
+        /** The worker threads this asks for on a machine with that many processors; none when it is off. */
+        public int threads(final int processors) {
+            return !this.enabled ? 0 : this.maxThreads > 0 ? this.maxThreads : Math.max(processors / 4, 1);
+        }
+
+        /** The queue length that goes with {@link #threads}. */
+        public int queue(final int processors) {
+            return this.queueSize > 0 ? this.queueSize : this.threads(processors) * 256;
+        }
+    }
+
+    /** What async pathfinding does with a new path when its queue is full. Either way the main thread does the work. */
+    public enum RejectPolicy {
+        /** Every waiting path is found on the main thread, then the new one. */
+        FLUSH_ALL,
+        /** Only the new path is found on the main thread. */
+        CALLER_RUNS
+    }
+
     static final String PATH = "performance.";
 
     static PerformanceSettings read(final ConfigReader reader) {
@@ -119,7 +148,28 @@ public record PerformanceSettings(
             readDab(reader),
             reader.getBoolean(PATH + "optimize-entity-activation", false),
             reader.getBoolean(PATH + "faster-structure-gen-future-sequencing", false),
+            readAsyncPathfinding(reader),
             readIntervals(reader));
+    }
+
+    private static AsyncPathfinding readAsyncPathfinding(final ConfigReader reader) {
+        final String path = PATH + "async-pathfinding.";
+        final boolean enabled = reader.getBoolean(path + "enabled", false);
+        final int maxThreads = reader.getInt(path + "max-threads", 0);
+        int keepalive = reader.getInt(path + "keepalive", 0);
+        if (keepalive < 0) {
+            reader.problem(path + "keepalive", Integer.toString(keepalive), "0 or more", "0");
+            keepalive = 0;
+        }
+        final int queueSize = reader.getInt(path + "queue-size", 0);
+        final String policy = reader.getString(path + "reject-policy", RejectPolicy.CALLER_RUNS.name());
+        RejectPolicy rejectPolicy = RejectPolicy.CALLER_RUNS;
+        try {
+            rejectPolicy = RejectPolicy.valueOf(policy.toUpperCase(java.util.Locale.ROOT));
+        } catch (final IllegalArgumentException unknown) {
+            reader.problem(path + "reject-policy", policy, "FLUSH_ALL or CALLER_RUNS", RejectPolicy.CALLER_RUNS.name());
+        }
+        return new AsyncPathfinding(enabled, maxThreads, keepalive, queueSize, rejectPolicy);
     }
 
     private static Intervals readIntervals(final ConfigReader reader) {
@@ -180,6 +230,7 @@ public record PerformanceSettings(
         switches.put("dab", this.dab.enabled());
         switches.put("optimize-entity-activation", this.optimizeEntityActivation);
         switches.put("faster-structure-gen-future-sequencing", this.fasterStructureGenFutureSequencing);
+        switches.put("async-pathfinding", this.asyncPathfinding.enabled());
         return switches;
     }
 }

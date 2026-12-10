@@ -2244,16 +2244,26 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         final Location centre = this.perfCentre.getBlock().getLocation();
         world.setTime(6000L); // noon
         world.setStorm(false);
-        // A trial spawner needs the rule. Nothing spawns by itself at noon on lit stone
+        // A trial spawner needs the rule. Slimes spawn in a flat world's slime chunks whatever the light, so no monster may
         this.level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SPAWN_MOBS, true, this.level);
+        world.setSpawnLimit(org.bukkit.entity.SpawnCategory.MONSTER, 0);
         this.worldTick = net.minecraft.server.MinecraftServer.currentTick;
         this.worldPlayTime = this.attacker.getStats().getValue(net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME));
 
+        // Nothing left from the earlier checks may wander into the fixtures below: a slime that hops into the cow on the
+        // piston knocks it off
+        world.getEntitiesByClass(org.bukkit.entity.Mob.class).forEach(org.bukkit.entity.Entity::remove);
         // Brains: a villager with no job takes the one a free workstation offers. It is the only villager: one with a
         // site in mind hands it to any other that can walk there, and then who gets the job is chance
-        world.getEntitiesByClass(org.bukkit.entity.Villager.class).forEach(org.bukkit.entity.Entity::remove);
         final Location home = centre.clone().add(14.5, 0.0, -13.5);
         home.getBlock().getRelative(org.bukkit.block.BlockFace.EAST).setType(org.bukkit.Material.LECTERN);
+        // Walled in, so that it sees no zombie: one that does runs, and then takes whichever job site is nearest to
+        // where it ends up (the hoppers' barrels are eight blocks away)
+        for (final org.bukkit.block.BlockFace side : new org.bukkit.block.BlockFace[] {org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.WEST}) {
+            home.getBlock().getRelative(side).setType(org.bukkit.Material.STONE);
+            home.getBlock().getRelative(side).getRelative(org.bukkit.block.BlockFace.UP).setType(org.bukkit.Material.STONE);
+        }
+        home.getBlock().getRelative(org.bukkit.block.BlockFace.EAST).getRelative(org.bukkit.block.BlockFace.UP).setType(org.bukkit.Material.STONE);
         this.worldVillager = world.spawn(home, org.bukkit.entity.Villager.class, villager -> villager.setRemoveWhenFarAway(false));
         // Tempting: a cow follows by a goal, a goat by its brain
         this.attacker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT));
@@ -2464,6 +2474,13 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         final int played = this.attacker.getStats().getValue(net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME)) - this.worldPlayTime;
         final int ticks = net.minecraft.server.MinecraftServer.currentTick - this.worldTick;
         this.check(interval == (expectOn ? 20 : 1) && played % interval == 0 && Math.abs(played - ticks) <= interval, "the player's play time grew by " + played + " in " + ticks + " ticks, counted every " + interval);
+        // Async pathfinding: without the switch there is no pool; with it, the paths above were found on it
+        final java.util.concurrent.ThreadPoolExecutor pool = gg.hcfr.revival.perf.async.path.AsyncPathProcessor.PATH_PROCESSING_EXECUTOR;
+        this.check(expectOn ? pool != null && pool.getCompletedTaskCount() > 0 : pool == null,
+            expectOn ? "the pathfinding threads have found " + (pool == null ? 0 : pool.getCompletedTaskCount()) + " paths" : "there are no pathfinding threads without the switch");
+        // A plugin that asks for a path gets a finished one either way
+        final com.destroystokyo.paper.entity.Pathfinder.PathResult asked = this.worldCow.getPathfinder().findPath(this.worldCow.getLocation().add(4.0, 0.0, 0.0));
+        this.check(asked != null && asked.getPoints().size() > 1 && asked.getFinalPoint() != null, "a plugin that asks for a mob's path four blocks away gets a finished one of " + (asked == null ? 0 : asked.getPoints().size()) + " points");
         final java.util.Map<String, Object> changed = gg.hcfr.revival.perf.Perf.applied().intervals().changed();
         this.check(changed.size() == (expectOn ? 7 : 0), "intervals and limits that are not vanilla's: " + (changed.isEmpty() ? "none" : changed));
     }

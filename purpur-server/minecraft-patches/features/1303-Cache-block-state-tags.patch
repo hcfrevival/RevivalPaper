@@ -129,7 +129,7 @@ index 1a50ec0d56bb4b9c3b0958a0281028c8eff1000c..24c97627f3d6848729a6985d25383874
          this.pathTypes[index] = pathType;
          return pathType;
 diff --git a/net/minecraft/world/level/pathfinder/PathfindingContext.java b/net/minecraft/world/level/pathfinder/PathfindingContext.java
-index 64e1a34de133beccb90486f247e7e74d6535941f..5c1e5ff7c688a026e09d2a8c274f514f2c507d33 100644
+index 5d2f56999657cc9b0d5892ddc7897d96610a0dbd..864681a98d963575acb0d88c710e68f249578d32 100644
 --- a/net/minecraft/world/level/pathfinder/PathfindingContext.java
 +++ b/net/minecraft/world/level/pathfinder/PathfindingContext.java
 @@ -26,7 +26,7 @@ public class PathfindingContext {
@@ -142,10 +142,10 @@ index 64e1a34de133beccb90486f247e7e74d6535941f..5c1e5ff7c688a026e09d2a8c274f514f
  
      public BlockState getBlockState(final BlockPos pos) {
 diff --git a/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java b/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
-index 293b6eab5ea5396f2e5ff6ffb0fb78d83bfdbeec..9900927f285918bbe922e57ae6f737435a10363a 100644
+index eec5270986cc15a8380bce9dbfe8d0d9bd797466..71e586c0f2dd80fc73df58286e05b71db8706fe7 100644
 --- a/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
 +++ b/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
-@@ -508,6 +508,17 @@ public class WalkNodeEvaluator extends NodeEvaluator {
+@@ -537,6 +537,17 @@ public class WalkNodeEvaluator extends NodeEvaluator {
          return blockPathType;
      }
  
@@ -163,7 +163,7 @@ index 293b6eab5ea5396f2e5ff6ffb0fb78d83bfdbeec..9900927f285918bbe922e57ae6f73743
      protected static PathType getPathTypeFromState(final BlockGetter level, final BlockPos pos) {
          // Paper start - Do not load chunks during pathfinding
          BlockState blockState = level.getBlockStateIfLoaded(pos);
-@@ -515,6 +526,11 @@ public class WalkNodeEvaluator extends NodeEvaluator {
+@@ -544,6 +555,11 @@ public class WalkNodeEvaluator extends NodeEvaluator {
              return PathType.BLOCKED;
          }
          // Paper end

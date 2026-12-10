@@ -326,6 +326,11 @@ and says so when the file no longer matches what is running, and `/revival statu
 | `dab.blacklisted-entities` | `villager`, `axolotl`, `hoglin`, `zombified_piglin`, `goat` | Entity types that keep thinking every tick. Startup warns about a name it doesn't know. |
 | `optimize-entity-activation` | `false` | Decide which entities are active from one index of the players built per tick, instead of a box search around every player. The range becomes a circle around the nearest player rather than a square, so entities in the corners of the old square go inactive. |
 | `faster-structure-gen-future-sequencing` | `false` | When a world works out where its ring structures (strongholds) go, collect the finished positions on a pool thread instead of the thread that found the last one. Leaf has it on by default and notes that it may change the order in which the steps that follow run. |
+| `async-pathfinding.enabled` | `false` | Find mob paths on worker threads. A mob asks for a path and starts walking a tick or more later, once it is ready; the main thread no longer pays for the search. Plugins that ask for a path through the API still get a finished one. |
+| `async-pathfinding.max-threads` | `0` | Worker threads. `0` uses a quarter of the processors, and at least one. |
+| `async-pathfinding.keepalive` | `0` | Seconds an idle worker thread lives. `0` keeps them. Production ran `60`. |
+| `async-pathfinding.queue-size` | `0` | Paths that may wait for a worker. `0` allows 256 per thread. |
+| `async-pathfinding.reject-policy` | `CALLER_RUNS` | When the queue is full: `CALLER_RUNS` finds the new path on the main thread, `FLUSH_ALL` finds every waiting path there first. The console warns at most every 30 seconds while this happens. |
 | `reduced-intervals.check-stuck-in-wall` | `1` | Ticks between an entity's suffocation checks. Gale's default, which production ran on Leaf, is `10`. |
 | `reduced-intervals.villager-item-repickup` | `-1` | Ticks before a villager can pick an item back up that it threw to another villager. `-1` keeps vanilla's 10. Gale: `100`. |
 | `reduced-intervals.update-entity-line-of-sight` | `1` | Ticks a mob keeps a line-of-sight answer before it looks again. Gale: `4`. |
@@ -349,7 +354,8 @@ collisions, block and chunk lookups, inventories, effects, attributes and advanc
 the entity tracker, which decides what each player is told about the entities near them; they run on the main
 thread, as the tracker does on Purpur. Another 79 are in mobs and the world: villager and mob brains, sensors and
 goals, tempting, job sites, game events, block entities, fluids, heightmaps, recipes, and item and experience orb
-merging. The nine interval and limit keys in the table come with that group, from Gale.
+merging. The nine interval and limit keys in the table come with that group, from Gale. Two small ones in how a mob
+follows its path came with async pathfinding and are on with or without it.
 
 Four fixes come with them, also without a switch:
 

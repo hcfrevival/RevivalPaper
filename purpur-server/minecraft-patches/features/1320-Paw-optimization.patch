@@ -714,10 +714,10 @@ index 0b9100929ab8c986247ee64d1dd861d4f65e102f..b6a59e089e31e9aa1a14a16d69995cd8
                  return true;
              }
 diff --git a/net/minecraft/world/level/pathfinder/AmphibiousNodeEvaluator.java b/net/minecraft/world/level/pathfinder/AmphibiousNodeEvaluator.java
-index 84ce71d5ec94f990c430dde06bdab0739111192b..f4d7b5e573c462302ee6367c75db3cf974a8f41d 100644
+index 01d4bd071417f543dd1998cbff0396c227a86145..67bb3f2726783a1a3acdc1096b592b8214c5eb2b 100644
 --- a/net/minecraft/world/level/pathfinder/AmphibiousNodeEvaluator.java
 +++ b/net/minecraft/world/level/pathfinder/AmphibiousNodeEvaluator.java
-@@ -97,7 +97,7 @@ public class AmphibiousNodeEvaluator extends WalkNodeEvaluator {
+@@ -113,7 +113,7 @@ public class AmphibiousNodeEvaluator extends WalkNodeEvaluator {
          if (blockPathType == PathType.WATER) {
              BlockPos.MutableBlockPos reusablePos = new BlockPos.MutableBlockPos();
  
@@ -727,7 +727,7 @@ index 84ce71d5ec94f990c430dde06bdab0739111192b..f4d7b5e573c462302ee6367c75db3cf9
                  PathType pathType = context.getPathTypeFromState(reusablePos.getX(), reusablePos.getY(), reusablePos.getZ());
                  if (pathType == PathType.BLOCKED) {
 diff --git a/net/minecraft/world/level/pathfinder/SwimNodeEvaluator.java b/net/minecraft/world/level/pathfinder/SwimNodeEvaluator.java
-index f89f572361d1c2503eed03da0d2f413b8e3fefb5..f712603f8d53baec060890f7ef1b2748e4ef10c0 100644
+index c8e01e2ee0b784616034a2b378b50189deca2590..a819625cc31a965163b23ff4f7dbfeacf2045a44 100644
 --- a/net/minecraft/world/level/pathfinder/SwimNodeEvaluator.java
 +++ b/net/minecraft/world/level/pathfinder/SwimNodeEvaluator.java
 @@ -51,7 +51,7 @@ public class SwimNodeEvaluator extends NodeEvaluator {

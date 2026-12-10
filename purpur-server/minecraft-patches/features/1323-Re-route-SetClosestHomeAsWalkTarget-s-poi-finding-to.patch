@@ -7,11 +7,11 @@ Subject: [PATCH] Re-route SetClosestHomeAsWalkTarget's poi finding to paper's
 Also see findAnyPoiPositions in NearestBedSensor#doTick
 
 diff --git a/net/minecraft/world/entity/ai/behavior/SetClosestHomeAsWalkTarget.java b/net/minecraft/world/entity/ai/behavior/SetClosestHomeAsWalkTarget.java
-index 99af6150bdf7361090b815088e07c66e2722cb66..80d385d3fbc9344474b8d7be842f013cd691775b 100644
+index b365a1636d71b857c54a70dbf3108e1800f8eaae..e9ce2caabae0d5caf6315076ab11eff8b035da47 100644
 --- a/net/minecraft/world/entity/ai/behavior/SetClosestHomeAsWalkTarget.java
 +++ b/net/minecraft/world/entity/ai/behavior/SetClosestHomeAsWalkTarget.java
-@@ -58,11 +58,11 @@ public class SetClosestHomeAsWalkTarget {
-                                 batchCache.put(key, lastUpdate.longValue() + CACHE_TIMEOUT);
+@@ -88,11 +88,11 @@ public class SetClosestHomeAsWalkTarget {
+                                 batchCache.put(key, lastUpdate + CACHE_TIMEOUT);
                                  return true;
                              };
 -                            Set<Pair<Holder<PoiType>, BlockPos>> pois = poiManager.findAllWithType(
@@ -24,6 +24,6 @@ index 99af6150bdf7361090b815088e07c66e2722cb66..80d385d3fbc9344474b8d7be842f013c
 +                            ca.spottedleaf.moonrise.patches.poi_lookup.PoiAccess.findAnyPoiPositions(poiManager, p -> p.is(PoiTypeIds.HOME), cacheTest, body.blockPosition(), AcquirePoi.SCAN_RANGE, PoiManager.Occupancy.ANY, false, Integer.MAX_VALUE, pois);
 +                            Path path = AcquirePoi.findPathToPois(body, new java.util.HashSet<>(pois));
 +                            // Leaf end - Re-route SetClosestHomeAsWalkTarget's poi finding to paper's faster logic
-                             if (path != null && path.canReach()) {
-                                 BlockPos targetPos = path.getTarget();
-                                 Optional<Holder<PoiType>> type = poiManager.getType(targetPos);
+                             // Kaiiju start - petal - Async path processing
+                             if (path instanceof gg.hcfr.revival.perf.async.path.AsyncPath path1 && !path1.isProcessed()) {
+                                 this.pending = path1;

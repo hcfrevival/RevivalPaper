@@ -46,6 +46,49 @@ class PerformanceSettingsTest {
     }
 
     @Test
+    void asyncPathfindingSizesItselfAndReportsABadPolicy() throws InvalidConfigurationException {
+        final PerformanceSettings.AsyncPathfinding stock = PerformanceSettings.read(reader("")).asyncPathfinding();
+        assertEquals(new PerformanceSettings.AsyncPathfinding(false, 0, 0, 0, PerformanceSettings.RejectPolicy.CALLER_RUNS), stock);
+        assertEquals(0, stock.threads(16)); // off: no threads at all
+        final ConfigReader reader = reader("""
+            performance:
+              async-pathfinding:
+                enabled: true
+                keepalive: -5
+                reject-policy: sometimes
+            """);
+        final PerformanceSettings settings = PerformanceSettings.read(reader);
+        final PerformanceSettings.AsyncPathfinding paths = settings.asyncPathfinding();
+        assertEquals(new PerformanceSettings.AsyncPathfinding(true, 0, 0, 0, PerformanceSettings.RejectPolicy.CALLER_RUNS), paths);
+        assertEquals(2, reader.problems().size(), reader.problems().toString());
+        // Leaf's sizing: a quarter of the processors and at least one thread, 256 queued paths per thread
+        assertEquals(4, paths.threads(16));
+        assertEquals(1, paths.threads(2));
+        assertEquals(1024, paths.queue(16));
+        final PerformanceSettings.AsyncPathfinding fixed = PerformanceSettings.read(reader("""
+            performance:
+              async-pathfinding:
+                enabled: true
+                max-threads: 3
+                queue-size: 100
+                reject-policy: flush_all
+            """)).asyncPathfinding();
+        assertEquals(3, fixed.threads(16));
+        assertEquals(100, fixed.queue(16));
+        assertEquals(PerformanceSettings.RejectPolicy.FLUSH_ALL, fixed.rejectPolicy());
+        try {
+            Perf.apply(settings);
+            assertTrue(Perf.asyncPathfinding);
+            assertEquals(Math.max(Runtime.getRuntime().availableProcessors() / 4, 1), Perf.asyncPathfindingMaxThreads);
+            assertEquals(Perf.asyncPathfindingMaxThreads * 256, Perf.asyncPathfindingQueueSize);
+        } finally {
+            Perf.apply(RevivalSettings.DEFAULTS.performance());
+        }
+        assertFalse(Perf.asyncPathfinding);
+        assertEquals(0, Perf.asyncPathfindingMaxThreads);
+    }
+
+    @Test
     void readsGaleIntervals() throws InvalidConfigurationException {
         try {
             final PerformanceSettings settings = PerformanceSettings.read(reader("""
@@ -103,6 +146,8 @@ class PerformanceSettingsTest {
                 blacklisted-entities: [minecraft:piglin]
               optimize-entity-activation: true
               faster-structure-gen-future-sequencing: true
+              async-pathfinding:
+                enabled: true
             """));
         assertTrue(settings.switches().values().stream().allMatch(Boolean::booleanValue), settings.switches().toString());
         assertEquals(new PerformanceSettings.Dab(true, 16.0, 10, 7.0, true, java.util.List.of("minecraft:piglin")), settings.dab());

@@ -86,7 +86,7 @@ its group, or the reason it is skipped.
 - **Settings.** A Gale interval or limit is a value, not a switch: it defaults to what vanilla does, lives in
   `PerformanceSettings.Intervals`, and goes in the README table and in `revival-perf-on.yml` with Gale's value.
 - **Threads.** A ported feature may use another thread only as Leaf does and only behind its switch (async mob
-  spawning counts mobs off the main thread). Everything under "Performance, threading, compatibility" still holds
+  spawning counts mobs off the main thread, async pathfinding finds paths on a pool). Everything under "Performance, threading, compatibility" still holds
   for our own code.
 - `scripts/revival/markers.txt` has one generated line per ported patch, so a port dropped by a rebase fails CI.
 

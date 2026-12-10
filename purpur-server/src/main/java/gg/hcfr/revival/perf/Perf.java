@@ -34,6 +34,11 @@ public final class Perf {
     public static boolean dabDontEnableIfInWater;
     public static boolean optimizeEntityActivation;
     public static boolean fasterStructureGenFutureSequencing;
+    public static boolean asyncPathfinding;
+    public static int asyncPathfindingMaxThreads;
+    public static int asyncPathfindingKeepalive;
+    public static int asyncPathfindingQueueSize;
+    public static PerformanceSettings.RejectPolicy asyncPathfindingRejectPolicy = PerformanceSettings.RejectPolicy.CALLER_RUNS;
     // Gale's intervals and limits. These start at vanilla's values, which is what code that runs before apply needs
     public static int checkStuckInWallInterval = 1;
     public static int villagerItemRepickup = -1;
@@ -68,6 +73,15 @@ public final class Perf {
         dabDontEnableIfInWater = settings.dab().dontEnableIfInWater();
         optimizeEntityActivation = settings.optimizeEntityActivation();
         fasterStructureGenFutureSequencing = settings.fasterStructureGenFutureSequencing();
+        final int processors = Runtime.getRuntime().availableProcessors();
+        asyncPathfinding = settings.asyncPathfinding().enabled();
+        asyncPathfindingMaxThreads = settings.asyncPathfinding().threads(processors);
+        asyncPathfindingKeepalive = settings.asyncPathfinding().keepalive();
+        asyncPathfindingQueueSize = settings.asyncPathfinding().queue(processors);
+        asyncPathfindingRejectPolicy = settings.asyncPathfinding().rejectPolicy();
+        if (asyncPathfinding) {
+            gg.hcfr.revival.perf.async.path.AsyncPathProcessor.init(); // creates the pool; its threads start with the first path
+        }
         final PerformanceSettings.Intervals intervals = settings.intervals();
         checkStuckInWallInterval = intervals.checkStuckInWall();
         villagerItemRepickup = intervals.villagerItemRepickup();
@@ -108,6 +122,9 @@ public final class Perf {
         }
         final String on = String.join(", ", applied().switches().entrySet().stream().filter(java.util.Map.Entry::getValue).map(java.util.Map.Entry::getKey).toList());
         LOGGER.info("Performance switches on: {}", on.isEmpty() ? "none" : on);
+        if (asyncPathfinding) {
+            LOGGER.info("Async pathfinding uses up to {} threads and a queue of {}", asyncPathfindingMaxThreads, asyncPathfindingQueueSize);
+        }
         for (final ServerLevel level : server.getAllLevels()) {
             if (asyncMobSpawning && !level.paperConfig().entities.spawning.perPlayerMobSpawns) {
                 LOGGER.warn("performance.async-mob-spawning is on, but world '{}' has per-player-mob-spawns off in Paper's config, so its mobs are still counted on the main thread",
