@@ -265,7 +265,7 @@ index 30b74d6218202a6bfa1d9f602267363e97e20e4d..271676e1623ccfbc826d72462347c3da
  
      private static Map<EquipmentSlot, Float> createForAllSlots(final List<EquipmentSlot> slots, final float dropChance) {
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index bd34d2b79657035ecb1a77758ec15acf0a1775d9..70451d0fd5b709e8ed4e9668e8033460fab0c264 100644
+index 99e0c87af77282b8938f578aa29079f2cb483a05..c831f824dcbd65c42087bca2c508b4ae0d9bd3c6 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -3734,7 +3734,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
