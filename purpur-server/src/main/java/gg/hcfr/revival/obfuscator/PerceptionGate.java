@@ -33,7 +33,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThrownPotion;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LevelEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -317,17 +319,14 @@ public final class PerceptionGate {
         return true;
     }
 
-    /** A player's eating or drinking sound ({@code Player.playSound}). Returns false to let the caller play it as before. */
-    public static boolean playerSound(final LivingEntity user, final SoundEvent sound, final float volume, final float pitch) {
-        if (!(user instanceof final ServerPlayer player)) {
-            return false;
-        }
+    /** {@code user.playSound(sound, volume, pitch)} for an eating or drinking sound or a burp: gated when a player makes it. */
+    public static void consumeSound(final LivingEntity user, final SoundEvent sound, final float volume, final float pitch) {
         final PerceptionGateSettings gate = Revival.settings().perceptionGate();
-        if (!gate.enabled() || !gate.consumeSounds()) {
-            return false;
+        if (user instanceof final ServerPlayer player && gate.enabled() && gate.consumeSounds()) {
+            broadcast(player.level(), player, player, player.getX(), player.getY(), player.getZ(), BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), player.getSoundSource(), volume, pitch, gate);
+        } else {
+            user.playSound(sound, volume, pitch);
         }
-        broadcast(player.level(), player, player, player.getX(), player.getY(), player.getZ(), BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), player.getSoundSource(), volume, pitch, gate);
-        return true;
     }
 
     /** {@code level.playSound(except, ...)} for a sound a player makes: gated for {@link #CONSUME} and {@link #THROWN_POTION}. */
@@ -343,11 +342,12 @@ public final class PerceptionGate {
     }
 
     /**
-     * A splash or lingering potion's splash particles: the owner and viewers who perceive the cloud (within
-     * {@code max-event-distance}) get the level event, other listeners only the glass break, from a blurred point.
-     * Returns false to let the caller broadcast as before.
+     * A splash or lingering potion's splash: the owner and viewers who perceive the cloud (within
+     * {@code max-event-distance}) get the two level events 26.x sends (particles, and the glass break unless the potion
+     * is silent), other listeners only the glass break, from a blurred point. Returns false to let the caller broadcast
+     * as before.
      */
-    public static boolean splash(final AbstractThrownPotion potion, final int type, final int data) {
+    public static boolean splash(final AbstractThrownPotion potion, final PotionContents contents) {
         final RevivalSettings settings = Revival.settings();
         final PerceptionGateSettings gate = settings.perceptionGate();
         if (!gate.enabled() || !gate.thrownPotions() || !(potion.level() instanceof final ServerLevel level)) {
@@ -357,7 +357,12 @@ public final class PerceptionGate {
         stats.events[EVENT_SPLASH]++;
         final BlockPos pos = potion.blockPosition();
         final Entity owner = potion.getOwner();
-        final ClientboundLevelEventPacket event = new ClientboundLevelEventPacket(type, pos, data, false);
+        // AbstractThrownPotion.onHit's own choice of events
+        final boolean instant = contents.potion().isPresent() && contents.potion().get().value().hasInstantEffects();
+        final ClientboundLevelEventPacket particles = new ClientboundLevelEventPacket(
+            instant ? LevelEvent.PARTICLES_INSTANT_POTION_SPLASH : LevelEvent.PARTICLES_SPELL_POTION_SPLASH, pos, contents.getColor(), false);
+        final ClientboundLevelEventPacket glassBreak = potion.isSilent() ? null : new ClientboundLevelEventPacket(
+            instant ? LevelEvent.SOUND_INSTANT_POTION_SPLASH : LevelEvent.SOUND_SPELL_POTION_SPLASH, pos, 0, false);
         final double x = pos.getX() + 0.5;
         final double y = pos.getY();
         final double z = pos.getZ() + 0.5;
@@ -377,9 +382,12 @@ public final class PerceptionGate {
             }
             final double distanceSq = viewer.distanceToSqr(x, y, z);
             if (distanceSq <= maxSq && stats.decided(perceivesSplash(viewer, potion.getId(), owner, x, y, z, settings))) {
-                viewer.connection.send(event);
-            } else if (gate.unseenSplashSound() && distanceSq < range * range) {
-                // What the client plays for the event (LevelEventHandler: the splash block's centre, volume 1, pitch 0.9
+                viewer.connection.send(particles);
+                if (glassBreak != null) {
+                    viewer.connection.send(glassBreak);
+                }
+            } else if (glassBreak != null && gate.unseenSplashSound() && distanceSq < range * range) {
+                // What the client plays for the sound event (LevelEventHandler: the splash block's centre, volume 1, pitch 0.9
                 // to 1), blurred like the thrower's other sounds and on the thrower's grid: a point per potion could be
                 // averaged over a few potions to find the thrower
                 sendBlurred(viewer, owner instanceof ServerPlayer ? owner.getId() : potion.getId(), x, y + 0.5, z, range, sound, SoundSource.NEUTRAL,

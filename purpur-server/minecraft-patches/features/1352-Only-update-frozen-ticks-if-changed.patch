@@ -5,7 +5,7 @@ Subject: [PATCH] Only update frozen ticks if changed
 
 
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 78a92233c1f8e4fb4c58ca8c6b6732729d93aa63..640a43a8e7f64bb12959e70a6ad7a4e38bff013f 100644
+index 288cbc79716b18eb803646712c7b54829504f110..350ec2f6b05a0569027638a880899beb4538fa8b 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -3938,7 +3938,15 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin

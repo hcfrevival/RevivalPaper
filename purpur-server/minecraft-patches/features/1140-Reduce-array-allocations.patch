@@ -265,7 +265,7 @@ index 30b74d6218202a6bfa1d9f602267363e97e20e4d..271676e1623ccfbc826d72462347c3da
  
      private static Map<EquipmentSlot, Float> createForAllSlots(final List<EquipmentSlot> slots, final float dropChance) {
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 99e0c87af77282b8938f578aa29079f2cb483a05..c831f824dcbd65c42087bca2c508b4ae0d9bd3c6 100644
+index 982518f41c4bd506979c0a6f5bf6397350ae21ed..ccf666b7d4be9ba778104a18e3b7d5b1f7b7b4ab 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -3734,7 +3734,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
@@ -358,7 +358,7 @@ index 15861a62e483f5d3a7f3314edc2461e8c187d12b..df0c82a5461b37e86c5703fe2c48d7b3
              ItemStack itemStack = this.equipment.get(slot); // Paper
              if (!itemStack.isEmpty() && !EnchantmentHelper.has(itemStack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 12a10ccf829dcbfda82703d8e3fd8c6ba14ac081..9679dbfe162f30100558a0e24446d8fac636c76b 100644
+index 4bc5bc3ac44aaca4d32132331e85728200d51808..6d7946a4e55a0d42c4714a479077c9a85496bcac 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
 @@ -401,7 +401,7 @@ public abstract class Player extends Avatar implements ContainerUser {

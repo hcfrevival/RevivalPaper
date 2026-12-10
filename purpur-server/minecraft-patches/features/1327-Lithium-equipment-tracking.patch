@@ -351,7 +351,7 @@ index 1aa888376784dfc9ddd9c4e2493031ff2a564b59..222268f81d96712cc14355135e70456d
 +    // Leaf end - Lithium - equipment tracking
  }
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 7bc192e499af88db5a029c8c59f1a2a312c9fa5f..b7441d85fcf08f17d93a49957d4237f662d31c9c 100644
+index 3c7e0dffeaf20f3d9515797b186156d6e98ae13e..986e7d92c3f39338520a39e3400d6db509543146 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -155,7 +155,7 @@ import org.bukkit.event.entity.EntityRegainHealthEvent;
@@ -391,7 +391,7 @@ index 7bc192e499af88db5a029c8c59f1a2a312c9fa5f..b7441d85fcf08f17d93a49957d4237f6
          Map<EquipmentSlot, ItemStack> changedItems = null;
          // Paper start - EntityEquipmentChangedEvent
          record EquipmentChangeImpl(org.bukkit.inventory.ItemStack oldItem, org.bukkit.inventory.ItemStack newItem) implements io.papermc.paper.event.entity.EntityEquipmentChangedEvent.EquipmentChange {
-@@ -5231,4 +5236,16 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -5232,4 +5237,16 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
              return this.currentSwing != null;
          }
      }
