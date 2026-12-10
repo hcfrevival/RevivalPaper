@@ -1,0 +1,94 @@
+# Every RevivalPaper hook that must survive in the applied sources, one per line:
+#   <applied file> | <text that must appear in it>
+# check-markers.py fails CI when a listed marker is missing (a hunk was dropped while rebasing onto a new
+# Purpur or Minecraft version) or when a Revival marker appears that is not listed here.
+# Add a line in the same PR that adds a hook.
+
+# Patch 1000: RevivalPaper config
+purpur-server/src/minecraft/java/net/minecraft/server/dedicated/DedicatedServer.java | // Revival start - RevivalPaper config
+paper-server/src/main/java/org/bukkit/craftbukkit/Main.java | // Revival start - RevivalPaper config
+paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java | gg.hcfr.revival.config.RevivalConfig.reload(); // Revival - RevivalPaper config
+paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java | gg.hcfr.revival.config.RevivalConfig.registerCommands(); // Revival - RevivalPaper config
+paper-server/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java | || brandId.equals(BRAND_PURPUR_ID); // Revival - Rebrand
+
+# Patch 1099: state fields (temporary). The Java under gg.hcfr.revival reads these fields, so they are declared
+# before their hooks exist. Each keeps its mechanic's name; when that patch lands (#3) it takes its field with it.
+purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | public final gg.hcfr.revival.combat.MotionShadow revivalMotionShadow = new gg.hcfr.revival.combat.MotionShadow(); // Revival - Consistent knockback
+purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | public final gg.hcfr.revival.combat.SprintLedger revivalSprintLedger = new gg.hcfr.revival.combat.SprintLedger(); // Revival - Sprint
+purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | Entity revivalBaseKnockTarget; // Revival - Damage immunity
+purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | revivalHitRegistration = new gg.hcfr.revival.combat.LegacyHitRegistration(); // Revival - Hit registration
+purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | public @org.jspecify.annotations.Nullable String revivalKnockbackProfile; // Revival - Live profiles
+purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | public double revivalGravity = -1.0; // Revival - Projectiles
+purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | revivalDamageWindows; // Revival - Damage windows
+purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | public final gg.hcfr.revival.obfuscator.ObfuscatorState revivalObfuscator = new gg.hcfr.revival.obfuscator.ObfuscatorState(); // Revival - Player obfuscator
+purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | public gg.hcfr.revival.obfuscator.@org.jspecify.annotations.Nullable GatedEntity revivalGate; // Revival - Gated entities
+purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | public final java.util.List<Entity> revivalGated = new java.util.ArrayList<>(); // Revival - Gated entities
+
+# Not ported yet (hcfrevival/RevivalPaper#3). Uncomment each line in the PR that lands its patch.
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | // Revival start - Legacy attack damage
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | gg.hcfr.revival.combat.LegacyAttack.canCriticalAttack(this, entity) : fullStrengthAttack && this.canCriticalAttack(entity); // Revival - Legacy attack damage
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | (float) legacyCombat.criticalMultiplier() : (float) this.level().purpurConfig.playerCriticalDamageMultiplier; // Purpur - Add config change multiplier critical damage value // Revival - Legacy attack damage
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | boolean sweepAttack = (legacyCombat == null || legacyCombat.sweepAttack()) && this.isSweepAttack(fullStrengthAttack, criticalAttack, knockbackAttack); // Revival - Legacy attack damage
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | // Revival start - Knockback engine
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | this.setDeltaMovement(this.getDeltaMovement().multiply(attackerSlowdown, 1.0, attackerSlowdown)); // Revival - Knockback engine
+#purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | this.revivalMotionShadow.tick(this); // Revival - Consistent knockback
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | // Revival start - Consistent knockback
+#paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java | player.revivalMotionShadow.set(this.entity.getDeltaMovement()); // Revival - Consistent knockback
+#purpur-server/src/minecraft/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java | gg.hcfr.revival.combat.LegacyKnockback.sprintStart(this.player); // Revival - Sprint
+#purpur-server/src/minecraft/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java | this.player.revivalSprintLedger.stop(); // Revival - Sprint
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | gg.hcfr.revival.combat.LegacyKnockback.sprintLevel(this, legacyCombat.knockback()) > 0.0 : this.isSprinting() && fullStrengthAttack) { // Revival - Sprint
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | final double attackerSlowdown = gg.hcfr.revival.combat.LegacyKnockback.onExtraKnock(this, damageSource); // Revival - Sprint
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | && gg.hcfr.revival.combat.LegacyKnockback.profile(this, damageSource) == null) { // Revival - Sprint: a legacy hit never clears sprint; 1.21.2+ clients latch it off
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | if (gg.hcfr.revival.combat.LegacyKnockback.needsExtraKnock(this, entity, damageSource)) // Revival - Damage immunity
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | LegacyKnockback.targetMovement(this, source, attacker, deltaMovement, xd, zd, comesFromEffect);
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | this.lastHurt = gg.hcfr.revival.combat.LegacyDefence.lastHurt(source, damage, event); // Revival - Damage immunity
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | // Revival start - Legacy defence
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | gg.hcfr.revival.combat.LegacyDefence.afterArmor(mod.floatValue(), LivingEntity.this.getArmorValue()) : LivingEntity.this.getDamageAfterArmorAbsorb(damagesource, mod.floatValue()))); // Revival - Legacy defence
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | gg.hcfr.revival.combat.LegacyDefence.afterProtection(mod.floatValue(), legacyProtection) : net.minecraft.world.entity.LivingEntity.this.getDamageAfterMagicAbsorb(damagesource, mod.floatValue()))); // Revival - Legacy defence
+#purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | this.revivalHitRegistration.tick(this); // Revival - Hit registration
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | !serverPlayer.revivalHitRegistration.beforeAttack(serverPlayer)) return; // Revival - Hit registration
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | gg.hcfr.revival.combat.LegacyKnockback.afterKnock(this, source, attacker, comesFromEffect); // Revival - Live profiles
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | && !gg.hcfr.revival.combat.LegacyProjectiles.zeroDamageHit(this, source)) return false;
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java | if (gg.hcfr.revival.combat.LegacyProjectiles.punchIncluded(mob, damageSource)) return; // Revival - Projectiles
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | gg.hcfr.revival.combat.LegacyProjectiles.cast(this, player); // Revival - Projectiles
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | gg.hcfr.revival.combat.LegacyProjectiles.rodHits(this, hitResult.getEntity())) { // Revival - Projectiles
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | final int legacyReel = gg.hcfr.revival.combat.LegacyProjectiles.reel(this, this.hookedIn); // Revival - Projectiles
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | if (legacyReel < 0) this.pullEntity(this.hookedIn); // Revival - Projectiles
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | if (legacyReel < 0) this.level().broadcastEntityEvent(this, EntityEvent.FISHING_ROD_REEL_IN); // Revival - Projectiles
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | dmg = legacyReel >= 0 ? legacyReel : this.hookedIn instanceof ItemEntity ? 3 : 5; // Revival - Projectiles
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | this.revivalGravity >= 0.0 ? -this.revivalGravity : -0.03, 0.0)); // Revival - Projectiles
+#purpur-server/src/minecraft/java/net/minecraft/world/item/Item.java | || gg.hcfr.revival.combat.LegacySwordBlocking.startBlocking(player, stack)) { // Revival - Sword blocking
+#purpur-server/src/minecraft/java/net/minecraft/world/item/Item.java | || gg.hcfr.revival.combat.LegacySwordBlocking.isBlockingWeapon(itemStack)) { // Revival - Sword blocking
+#purpur-server/src/minecraft/java/net/minecraft/world/item/Item.java | && !gg.hcfr.revival.combat.LegacySwordBlocking.isBlockingWeapon(itemStack) ? 0 : 72000; // Revival - Sword blocking
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | return this.getItemBlockingWith() != null || gg.hcfr.revival.combat.LegacySwordBlocking.isSwordBlocking(this); // Revival - Sword blocking
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | // Revival start - Sword blocking
+#purpur-server/src/minecraft/java/net/minecraft/world/item/ItemStack.java | gg.hcfr.revival.combat.LegacySwordBlocking.fromClient(patchCodec.decode(input)); // Revival - Sword blocking
+#purpur-server/src/minecraft/java/net/minecraft/world/item/ItemStack.java | gg.hcfr.revival.combat.LegacySwordBlocking.toClient(itemStack, itemStack.components.asPatch())); // Revival - Sword blocking
+#purpur-server/src/minecraft/java/net/minecraft/network/HashedStack.java | gg.hcfr.revival.combat.LegacySwordBlocking.toClient(itemStack, itemStack.getComponentsPatch()), hasher); // Revival - Sword blocking
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | if (gg.hcfr.revival.combat.DamageWindows.enabled(this)) return true; // Revival - Damage windows
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | // Revival start - Damage windows
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | && gg.hcfr.revival.combat.DamageWindows.sendsVelocity(this, source)) {
+#purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | gg.hcfr.revival.obfuscator.PlayerObfuscator.tick(this); // Revival - Player obfuscator
+#paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java | && gg.hcfr.revival.obfuscator.PlayerObfuscator.canSee(this.getHandle(), ((CraftEntity) entity).getHandle()); // Revival - Player obfuscator
+#purpur-server/src/minecraft/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java | this.player.revivalMotionShadow.leftGround(this.player, yDist); // Revival - Jump knockback
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | if (!gg.hcfr.revival.obfuscator.EquipmentUpdates.sameToOthers(this, this.lastEquipmentItems.get(slot), newItemToStore)) itemsToSend.add(Pair.of(slot, newItemToStore)); // Revival - Quiet equipment updates
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | ((ServerLevel)this.level()).getChunkSource().sendToTrackingPlayers(this, new ClientboundSetEquipmentPacket(this.getId(), itemsToSend, true)); // Paper - data sanitization // Revival - Quiet equipment updates
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | if (!gg.hcfr.revival.obfuscator.PerceptionGate.totemPop(this)) this.level().broadcastEntityEvent(this, EntityEvent.PROTECTED_FROM_DEATH); // Revival - Perception gate
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | if (!gg.hcfr.revival.obfuscator.PerceptionGate.take(this, entity, orgCount)) // Revival - Perception gate
+#purpur-server/src/minecraft/java/net/minecraft/world/item/component/Consumable.java | if (!gg.hcfr.revival.obfuscator.PerceptionGate.playerSound(user, consumeSound, consumableVolume, consumablePitch)) user.playSound(consumeSound, consumableVolume, consumablePitch); // Revival - Perception gate
+#purpur-server/src/minecraft/java/net/minecraft/world/food/FoodProperties.java | gg.hcfr.revival.obfuscator.PerceptionGate.playSound(level, user, gg.hcfr.revival.obfuscator.PerceptionGate.CONSUME, null, user.getX(), user.getY(), user.getZ(), consumable.sound().value(), SoundSource.NEUTRAL, 1.0F, random.triangle(1.0F, 0.4F)); // Revival - Perception gate
+#purpur-server/src/minecraft/java/net/minecraft/world/food/FoodProperties.java | gg.hcfr.revival.obfuscator.PerceptionGate.playSound(level, player, gg.hcfr.revival.obfuscator.PerceptionGate.CONSUME, // Revival - Perception gate
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | gg.hcfr.revival.obfuscator.PerceptionGate.playSound(this.level(), this, gg.hcfr.revival.obfuscator.PerceptionGate.CONSUME, null, getX(), getY(), getZ(), SoundEvents.PLAYER_BURP, SoundSource.PLAYERS, 1.0F, this.level().getRandom().nextFloat() * 0.1F + 0.9F); // Revival - Perception gate
+#purpur-server/src/minecraft/java/net/minecraft/world/item/SplashPotionItem.java | gg.hcfr.revival.obfuscator.PerceptionGate.playSound(level, player, gg.hcfr.revival.obfuscator.PerceptionGate.THROWN_POTION, // Revival - Perception gate
+#purpur-server/src/minecraft/java/net/minecraft/world/item/LingeringPotionItem.java | gg.hcfr.revival.obfuscator.PerceptionGate.playSound(level, player, gg.hcfr.revival.obfuscator.PerceptionGate.THROWN_POTION, // Revival - Perception gate
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.java | if (!gg.hcfr.revival.obfuscator.PerceptionGate.splash(this, type, potion.getColor())) level.levelEvent(type, this.blockPosition(), potion.getColor()); // Revival - Perception gate
+#purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | gg.hcfr.revival.obfuscator.GatedEntities.track(entity, this.revivalGated); // Revival - Gated entities
+#purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | gg.hcfr.revival.obfuscator.GatedEntities.tick(this.level, this.revivalGated); // Revival - Gated entities
+#purpur-server/src/minecraft/java/net/minecraft/server/level/ServerEntity.java | Packet<ClientGamePacketListener> packet = gg.hcfr.revival.obfuscator.GatedEntities.addPacket(this.entity, this.entity.getAddEntityPacket(this), player); // Revival - Gated entities
+#purpur-server/src/minecraft/java/net/minecraft/network/syncher/SynchedEntityData.java | if (gg.hcfr.revival.obfuscator.FrozenView.manages(this.entity, dataItem.accessor.id())) continue; // Revival - Frozen view
+#purpur-server/src/minecraft/java/net/minecraft/network/syncher/SynchedEntityData.java | if (result.isEmpty()) return null; // Revival - Frozen view
+#purpur-server/src/minecraft/java/net/minecraft/server/level/ServerEntity.java | // Revival start - Frozen view
+#purpur-server/src/minecraft/java/net/minecraft/server/level/ServerEntity.java | gg.hcfr.revival.obfuscator.FrozenView.pairingEquipment(this.entity, player, slots); // Revival - Frozen view
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | if (!itemsToSend.isEmpty() && !gg.hcfr.revival.obfuscator.FrozenView.sendEquipment(this, itemsToSend)) ((ServerLevel)this.level()).getChunkSource().sendToTrackingPlayers(this, new ClientboundSetEquipmentPacket(this.getId(), itemsToSend, true)); // Paper - data sanitization // Revival - Quiet equipment updates // Revival - Frozen view
+#purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | gg.hcfr.revival.obfuscator.FrozenView.tick(this.level); // Revival - Frozen view
+#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | if (gg.hcfr.revival.obfuscator.FrozenView.sendsSwapAsSlots(this)) return; // Revival - Frozen view

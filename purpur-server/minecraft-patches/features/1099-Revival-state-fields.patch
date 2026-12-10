@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Wed, 9 Dec 2026 22:53:11 -0800
+Subject: [PATCH] Revival state fields
+
+Temporary. Declares the per-entity fields that gg.hcfr.revival reads,
+so the fork compiles before the combat and masking hooks are ported
+(hcfrevival/RevivalPaper#3). Each of those patches takes its own field
+back; delete this patch when it is empty.
+
+diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
+index b984a98e9dec69cd7e80fdab67cc211e6b2c8e21..1c69acae0f6b6be77490720c9801cdbd532e9936 100644
+--- a/net/minecraft/server/level/ChunkMap.java
++++ b/net/minecraft/server/level/ChunkMap.java
+@@ -138,6 +138,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+     private final Long2ByteMap chunkTypeCache = new Long2ByteOpenHashMap();
+     // Paper - rewrite chunk system
+     public int serverViewDistance;
++    public final java.util.List<Entity> revivalGated = new java.util.ArrayList<>(); // Revival - Gated entities
+     public final WorldGenContext worldGenContext; // Paper - public
+ 
+     // CraftBukkit start - recursion-safe executor for Chunk loadCallback() and unloadCallback()
+diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
+index 2b48156946ecd4a6f0acad09d528bd196516993e..90a88e12b634ae11ebe10d40094d8c4825e60a3c 100644
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -217,6 +217,12 @@ import org.slf4j.Logger;
+ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patches.chunk_system.player.ChunkSystemServerPlayer { // Paper - rewrite chunk system
+     private static final Logger LOGGER = LogUtils.getLogger();
+     public long lastSave = MinecraftServer.currentTick; // Paper - Incremental chunk and player saving
++    public final gg.hcfr.revival.combat.MotionShadow revivalMotionShadow = new gg.hcfr.revival.combat.MotionShadow(); // Revival - Consistent knockback
++    public final gg.hcfr.revival.combat.SprintLedger revivalSprintLedger = new gg.hcfr.revival.combat.SprintLedger(); // Revival - Sprint
++    public net.minecraft.world.entity.@org.jspecify.annotations.Nullable Entity revivalBaseKnockTarget; // Revival - Damage immunity
++    public final gg.hcfr.revival.combat.LegacyHitRegistration revivalHitRegistration = new gg.hcfr.revival.combat.LegacyHitRegistration(); // Revival - Hit registration
++    public @org.jspecify.annotations.Nullable String revivalKnockbackProfile; // Revival - Live profiles
++    public final gg.hcfr.revival.obfuscator.ObfuscatorState revivalObfuscator = new gg.hcfr.revival.obfuscator.ObfuscatorState(); // Revival - Player obfuscator
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_XZ = 32;
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_Y = 10;
+     private static final int FLY_STAT_RECORDING_SPEED = 25;
+diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
+index d4bbf2ba972dac2ae86ac14b17d97e8c1df8f097..b95f1181e961205d60671444653e1ec61fb2fc70 100644
+--- a/net/minecraft/world/entity/Entity.java
++++ b/net/minecraft/world/entity/Entity.java
+@@ -362,6 +362,7 @@ public abstract class Entity
+     public boolean persist = true;
+     public boolean visibleByDefault = true;
+     public boolean valid;
++    public gg.hcfr.revival.obfuscator.@org.jspecify.annotations.Nullable GatedEntity revivalGate; // Revival - Gated entities
+     public boolean inWorld = false;
+     public boolean generation;
+     public int maxAirTicks = this.getDefaultMaxAirSupply(); // CraftBukkit - SPIGOT-6907: re-implement LivingEntity#setMaximumAir()
+diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
+index 13a0c6e4752c908849b83eef007af9c7af994c1d..6317ec7c915f8d9e8f5f9370245568a87ad808bd 100644
+--- a/net/minecraft/world/entity/LivingEntity.java
++++ b/net/minecraft/world/entity/LivingEntity.java
+@@ -256,6 +256,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+     protected boolean dead;
+     protected int noActionTime;
+     public float lastHurt;
++    public gg.hcfr.revival.combat.@org.jspecify.annotations.Nullable DamageWindows revivalDamageWindows; // Revival - Damage windows
+     protected boolean jumping;
+     public float xxa; public float getStrafeMot() { return xxa; } public void setStrafeMot(float strafe) { xxa = strafe; } // Purpur - OBFHELPER
+     public float yya; public float getVerticalMot() { return yya; } public void setVerticalMot(float vertical) { yya = vertical; } // Purpur - OBFHELPER
+diff --git a/net/minecraft/world/entity/projectile/FishingHook.java b/net/minecraft/world/entity/projectile/FishingHook.java
+index c579065df36567377d7898508dc9bc494dbe01d2..2618e123240dd19d3c433e46b7835b0f0c4026dc 100644
+--- a/net/minecraft/world/entity/projectile/FishingHook.java
++++ b/net/minecraft/world/entity/projectile/FishingHook.java
+@@ -95,6 +95,7 @@ public class FishingHook extends Projectile {
+         // Paper end - Configurable fishing time ranges
+     }
+ 
++    public double revivalGravity = -1.0; // Revival - Projectiles: a legacy rod's gravity, or -1
+     public FishingHook(final EntityType<? extends FishingHook> type, final Level level) {
+         this(type, level, 0, 0);
+     }

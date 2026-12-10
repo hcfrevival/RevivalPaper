@@ -100,6 +100,12 @@ subprojects {
     }
 }
 
+// Revival start - RevivalPaper build additions (after subprojects {}: the script needs java-library applied)
+project(":purpur-server") {
+    apply(from = rootProject.file("gradle/revival.gradle.kts"))
+}
+// Revival end - RevivalPaper build additions
+
 tasks.register("printMinecraftVersion") {
     doLast {
         println(providers.gradleProperty("mcVersion").get().trim())

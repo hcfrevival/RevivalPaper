@@ -1,137 +1,475 @@
-<div align="center">
+# RevivalPaper
 
-<a href="https://purpurmc.org">
-  <img src="https://user-images.githubusercontent.com/74448585/150906023-101cd383-da82-4a3c-9603-a3b5741c3994.png" alt="Purpur">
-</a>
+RevivalPaper is HCF Revival's Minecraft server: a fork of [Purpur](https://github.com/PurpurMC/Purpur)
+(Paper → Purpur) that plays **1.7.10 PvP on a modern 26.x server**.
 
-## Purpur
+A hit with a legacy weapon (every sword, by default) uses 1.7.10 damage, knockback, sprint, armor and hit
+cadence. Everything else (axes, maces, spears, fists, mobs hitting players, movement validation and the
+plugin API) stays vanilla 26.x. All of it is configured in one file, `revival.yml`.
 
-[![MIT License](https://img.shields.io/github/license/PurpurMC/Purpur?&logo=github)](LICENSE)
-[![Build Status](https://img.shields.io/github/actions/workflow/status/PurpurMC/Purpur/build.yml?branch=ver%2F26.2&event=push&logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABhWlDQ1BJQ0MgcHJvZmlsZQAAKJF9kT1Iw0AcxV9bxSIVh1YQcYhQnSyIiuimVShChVArtOpgcukXNGlIUlwcBdeCgx+LVQcXZ10dXAVB8APE0clJ0UVK/F9SaBHjwXE/3t173L0D/PUyU82OMUDVLCOViAuZ7KrQ9YogwujDEGYkZupzopiE5/i6h4+vdzGe5X3uz9Gj5EwG+ATiWaYbFvEG8dSmpXPeJ46woqQQnxOPGnRB4keuyy6/cS447OeZESOdmieOEAuFNpbbmBUNlXiSOKqoGuX7My4rnLc4q+Uqa96TvzCU01aWuU5zEAksYgkiBMioooQyLMRo1UgxkaL9uId/wPGL5JLJVQIjxwIqUCE5fvA/+N2tmZ8Yd5NCcaDzxbY/hoGuXaBRs+3vY9tunACBZ+BKa/krdWD6k/RaS4seAb3bwMV1S5P3gMsdoP9JlwzJkQI0/fk88H5G35QFwrdA95rbW3Mfpw9AmrpK3gAHh8BIgbLXPd4dbO/t3zPN/n4Ax9dyyerighsAAAAGYktHRAAAAAAAAPlDu38AAAAJcEhZcwAADdcAAA3XAUIom3gAAAAHdElNRQfmCBMWBjFhOpnxAAACyklEQVQ4y32TXWgdZRCGn8k5Z3e/bzcJRFuoDRqIIPGniaSl1qgXKYhiLUgleFESW1qQ4g94oVKQJmga0ILRBuvfheJFIbY3SmzRFsWgQrTQFlRoKSVXgcMxJiS7++1ukvHiNKGU6FzNDO8MMw8zwn9Yz5c6anKeChxiMk599aq8sZ5Obk3sGNd7G5aZCHJ+Oj8gAwD9I3rSJmyvzLHz+HG5frO+vOaNa3NXiUkKQj9hQ1jQgWrlyCCV6gIdtmBjoJwbPqgL+R08PDQkCUADwD0TerqzxFTJY++vz0l7c0q/F7P5+aNUqyvM2CU2RAV7hsek3XPs3/QHF7/YrSfrDVQrxrErdESNNTYByAp3NmWUTYaGGSuho+QltAGYRdqilChMeKbO4Ijang5+CVJmbcr20PG3n9NiY6ZOvCW9ACMHdDLIeDDIqTWmtAQJV6OMyhOTsqWBQQo/hvP7pFcWeDxwtAQxGqbEq3isI7EOjRy3NyuPPHtOur0UXWMQZXgAX78uP3sJpTBmyHfsGDmotdF+rQWObq/gnSCm9PQ3chnA3qgRgL5jmjXlTM/n7Ny8yJXRY2IA3tur0yaHF8blLoAzj2kaNNBpZvk2iGntuiZBHWLOtXJC3hbzV5SxtDq6yZmzCXOrsRezHNa4YBzlKGN6bQXryD96W+4PU14zGbw/oLMf79EPbAI2g7M9+smP3fqPKVAT81LnFWnzM1y9gYC9gWtwTD6MEsq+Y8Lm7DMZ7cZxt5/T5xd8Fy5SfuC6fA4QZjdd8eEX9eLwAZ1StHKiT1MARStnHtWZH7bpjKIVgKutmipq50O94Mr6+9oKR8ekyy7x5qd9/NmYslynK4WfUjWOqiAFgElZmY+41BTzcrAkW9d9ptO9etgU7I8S3vVyDtkY/JzPwoxXzCJjt6Uy+r/fuGq/3affezkPRSniJ0y2zsqT6+n+BfRHKWgwbKNIAAAAAElFTkSuQmCC)](https://purpurmc.org/downloads/)
-[![CodeFactor Grade](https://img.shields.io/codefactor/grade/github/PurpurMC/Purpur?logo=data%3Aimage%2Fpng%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8%2F9hAAABhWlDQ1BJQ0MgcHJvZmlsZQAAKJF9kT1Iw0AcxV9bxSIVh1YQcYhQnSyIiuimVShChVArtOpgcukXNGlIUlwcBdeCgx%2BLVQcXZ10dXAVB8APE0clJ0UVK%2FF9SaBHjwXE%2F3t173L0D%2FPUyU82OMUDVLCOViAuZ7KrQ9YogwujDEGYkZupzopiE5%2Fi6h4%2BvdzGe5X3uz9Gj5EwG%2BATiWaYbFvEG8dSmpXPeJ46woqQQnxOPGnRB4keuyy6%2FcS447OeZESOdmieOEAuFNpbbmBUNlXiSOKqoGuX7My4rnLc4q%2BUqa96TvzCU01aWuU5zEAksYgkiBMioooQyLMRo1UgxkaL9uId%2FwPGL5JLJVQIjxwIqUCE5fvA%2F%2BN2tmZ8Yd5NCcaDzxbY%2FhoGuXaBRs%2B3vY9tunACBZ%2BBKa%2FkrdWD6k%2FRaS4seAb3bwMV1S5P3gMsdoP9JlwzJkQI0%2Ffk88H5G35QFwrdA95rbW3Mfpw9AmrpK3gAHh8BIgbLXPd4dbO%2Ft3zPN%2Fn4Ax9dyyerighsAAAAGYktHRAAAAAAAAPlDu38AAAAJcEhZcwAADdcAAA3XAUIom3gAAAAHdElNRQfmCBMVKAA5pS6%2BAAABlElEQVQ4y82PP2gVQRDGf7N3t%2Bvdixpi0N5OELFKJ1iohBciKlgYJLX6YkBbC0sVooVFBAvBPw%2BFZzrJs7DR2iYHRhBsxNI8VLwUx92MRXJGxKCp9AfL7DfDfPutFO3z5wy5DuRlWU2OvLj7hduLYXh0ZSEkOh4SjUKiBK%2BEZP34Gu%2FtbebLE86Qa8BO4FDwyWmAbPjzMWACiNgEMdun6macwfJ6z2qxZYBI6ndAxR%2BRN%2FL1ZGeXlDqFkm%2Fv33nZjHZ0u2OZrw%2F7pBYf16Re8UEJ8VpNE33fP3BxgX%2BOFOOdtjmuGpoPtT51pNcrMZORx4%2FmslQnslAlWahItymZrz%2Bmqc4%2B2z%2B71BjE5uwesEeQsaLY%2FQp42LrfPUqwy2DNO03ZK9hN4Ehj4IDBjzjKCoC5aMDG9q%2BhBz%2BrWCN3KqptBtG89Xx%2BEWB1%2Bszr8OTBFMgkSLKWQAA%2BVCU3%2BK%2BQb%2B0LB4FLGHmrP39LNv3773Ei9IBphLnVduf4VhM4M9JGqGzc%2F5bYnDsrqlcQloaK0adbNfgOUn6NRlZZ46YAAAAASUVORK5CYII%3D)](https://www.codefactor.io/repository/github/PurpurMC/Purpur)
-[![Join us on Discord](https://discord.com/api/guilds/685683385313919172/widget.png?style=shield)](https://purpurmc.org/discord)
+| | |
+|---|---|
+| Minecraft | 26.4 |
+| Java | 25 |
+| Branch | `ver/26.4` |
+| Upstream | Purpur `ver/26.4` at [`5b02f8e7`](https://github.com/PurpurMC/Purpur/commit/5b02f8e772932c6f9c37543ce15d8c9dc60f621d), on Paper [`d4dd350f`](https://github.com/PaperMC/Paper/commit/d4dd350f66a5873a8105dacbf086fcec0021d44c) |
+| Downloads | No 26.4 release yet. 26.2 jars are on [RevivalPaper-Legacy](https://github.com/hcfrevival/RevivalPaper-Legacy/releases) |
+| Brand | `hcfrevival:revivalpaper` (`Bukkit.getName()` is `RevivalPaper`) |
 
-[![Stargazers](https://img.shields.io/github/stars/PurpurMC/Purpur?label=stars&logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABhWlDQ1BJQ0MgcHJvZmlsZQAAKJF9kT1Iw0AcxV9bxSIVh1YQcYhQnSyIiuimVShChVArtOpgcukXNGlIUlwcBdeCgx+LVQcXZ10dXAVB8APE0clJ0UVK/F9SaBHjwXE/3t173L0D/PUyU82OMUDVLCOViAuZ7KrQ9YogwujDEGYkZupzopiE5/i6h4+vdzGe5X3uz9Gj5EwG+ATiWaYbFvEG8dSmpXPeJ46woqQQnxOPGnRB4keuyy6/cS447OeZESOdmieOEAuFNpbbmBUNlXiSOKqoGuX7My4rnLc4q+Uqa96TvzCU01aWuU5zEAksYgkiBMioooQyLMRo1UgxkaL9uId/wPGL5JLJVQIjxwIqUCE5fvA/+N2tmZ8Yd5NCcaDzxbY/hoGuXaBRs+3vY9tunACBZ+BKa/krdWD6k/RaS4seAb3bwMV1S5P3gMsdoP9JlwzJkQI0/fk88H5G35QFwrdA95rbW3Mfpw9AmrpK3gAHh8BIgbLXPd4dbO/t3zPN/n4Ax9dyyerighsAAAAGYktHRAAAAAAAAPlDu38AAAAJcEhZcwAADdcAAA3XAUIom3gAAAAHdElNRQfmCBMVNjtc7/hFAAABIElEQVQ4y62SzS5DURSFv6smXkAUCRU0UdKYGNTPyCsYYOYFGGi8Ao9QM0PxCh6CgQ4qfiLpBFEjdKCfySaXtDch1uScs9Ze62TvcyAD6o66zV+gjqpvalsd61XXl5GxBySx3/3t7UPqi1pTD9VXdaRbbZIyDQLTwBSwBqzGGaABnAInwCXQSJLk/tO4orb8jra6nwo/CC6NlrqMOq421Y5aVSfUXJe2cqFVo7b5NdwIuVaf1IWM2cyrD+qdOvlTLERIS53pYi6FdqMWet2wGP1tdNE2Q1vK+gfDsdbDlFfzwV3Ems8KmAXegcd4hSvgVq0Bz6GV0ob+HgF1YAA4Cn4LWA9tLusHnscTHavFFF8MrqOeZQVU1HKGXlYr/Cc+AKuOI2h/Jrf7AAAAAElFTkSuQmCC)](https://github.com/PurpurMC/Purpur/stargazers)
-[![Forks](https://img.shields.io/github/forks/PurpurMC/Purpur?label=forks&logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABhWlDQ1BJQ0MgcHJvZmlsZQAAKJF9kT1Iw0AcxV9bxSIVh1YQcYhQnSyIiuimVShChVArtOpgcukXNGlIUlwcBdeCgx+LVQcXZ10dXAVB8APE0clJ0UVK/F9SaBHjwXE/3t173L0D/PUyU82OMUDVLCOViAuZ7KrQ9YogwujDEGYkZupzopiE5/i6h4+vdzGe5X3uz9Gj5EwG+ATiWaYbFvEG8dSmpXPeJ46woqQQnxOPGnRB4keuyy6/cS447OeZESOdmieOEAuFNpbbmBUNlXiSOKqoGuX7My4rnLc4q+Uqa96TvzCU01aWuU5zEAksYgkiBMioooQyLMRo1UgxkaL9uId/wPGL5JLJVQIjxwIqUCE5fvA/+N2tmZ8Yd5NCcaDzxbY/hoGuXaBRs+3vY9tunACBZ+BKa/krdWD6k/RaS4seAb3bwMV1S5P3gMsdoP9JlwzJkQI0/fk88H5G35QFwrdA95rbW3Mfpw9AmrpK3gAHh8BIgbLXPd4dbO/t3zPN/n4Ax9dyyerighsAAAAGYktHRAAAAAAAAPlDu38AAAAJcEhZcwAADdcAAA3XAUIom3gAAAAHdElNRQfmCBMVNCYN3/YeAAAA/UlEQVQ4y7WTQUoDQRBFf01czlJcxUyOINGjjAvFHMFzZGdygOwDwTtk6UZcqLlAxCAuMigug89FamIzdAIN+qGhq/6v6qrqbumvAJwBj8AHMAQs4DJgBHy65jSW4Bl4AaZsUAbcufumrnmquSzIcSzpTtLA7XbA1fuBa9qxCob8YgUUAdcFqoC/iSXIgLELOhG+49w4nM+2BTP7ljR3M4/MufbNzYxdN1E0Sm2ialZnsVIllZKOJF24eyLpXdKtmS1S3sYMmO3THOwJziUdbrbkZvaVcnILeAh6vweylAQ9D7z2BXCS0sJS0lrSpdtrSW+pn6sPLIFX4Er/hR9C0wl1FTBzNwAAAABJRU5ErkJggg==)](https://github.com/PurpurMC/Purpur/network/members)
-[![Watchers](https://img.shields.io/github/watchers/PurpurMC/Purpur?label=watchers&logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABhWlDQ1BJQ0MgcHJvZmlsZQAAKJF9kT1Iw0AcxV9bxSIVh1YQcYhQnSyIiuimVShChVArtOpgcukXNGlIUlwcBdeCgx+LVQcXZ10dXAVB8APE0clJ0UVK/F9SaBHjwXE/3t173L0D/PUyU82OMUDVLCOViAuZ7KrQ9YogwujDEGYkZupzopiE5/i6h4+vdzGe5X3uz9Gj5EwG+ATiWaYbFvEG8dSmpXPeJ46woqQQnxOPGnRB4keuyy6/cS447OeZESOdmieOEAuFNpbbmBUNlXiSOKqoGuX7My4rnLc4q+Uqa96TvzCU01aWuU5zEAksYgkiBMioooQyLMRo1UgxkaL9uId/wPGL5JLJVQIjxwIqUCE5fvA/+N2tmZ8Yd5NCcaDzxbY/hoGuXaBRs+3vY9tunACBZ+BKa/krdWD6k/RaS4seAb3bwMV1S5P3gMsdoP9JlwzJkQI0/fk88H5G35QFwrdA95rbW3Mfpw9AmrpK3gAHh8BIgbLXPd4dbO/t3zPN/n4Ax9dyyerighsAAAAGYktHRAAAAAAAAPlDu38AAAAJcEhZcwAADdcAAA3XAUIom3gAAAAHdElNRQfmCBMVNw4TRw0nAAAA3UlEQVQ4y83SP04CURAG8I0lewHOwAFUaiwkdmAlp8CL4FHopfIvtOIJWE3opIBK489mQPKy6xYWOskkL9/MN/PNzMuyf2fIcYkZVuGzwPI68gle8Yl7jMIfAntBp4o8wAeecFgSP8I8cgZp8DwC12j8oLCBCd7R34ItbHCzT8ZZSC7QTYrcYo1WhjGWaCbdCt+2SGLN4IwPfnu07QjrkhG6oWKB0+TMd7sRAuzHYuqWmO8tsVd1xjmOS8htPEfORVWHTmweHnEVPg2sqPxIicxhFFjhLd7D2q/8J/YFHSJt9VSqQ08AAAAASUVORK5CYII=)](https://github.com/PurpurMC/Purpur/watchers)
+> [!IMPORTANT]
+> **The port to 26.4 is in progress.** This repository replaced the Leaf-based fork, now
+> [RevivalPaper-Legacy](https://github.com/hcfrevival/RevivalPaper-Legacy) (Minecraft 26.2), because Leaf has no
+> 26.4 build. So far only `revival.yml` and `/revival` work here. The combat and masking hooks described below
+> are being ported in [#3](https://github.com/hcfrevival/RevivalPaper/issues/3); until they land, every hit
+> plays as it does on Purpur, whatever `revival.yml` and `/revival status` say.
 
-Purpur is a drop-in replacement for [Paper](https://github.com/PaperMC/Paper) servers designed for configurability, new fun and exciting gameplay features, and performance built on top of [Paper](https://github.com/PaperMC/Paper/).
+> [!NOTE]
+> Upstream is pinned to the commits in the table. We merge Purpur `ver/26.4` by hand, about once a week, and
+> update the table in the same pull request. No job syncs it: Paper 26.4 is still experimental, so each bump is
+> built and tested first.
 
-</div>
+## Contents
 
-## Contact
-Join us on Discord:
+- [What RevivalPaper changes](#what-revivalpaper-changes)
+- [Configuration](#configuration)
+- [Commands and permissions](#commands-and-permissions)
+- [Plugin API](#plugin-api)
+- [Project setup](#project-setup)
+- [Releases](#releases)
+- [Repository layout](#repository-layout)
+- [Contributing](#contributing)
+- [Credits and license](#credits-and-license)
 
-[![Join us on Discord](https://discord.com/api/guilds/685683385313919172/widget.png?style=banner2)](https://purpurmc.org/discord)
+## What RevivalPaper changes
 
-## Downloads
-Downloads can be obtained from the [downloads page](https://purpurmc.org/downloads/) or the [downloads API](https://api.purpurmc.org).
+Each mechanic is one patch numbered from `1000`, so our patches apply after all of Purpur's. The patches only
+call into plain Java under `gg.hcfr.revival`, where the logic is unit tested.
 
-[![Build Status](https://img.shields.io/github/actions/workflow/status/PurpurMC/Purpur/build.yml?branch=ver%2F26.1.2event=push&label=Downloads&logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABhWlDQ1BJQ0MgcHJvZmlsZQAAKJF9kT1Iw0AcxV9bxSIVh1YQcYhQnSyIiuimVShChVArtOpgcukXNGlIUlwcBdeCgx+LVQcXZ10dXAVB8APE0clJ0UVK/F9SaBHjwXE/3t173L0D/PUyU82OMUDVLCOViAuZ7KrQ9YogwujDEGYkZupzopiE5/i6h4+vdzGe5X3uz9Gj5EwG+ATiWaYbFvEG8dSmpXPeJ46woqQQnxOPGnRB4keuyy6/cS447OeZESOdmieOEAuFNpbbmBUNlXiSOKqoGuX7My4rnLc4q+Uqa96TvzCU01aWuU5zEAksYgkiBMioooQyLMRo1UgxkaL9uId/wPGL5JLJVQIjxwIqUCE5fvA/+N2tmZ8Yd5NCcaDzxbY/hoGuXaBRs+3vY9tunACBZ+BKa/krdWD6k/RaS4seAb3bwMV1S5P3gMsdoP9JlwzJkQI0/fk88H5G35QFwrdA95rbW3Mfpw9AmrpK3gAHh8BIgbLXPd4dbO/t3zPN/n4Ax9dyyerighsAAAAGYktHRAAAAAAAAPlDu38AAAAJcEhZcwAADdcAAA3XAUIom3gAAAAHdElNRQfmCBMWBjFhOpnxAAACyklEQVQ4y32TXWgdZRCGn8k5Z3e/bzcJRFuoDRqIIPGniaSl1qgXKYhiLUgleFESW1qQ4g94oVKQJmga0ILRBuvfheJFIbY3SmzRFsWgQrTQFlRoKSVXgcMxJiS7++1ukvHiNKGU6FzNDO8MMw8zwn9Yz5c6anKeChxiMk599aq8sZ5Obk3sGNd7G5aZCHJ+Oj8gAwD9I3rSJmyvzLHz+HG5frO+vOaNa3NXiUkKQj9hQ1jQgWrlyCCV6gIdtmBjoJwbPqgL+R08PDQkCUADwD0TerqzxFTJY++vz0l7c0q/F7P5+aNUqyvM2CU2RAV7hsek3XPs3/QHF7/YrSfrDVQrxrErdESNNTYByAp3NmWUTYaGGSuho+QltAGYRdqilChMeKbO4Ijang5+CVJmbcr20PG3n9NiY6ZOvCW9ACMHdDLIeDDIqTWmtAQJV6OMyhOTsqWBQQo/hvP7pFcWeDxwtAQxGqbEq3isI7EOjRy3NyuPPHtOur0UXWMQZXgAX78uP3sJpTBmyHfsGDmotdF+rQWObq/gnSCm9PQ3chnA3qgRgL5jmjXlTM/n7Ny8yJXRY2IA3tur0yaHF8blLoAzj2kaNNBpZvk2iGntuiZBHWLOtXJC3hbzV5SxtDq6yZmzCXOrsRezHNa4YBzlKGN6bQXryD96W+4PU14zGbw/oLMf79EPbAI2g7M9+smP3fqPKVAT81LnFWnzM1y9gYC9gWtwTD6MEsq+Y8Lm7DMZ7cZxt5/T5xd8Fy5SfuC6fA4QZjdd8eEX9eLwAZ1StHKiT1MARStnHtWZH7bpjKIVgKutmipq50O94Mr6+9oKR8ekyy7x5qd9/NmYslynK4WfUjWOqiAFgElZmY+41BTzcrAkW9d9ptO9etgU7I8S3vVyDtkY/JzPwoxXzCJjt6Uy+r/fuGq/3affezkPRSniJ0y2zsqT6+n+BfRHKWgwbKNIAAAAAElFTkSuQmCC)](https://purpurmc.org/downloads/)
+| Mechanic | What a player sees | Patch |
+|---|---|---|
+| Config | `revival.yml` loads at startup next to `paper-global.yml` and `purpur.yml`; `/revival` is registered. | `1000-RevivalPaper-config` |
+| Attack damage | 1.7.10 sword damage (wood/gold 5, stone/copper 6, iron 7, diamond 8, netherite 9, the player's base 1 included), 1.7 Sharpness (+1.25 per level), Strength and Weakness, 1.5× falling crits, no sweep. | `1001-Legacy-attack-damage` |
+| Knockback engine | A legacy hit knocks like 1.7.10 from the world's knockback profile, base and extra knock in one event. | `1002-Knockback-engine` |
+| Consistent knockback | SportBukkit's 1.7.10 velocity fix: the victim is knocked from their 1.7 server-side motion and gets exactly one velocity packet per hit, so knockback doesn't depend on packet order. In water and lava that motion follows 1.7.10's liquid rules, so hits lift swimmers instead of pushing them down. With levitation or slow falling it follows 26.x's rules for those effects, so hits lift those players too. | `1003-Consistent-knockback` |
+| Sprint | The sprint knock arms once per sprint start, so w-tapping matters as it did in 1.7. Legacy hits never clear the attacker's sprint flag (modern clients would latch sprint off). | `1004-Sprint` |
+| Damage immunity and defence | 1.7.10 armor (4% per point, no toughness) and Protection (rolled once per hit) inside CraftBukkit's damage modifiers. A sprint hit that overflows the victim's damage window still adds its extra knock to their server motion but sends no packet, as 1.7.10 did. | `1005-Damage-immunity-and-defence` |
+| Hit registration | No attack cooldown bar while a legacy weapon is held (a transient attack-speed modifier); optional cap on attacks per tick. | `1006-Hit-registration` |
+| Live profiles | Knockback profiles edited in game, per-world and per-player profiles, and the plugin events below. | `1007-Live-profiles` |
+| Projectiles | 1.7 rod, bow, snowball and egg hits: 0-damage hits land on players, knock comes from the shooter with Punch folded in, rods hit on impact, cast and fall like 1.7 and reel with the 1.7 pull. | `1008-Projectiles` |
+| Sword blocking | Right click with a sword blocks like 1.7: a blocked hit takes (damage + 1) × 0.5 and full knockback. Clients see the sword as "edible" with the block animation, so the block starts instantly and block-hitting stays fluid; the server's own item is untouched. | `1009-Sword-blocking` |
+| Damage windows | Melee, projectile, mob and other damage each get their own damage window, so a sword combo no longer swallows fire, poison, arrows or mob hits. | `1010-Damage-windows` |
+| Player obfuscator | A sneaking or invisible player that another player could not see through blocks is not sent to that client at all, so ESP and x-ray cheats have nothing to draw. The tab list is untouched, and everyone else keeps vanilla tracking (nametags through walls included). Off by default. | `1011-Player-obfuscator` and paper `1002-Player-obfuscator` |
+| Jump knockback | Optional, off by default: a hit on a player who is in the air because they jumped has its push multiplied by the profile's `jump-horizontal`, so jumping into a fight no longer carries the jumper out of combo range. Players who were knocked up, are falling or are standing get the same knock as before. | `1012-Jump-knockback` |
+| Quiet equipment updates | With Paper's item obfuscation on (`anticheat.obfuscation.items.enable-item-obfuscation`), a player's equipment change that other players would receive as the exact bytes they already have (lost durability, a smaller stack) is no longer sent to them, so its timing doesn't give away what obfuscation hides. Real changes, including elytra durability that Paper's default keeps visible, are sent as before. On by default; no effect while item obfuscation is off. | `1013-Quiet-equipment-updates` |
+| Perception gate | Optional, off by default: a totem pop, eating and drinking, a thrown or splashing potion and a potion pickup are shown only to players who could see the player (or the splash) at that moment: within 8 blocks, or turned toward it (inside a 120 degree view) with a line of sight by the same test as the player obfuscator. Everyone else who would hear it still hears the sound, from a nearby point that doesn't follow the player, so it can't be traced to them. Anyone who can see it gets exactly the packets they got before. | `1014-Perception-gate` |
+| Gated entities | With the perception gate on, a thrown potion and a dropped potion are sent only to players who could see them (a thrown potion as soon as it would come into view), and a thrown potion names its thrower only to players who could see the thrower. Anyone who can see them gets them as before. | `1015-Gated-entities` |
+| Frozen view | Optional, off by default, with the perception gate on: for a player who can't see another player, that player's potions, golden apples and totem losses in hand, its eating or drinking pose and its effect particles stop updating, and are brought up to date just before the player comes into view, or just after the viewer turns toward it. Anyone who can see the player gets exactly what they got before. | `1016-Frozen-view` |
 
-Downloads API endpoints:
- * List versions of Minecraft with builds available:
-   `https://api.purpurmc.org/v2/purpur`
- * List builds for a version of Minecraft:
-   `https://api.purpurmc.org/v2/purpur/<version>`
- * Download a specific build of a specific version:
-   `https://api.purpurmc.org/v2/purpur/<version>/<build>/download`
- * Download the latest build for a version of Minecraft:
-   `https://api.purpurmc.org/v2/purpur/<version>/latest/download`
+Paper-side hooks are in `purpur-server/paper-patches/features/1000-RevivalPaper-config.patch` (the
+`--revival-settings` startup option, `/reload` support, branding that still passes Purpur brand checks) and
+`1001-Consistent-knockback.patch`.
 
-## License
-All patches are licensed under the MIT license, unless otherwise noted in the patch headers.
+Every hit still goes through Paper's attack handling (reach, world border, invalid targets), and the usual
+events fire with correct values: `PrePlayerAttackEntityEvent`, `EntityDamageByEntityEvent`,
+`EntityKnockbackByEntityEvent`, `PlayerVelocityEvent`, `PlayerToggleSprintEvent`. Plugins and anticheats see
+different numbers, not different traffic.
 
-[![MIT License](https://img.shields.io/github/license/PurpurMC/Purpur?&logo=github)](LICENSE)
+Purpur's own options are unchanged.
 
-See [PaperMC/Paper](https://github.com/PaperMC/Paper), and [PaperMC/Paperweight](https://github.com/PaperMC/paperweight) for the license of material used by this project.
+## Configuration
 
-## bStats
+`revival.yml` sits in the server folder next to `paper-global.yml` and `purpur.yml`. A different
+path can be passed with `--revival-settings <file>`. The server writes the file with every default on first
+start, and writes any missing key back on later starts.
 
-[![bStats Graph Data](https://bstats.org/signatures/server-implementation/Purpur.svg)](https://bstats.org/plugin/server-implementation/Purpur)
+- `/revival reload` (or `/reload`) applies changes. A file that fails to parse is refused and the previous
+  settings stay live; a value with the wrong type falls back to its default and is reported in the console
+  and in the command output. A file that can't be parsed at startup stops the server.
+- Values under `world-settings.default` apply to every world. To change one world, add
+  `world-settings.<world name>` with only the keys that differ.
+- Defaults reproduce 1.7.10.
 
+### `world-settings.<world>.legacy-combat`
 
-## API
+| Key | Default | What it does |
+|---|---|---|
+| `weapons` | `["#minecraft:swords"]` | Items (`minecraft:stick`) and item tags (`#minecraft:swords`) that make a hit legacy. `[]` turns legacy combat off in that world. |
+| `weapon-damage` | wood 5, gold 5, stone 6, copper 6, iron 7, diamond 8, netherite 9 | Total 1.7 damage per weapon, the player's base 1 included. A weapon needs an entry here to be legacy. |
+| `strength-multiplier-per-level` | `1.3` | Strength multiplies damage by `1 + this × level`. |
+| `weakness-per-level` | `0.5` | Weakness subtracts `this × level` before Strength. |
+| `sharpness-per-level` | `1.25` | Extra damage per Sharpness level. |
+| `critical-multiplier` | `1.5` | Damage multiplier for a falling hit. |
+| `sweep-attack` | `false` | Whether a legacy hit may sweep. |
+| `knockback-profile` | `legacy-1.7` | The knockback profile this world uses (see below). |
+| `legacy-armor` | `true` | 4% reduction per armor point, ignoring toughness. |
+| `legacy-enchant-protection` | `true` | 1.7.10 Protection instead of 26.x's. |
+| `randomize-protection` | `true` | Roll each hit's Protection between half and all of it, as 1.7.10 did. |
+| `hide-cooldown-indicator` | `true` | No cooldown bar while a legacy weapon is held. |
+| `max-attacks-per-tick` | `0` | Legacy attacks a player may land per tick; `0` is unlimited, as in 1.7.10. |
 
-### [Javadoc](https://purpurmc.org/javadoc)
+### `world-settings.<world>.legacy-combat.projectiles`
 
-### Dependency Information
-Maven
-```xml
-<repository>
-    <id>purpur</id>
-    <url>https://repo.purpurmc.org/snapshots</url>
-</repository>
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | Every projectile toggle at once. |
+| `knockback-profile` | `inherit` | Profile for projectile knock; `inherit` uses the shooter's melee profile. |
+| `knockback-origin` | `shooter` | Knock away from the `shooter` (1.7.10) or along the `projectile`'s flight (26.x). |
+| `shooters` / `victims` | `all` | `players` limits legacy projectiles to ones players shot / hits on players. |
+| `zero-damage-hits` | `true` | 0-damage hits (rod, snowball, egg) land on players: knock, flash and open the damage window. |
+| `arrow.enabled`, `arrow.launchers` | `true`, `["minecraft:bow"]` | Which launchers fire legacy arrows. |
+| `arrow.punch-per-level`, `arrow.punch-vertical` | `0.6`, `0.1` | Horizontal push per Punch level and upward push from Punch. |
+| `snowball.enabled`, `egg.enabled` | `true` | |
+| `fishing-rod.enabled` | `true` | |
+| `fishing-rod.hit-on-impact` | `true` | The hook deals a 0-damage hit to what it lands on. |
+| `fishing-rod.hook-only-if-hit` | `true` | The hook only attaches when that hit landed. |
+| `fishing-rod.reel-pull-players` | `shadow` | `shadow` changes only the hooked player's 1.7 server motion (no visible pull); `vanilla` is 26.x's pull. |
+| `fishing-rod.reel-pull-other` | `legacy` | 1.7.10 (`legacy`) or 26.x (`vanilla`) pull on hooked mobs. |
+| `fishing-rod.reel-durability` | `3` | Rod durability used by reeling in a hooked entity. |
+| `fishing-rod.cast-speed`, `fishing-rod.gravity` | `1.5`, `0.04` | 1.7 cast speed and bobber gravity. |
+
+### `world-settings.<world>.legacy-combat.damage-windows`
+
+26.x gives an entity one damage window: for its first half, damage no bigger than the last hit is dropped, so a
+sword combo swallows fire, poison, drowning, arrows and mob hits. With this on, each kind of damage gets its own
+window under the same rule: **melee** (player melee hits, plus `melee-projectiles`), **projectile** (arrows,
+tridents, fireballs and other projectiles), **mob** (a mob's own hit) and **other** (fire, lava, poison, wither,
+drowning, fall, explosions, thorns, splash harming and everything else; these share one window, as in 26.x).
+Melee keeps the entity's real window, so the no-damage-ticks API and plugins that edit it work as before.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `false` | Split the damage window into the four channels above. `false` keeps 26.x's single window. |
+| `melee-projectiles` | `["minecraft:fishing_bobber", "minecraft:snowball", "minecraft:egg"]` | Projectiles, by entity id, that share the melee window, so 1.7 rod and snowball combos stay as they are. |
+| `projectile-ticks`, `mob-ticks`, `other-ticks` | `-1` | Each channel's window length in ticks; `-1` uses the entity's own (its maximum no-damage ticks). |
+| `environment-velocity` | `legacy` | When fire, poison, fall and other damage with no attacker sends a player the velocity packet every fresh hit sends (their server-side motion, which doesn't hold the knock they are flying on). `legacy`: only when 1.7.10's single window would have let the hit through, which is when no other channel's window is in its first half, so a tick during a combo never replaces a knock. `always`: every time it lands, as 26.x does. `never`: that damage never touches a player's motion. |
+
+### `sword-blocking`
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | Right click blocks with a legacy weapon. |
+| `client-decoration` | `true` | Send clients the "edible" sword so they show and predict the block. |
+| `damage-offset`, `damage-factor` | `1.0`, `0.5` | A blocked hit takes `(damage + offset) × factor`. |
+| `ignore-armor-bypassing-damage` | `true` | Blocking doesn't reduce damage that bypasses armor. |
+| `use-speed-multiplier` | `0.2` | Movement speed while blocking (0 to 1). |
+| `rearm-sprint-on-block` | `true` | Blocking re-arms the sprint knock, as releasing W would. |
+
+### `player-obfuscator`
+
+Server-side culling against ESP and x-ray. Every tick, each sneaking or invisible player casts cheap voxel rays from its
+hitbox to every nearby viewer's eye (and third-person camera). A viewer with no line of sight for `hide-delay-ticks`
+stops receiving that player's entity until a line clears, which reveals them at once; the tab list never changes.
+Both players are extrapolated by `lead-ticks` of movement so a player rounding a corner is already on screen. Pairs are
+re-tested every 2 ticks within 16 blocks, 3 within 32, 4 within 64 and 8 beyond, and every 8 ticks while the
+line is clear. Only the viewers the tracker itself could pair are tested: those whose view distance covers the
+player's chunk, within Paper's `entities.tracking-range.player` (capped by view distance, measured flat like the
+tracker). That range defaults to 128 blocks, and the tracker and the obfuscator both do more work the larger it is:
+on a server that expects crowds, set `entities.tracking-range.player: 64` in `config/paper-world-defaults.yml`. Non-sneaking visible
+players are never culled, because vanilla shows their nametag through walls, and
+neither are glowing players, riders, mounts or spectators; an invisible player stays sent to teammates whose team can
+see friendly invisibles, as vanilla draws them. Viewers in creative or spectator mode and players with
+`revival.obfuscator.bypass` (op by default) see everyone. Only full opaque cubes block sight, so glass,
+leaves, slabs, stairs, doors and water are see-through; a sliver visible through a gap narrower than the nine sample
+points can be missed until the eye itself gains line of sight.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `false` | Turn the obfuscator on. |
+| `hide-delay-ticks` | `10` | Consecutive occluded ticks before a player is withheld; a brief occlusion never despawns them. |
+| `lead-ticks` | `6` | Ticks of movement both players are extrapolated by before testing. Keep it at 4 or more, the near re-test interval. |
+| `camera-distance` | `4.0` | How far the third-person camera is assumed to reach behind and in front of a viewer, clipped once per tick for viewers someone is hiding from; `0` tests the eye only. |
+| `block-checks-per-tick` | `8000` | Block lookups each sneaking or invisible player may spend per tick (about 0.1 ms); viewers past it are sent the player until a test can run, so nobody stays hidden on an old answer. `0` is no limit. |
+
+### `equipment`
+
+| Key | Default | What it does |
+|---|---|---|
+| `skip-identical-obfuscated-updates` | `true` | With Paper's item obfuscation on, leave out a player's equipment update when it would reach other players as the same bytes they already have. The change is still applied on the server and seen by the player themselves. |
+
+### `perception-gate`
+
+One-off events about a player reach every client nearby, through any number of blocks: the totem pop, eating and
+drinking sounds and burps, a potion's throw sound and splash, and the pickup animation. With the gate on, a viewer gets
+them exactly as before when it is the player, is in creative or spectator mode or has `revival.obfuscator.bypass`,
+is within `near-radius`, or could see the player (for a splash, the particle cloud): it is turned toward it, within
+`view-angle`, and has a line of sight by the player obfuscator's test (eyes, predicted eye and third-person camera,
+using `player-obfuscator.lead-ticks` and `camera-distance`; the obfuscator itself doesn't need to be on). Otherwise:
+
+- the totem pop and the splash particles aren't sent; the totem sound plays from a blurred point, and a splash is heard
+  as just the glass breaking, from a blurred point too;
+- every eating and drinking sound and burp (not only some foods, which would give the food away) plays from a blurred
+  point;
+- the pickup animation isn't shown; the item just disappears, as it would for a pickup out of view.
+
+A blurred sound is the same sound, volume and pitch, from a point up to `sound-blur-radius` blocks away on each axis,
+and up to 3 blocks up or down. The point stays put while the player stays in the same small area, changes every 10
+seconds, and differs between listeners. A listener for whom that point is out of earshot hears nothing.
+
+**Turned toward.** `view-angle` is the width of the view in degrees, half to each side of where the viewer faces. A
+viewer is turned toward something when part of it is inside that angle around the viewer's yaw, whatever its pitch
+(looking down to throw a potion doesn't turn a player away from the fight), or around its look direction (looking up a
+cliff counts). So in the open, too, a client is only told what its player is turned toward: a viewer with its back to
+a totem pop 10 blocks away gets the blurred sound and nothing else.
+
+- It is judged from the eye, with the rotation the client reports. F5's front view and freelook mods count as not
+  looking: the server can't tell which way a camera points.
+- Nothing is predicted. A player who turns gets the next event, and is brought up to date on potions, dropped items
+  and frozen view at their next check. A pop or splash that happened while it was turned away is not sent afterwards.
+- The default `120` covers a 16:9 screen up to about FOV 80 (88 when looking level). On a wider FOV, or sprinting with
+  Speed II, the outer few degrees of the screen are outside it; raise it if that matters more to you than what a
+  client can read from the side.
+- `0` turns the rule off and leaves only the line of sight.
+- A client can still report a rotation it isn't drawing. That turns the player's head for everyone watching and its
+  own aim with it, but the rule can't detect it.
+
+Answers are cached per pair for the tick, so one event costs at most one test per viewer, and a viewer turned away
+costs no line-of-sight test at all. `/revival status` shows the load; in an open fight, expect about two thirds of the
+viewer decisions to be the hidden version.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `false` | Turn the gate on. Off, every event is sent exactly as before. |
+| `near-radius` | `8.0` | Viewers this close always get the real event, without a test. |
+| `view-angle` | `120.0` | Past `near-radius`, a viewer gets the real event only for what it is turned toward: inside this many degrees in all, half to each side of where it faces (above). `0` is no facing rule; at most `360`. |
+| `block-checks-per-tick` | `24000` | Block lookups the gate may spend per tick (per world thread). Past it there is no line-of-sight check, and viewers turned toward the player get the real event, so nobody misses one for lack of budget. `0` is no limit. |
+| `totem-pop` | `true` | Gate the totem-of-undying pop. |
+| `consume-sounds` | `true` | Gate every eating and drinking sound and burp. |
+| `thrown-potions` | `true` | Gate the throw sound and splash of splash and lingering potions. |
+| `unseen-sounds` | `blurred` | `blurred`: listeners who can't see the player hear a blurred sound. `none`: they hear nothing. |
+| `sound-blur-radius` | `6.0` | How far a blurred sound can be from the player on each horizontal axis; at least `2.0`. |
+| `unseen-splash` | `sound` | `sound`: listeners who can't see a splash hear only the glass break, from a blurred point. `none`: nothing. |
+| `max-event-distance` | `32.0` | The totem pop and splash particles go no farther than this (clients draw no particles past 32 blocks). `0` is no cap. |
+| `dropped-items.enabled` | `true` | Gate the pickup animation of the items below. |
+| `dropped-items.items` | `[minecraft:potion, minecraft:splash_potion, minecraft:lingering_potion]` | Items whose pickup is shown only to players who can see the picker, and which `entities.dropped-items` gates. |
+| `entities.thrown-potions` | `true` | Send a thrown splash or lingering potion only to players who could see it (below). |
+| `entities.hide-unseen-thrower` | `true` | A thrown potion's spawn names its thrower only to players who could see the thrower. |
+| `entities.dropped-items` | `true` | Send a dropped item from `dropped-items.items` only to players who could see it (below). |
+| `entities.block-checks-per-tick` | `8000` | Block lookups the entity checks below may spend per tick, out of `block-checks-per-tick`, so the events above always keep the rest. `0` is no separate cap. |
+| `frozen-view.enabled` | `false` | Freeze what a player who can't see another player is sent about it (below). Off, every value is sent exactly as before. |
+| `frozen-view.hand-items` | `[minecraft:splash_potion, minecraft:lingering_potion, minecraft:golden_apple, minecraft:enchanted_golden_apple]` | A hand slot change to or from one of these is withheld. |
+| `frozen-view.hand-items-on-removal` | `[minecraft:totem_of_undying]` | A hand slot change away from one of these is withheld; equipping one is sent. |
+| `frozen-view.effect-particles` | `true` | Withhold effect particle changes too. |
+| `frozen-view.max-distance` | `48.0` | Players farther away are treated as not seeing, without a check, and aren't checked again until they come closer. `0` is no limit. |
+| `frozen-view.block-checks-per-tick` | `8000` | Block lookups frozen view's checks may spend per tick, out of `block-checks-per-tick`. `0` is no separate cap. |
+
+With the gate on, the entities themselves are gated too, so a client isn't sent a potion it has no way to see:
+
+- **Thrown potions.** A thrown splash or lingering potion is sent, as soon as it is thrown, to the thrower, to players
+  who see everyone or are within `near-radius` of it, and to players who could see the thrower throw it. Everyone else
+  gets it once they are turned toward it with a line of sight to it, checked every 2 ticks and a little ahead of time:
+  the potion is judged by where it will be `player-obfuscator.lead-ticks` from now, so it appears before it clears a
+  wall. Once sent, it stays sent. Players who couldn't see the thrower get the potion without its thrower; the server,
+  events and plugins still see the real thrower.
+- **Dropped items.** An item from `dropped-items.items`, dropped by hand or on death, is sent to the player who dropped
+  it, to players who see everyone or are within `near-radius`, and to players turned toward it with a line of sight to
+  it, out to the normal item tracking range. Players who aren't are checked every 4 ticks within 16 blocks and every 10
+  beyond. A player it was sent to is checked every 10 ticks, and the item is taken away only after two failed checks in
+  a row, so it takes about half a second fully out of sight or turned away; it is sent again at the first check that
+  passes, the line of sight judged from where the player will be a few ticks ahead. Other items are untouched.
+
+Thrown potions are checked before dropped items each tick. An item lying still is checked as its whole block, and
+the answer is shared by everything in that block, so a pile of potions from a death costs one check per player, not one
+per potion. These checks stop at `entities.block-checks-per-tick` and share `block-checks-per-tick`; out of budget, an
+entity not yet sent is sent to a player turned toward it without a line-of-sight check, and one already sent stays and
+is checked again on the next tick.
+`/revival status` shows their tests and how often their cap ran out; raise the cap if it runs out often.
+
+**Frozen view.** A client also keeps being told what a player it can't see is holding, whether it is eating or
+drinking, and which effects it has. With `frozen-view.enabled` on (and the gate on), for a viewer that can't see the
+player by the same test, three things stop updating:
+
+- the main and off hand, when the old or new item is in `hand-items`, or the old one is in `hand-items-on-removal`
+  (equipping a totem is sent, losing it on a pop isn't). Once a hand is held back for a viewer, every later change to
+  it is too, until the viewer is brought up to date or the hand is back to what the viewer already has (the same
+  stack, or one that reaches other players as the same bytes under Paper's item obfuscation). Armour and other items
+  are untouched, and a hand change that involves no listed item costs no check;
+- the using-item pose, for every item;
+- the effect particles, with `effect-particles` on.
+
+The viewer keeps what it was last sent. A change is checked against a viewer only when it could freeze something for it;
+a viewer already frozen isn't checked on each change. It is checked again every 2 ticks within 16 blocks, every 4 within
+32 and every 10 beyond (twice as long when only particles are held back), and at once after either player teleports; on
+the first check that passes (the line of sight judged a few ticks ahead, as for potions), or once it is within
+`near-radius` or sees everyone, it is sent the real values as ordinary packets. A viewer who starts tracking a player it
+can't see gets no listed hand items, no using pose and no particles, and is brought up to date the same way; one who can
+see the player gets the real values at once. The player's own client is never affected. A hand swap (F) is sent as two
+hand changes and follows the same rules. Checks stop at `frozen-view.block-checks-per-tick` and share
+`block-checks-per-tick`; out of budget, a check counts as seeing for a viewer turned toward the player, so it is sent
+the real values and nobody stays held back on an old answer. `/revival status` shows the frozen pairs, the checks and
+how often the cap ran out; raise the cap if it runs out often. With the facing rule on, every viewer with its back to a
+player can be frozen for it, so thousands of frozen pairs in a large fight is normal.
+
+### Knockback profiles
+
+A world picks a profile with `legacy-combat.knockback-profile`. These presets are built in:
+
+`legacy-1.7` (default), `legacy-1.8`, `kohi`, `minehq`, `badlion`, `mmc`, `lunar`, `velt`, `hcfr`, `hcfr-projectile`
+
+Profiles under `knockback-profiles.<name>` in `revival.yml` override a preset of the same name key by key; any
+other name starts from `legacy-1.7`. Only profiles that differ from their preset are written to the file, so
+preset fixes keep reaching servers that never edited them.
+
+| Key | What it does |
+|---|---|
+| `friction`, `friction-vertical` | The victim's motion is divided by these before the knock. |
+| `horizontal`, `vertical` | Base push away from the attacker and upward. |
+| `vertical-cap` | Upward motion after the base knock is capped here. |
+| `extra-horizontal`, `extra-vertical` | Extra push per level (Knockback enchant, plus sprint). |
+| `attacker-slowdown` | The attacker's horizontal motion is multiplied by this on an extra-knock hit. |
+| `velocity-clamp` | Each axis is clamped to ± this, the most a 1.7 velocity packet could carry. |
+| `resistance-mode` | `none`, `roll` (1.7: skip the knock on a roll) or `scale` (26.x). |
+| `motion-model` | `sportbukkit` (every hit lands the same), `vanilla-1.7` (combo hits compound, as in 1.7.10) or `none` (26.x motion). |
+| `ground-prediction-distance`, `ground-prediction-ping-offset` | Treat a nearly landed victim as landed when their ping says they already are; `0` turns it off. |
+| `sprint-armed-level` | Sprint part of the extra-knock level on the first hit after a sprint start. |
+| `sprint-held-level` | Sprint part on later hits while sprint is held; `0` in 1.7.10, which needed a w-tap. |
+| `sprint-arm-requires-ground` | A sprint start only arms the next hit when the attacker was on the ground. |
+| `jump-horizontal` | Multiplies the push on a player who is in the air because they jumped; `1` changes nothing, as in 1.7.10. A knock that lands mid-jump skips the ground friction a standing or just-landed victim gets, so it carries about 1.8 times as far and out of combo range; about `0.6` evens that out. Knocked, falling and standing victims are untouched. |
+
+The presets other than `legacy-1.7`, `legacy-1.8` and `hcfr*` come from archived server configs as curated by
+[Mental](https://github.com/owengregson/Mental) (MIT); their authenticity can't be verified.
+
+`knockback-autosave` (default `false`) saves every `/revival kb` edit to `revival.yml` straight away. With it
+off, edits are live but are lost on restart until you run `/revival kb save`.
+
+## Commands and permissions
+
+Everything is under `/revival`, op-only by default.
+
+| Command | Permission | What it does |
+|---|---|---|
+| `/revival reload` | `revival.command.reload` | Re-read `revival.yml`. |
+| `/revival version` | `revival.command.version` | Show the build and `revival.yml` config version. |
+| `/revival status [server \| combat \| obfuscator \| gate]` | `revival.command.version` | Everything RevivalPaper is running with, and what it has been doing. See below. |
+| `/revival kb list` | `revival.command.knockback` | List profiles, whether presets were edited, and which worlds use them. |
+| `/revival kb show <profile>` | | Every value of a profile. |
+| `/revival kb set <profile> <key> <value>` | | Change one value, live. |
+| `/revival kb create <name> [from]` | | New profile, copied from `from` (default `legacy-1.7`). |
+| `/revival kb delete <profile>` | | Delete a custom profile. |
+| `/revival kb reset <preset>` | | Undo edits to a built-in preset. |
+| `/revival kb use <profile> [world <world> \| player <player>]` | | Assign a profile to the default, a world, or one player (`none` clears a player's). |
+| `/revival kb save` | | Write the live profiles to `revival.yml`. |
+| `/revival kb debug` | | Toggle a chat line for every legacy knock you deal or take. |
+
+`revival.command` grants all three.
+
+`/revival status` shows every section; name one to see only that:
+
+- `server`: the build, uptime (every "since start" count covers it), when `revival.yml` was loaded or reloaded, how
+  many values fell back to defaults, whether the last reload was refused, and whether `/revival kb` edits are unsaved.
+- `combat`: the default `legacy-combat` section (legacy weapons, weapon damage with the 1.7.10 value next to any that
+  differ, the knockback profile and whether it is an edited preset, damage, defence, damage windows, projectiles),
+  sword blocking, how many online players have their own knockback profile, and what each world section changes.
+- `obfuscator`: the player obfuscator's settings, its tests and block lookups in each player's latest tick, who it
+  withholds now and how often its budget ran out; quiet equipment updates and how many updates it left out.
+- `gate`: the perception gate's settings, the events it handled and how many viewers got the hidden version, its
+  tests and block lookups last tick and how often its budget ran out; the same for gated entities and frozen view.
+
+Collecting it is cheap: the counters are plain increments on paths that already run (per gated event, per viewer
+decision, per same-item equipment comparison, once per sneaking or invisible player per tick), and the page itself is
+built only when the command runs, from those counters and the live settings. It runs no line-of-sight test. `revival.obfuscator.bypass` (op by default) lets a player see everyone the player
+obfuscator would withhold, and every event the perception gate would withhold.
+
+## Plugin API
+
+The API ships in `purpur-api` under `gg.hcfr.revival.api`. Check for the fork with
+`ServerBuildInfo.buildInfo().brandId()` (`hcfrevival:revivalpaper`) before calling it.
+
+- `RevivalCombat.legacyCombat(World)`: whether legacy combat is on in a world.
+- `RevivalCombat.knockbackProfiles()`: every profile name.
+- `RevivalCombat.getKnockbackProfile(Player)` / `setKnockbackProfile(Player, String)`: per-player profiles, for
+  example per arena ladder. `null` clears it.
+- `RevivalKnockbackEvent`: after a legacy hit knocked its victim, with the motion they were given. Paper's
+  `EntityKnockbackEvent` fires first and can still change or cancel the knock.
+- `SprintArmEvent` / `SprintConsumeEvent`: a sprint start armed the next sprint knock / a hit used it up.
+
+The API isn't published to a Maven repository. Build it with `./gradlew :purpur-api:jar` and depend on the jar,
+or compile against Paper's API and reach the fork through reflection.
+
+## Project setup
+
+You need **JDK 25**, **Git** (with `user.name` and `user.email` set; patching makes commits), **Python 3** for
+the test scripts, and network access to PaperMC's Maven and Mojang (the build downloads the vanilla server).
+
+```bash
+git clone https://github.com/hcfrevival/RevivalPaper.git
+cd RevivalPaper
+git checkout ver/26.4
+
+./gradlew applyAllPatches                 # applies Paper, Purpur and our patches
+python3 scripts/revival/check-markers.py  # every RevivalPaper hook survived patching
+./gradlew :purpur-server:runRevivalTests  # unit tests for gg.hcfr.revival
+./gradlew createPaperclipJar              # purpur-server/build/libs/purpur-paperclip-26.4*.jar
 ```
-```xml
-<dependency>
-    <groupId>org.purpurmc.purpur</groupId>
-    <artifactId>purpur-api</artifactId>
-    <version>[26.2.build,)</version>
-    <scope>provided</scope>
-</dependency>
+
+Run the jar like any Paper server: `java -jar purpur-paperclip-26.4*.jar --nogui`.
+
+Optional checks:
+
+```bash
+# Live-server tests: two fake players fight on a throwaway server (they fail until #3 lands the hooks)
+./gradlew :purpur-server:revivalLiveTestPlugin && python3 scripts/revival/live-tests.py
+
+# Core contract tests: hcfrevival/core's own harnesses run on this jar (needs a built core checkout)
+./gradlew :purpur-api:jar
+python3 scripts/revival/core-contract.py --core <path to core>
 ```
 
-Gradle
-```kotlin
-repositories {
-    maven("https://repo.purpurmc.org/snapshots")
-}
-```
-```kotlin
-dependencies {
-    compileOnly("org.purpurmc.purpur:purpur-api:26.2.build.+")
-}
-```
+After `applyAllPatches`, the patched sources are git repositories you can open in an IDE:
+`purpur-server/src/minecraft/java` (Minecraft), `paper-server` and `paper-api`. To change a hook, edit there, commit
+in that repository, then export that commit as a `1000+` patch.
+[`AGENTS.md`](AGENTS.md) has the full workflow.
 
-Yes, this also includes all API provided by Paper, Spigot, and Bukkit.
+[`docs/revival/grimac-checklist.md`](docs/revival/grimac-checklist.md) lists the anticheat checks that need a
+real client before a server moves to a new build.
 
-## Building and setting up
+### CI
 
-#### Initial setup
-First, <u>clone</u> this repository. Do not download it.
+[`.github/workflows/revival-ci.yml`](.github/workflows/revival-ci.yml) runs on every pull request and push to
+`ver/26.4`: apply patches, marker check, unit tests, Paperclip jar, and a boot check (the server starts, writes
+`revival.yml` and answers `/revival version`). The live-server tests and the core contract tests are in the
+workflow but switched off until #3 lands the hooks. It uploads `revivalpaper-26.4.jar` as an artifact. CI is
+the build of record.
 
-Then run the following command in the root directory:
+## Releases
 
-```
-./gradlew applyAllPatches
-```
+There is no 26.4 release yet; the first comes with [#5](https://github.com/hcfrevival/RevivalPaper/issues/5).
+Each release is a GitHub pre-release tagged `26.4-<short commit>` holding `revivalpaper-26.4-<short commit>.jar`
+from a green CI run on `ver/26.4`, with its sha256 in the notes. Servers pin a release by URL and sha256, so a
+new build reaches them only when that pin is bumped.
 
-The project is now ready for use in your IDE.
+## Repository layout
 
-#### Creating a patch
+| Path | What's there |
+|---|---|
+| `purpur-server/src/main/java/gg/hcfr/revival/` | Combat logic, `revival.yml`, `/revival` |
+| `purpur-server/src/test/java/gg/hcfr/revival/` | Unit tests (`@RevivalTest`) |
+| `purpur-server/src/revivalLiveTest/` | Live-server test plugin |
+| `purpur-server/minecraft-patches/features/1000-*` | Hooks into Minecraft |
+| `purpur-server/paper-patches/features/1000-*` | Hooks into Paper and CraftBukkit |
+| `purpur-api/src/main/java/gg/hcfr/revival/api/` | Plugin API and events |
+| `gradle/revival.gradle.kts` | Test tasks and jar branding |
+| `scripts/revival/` | Marker list and check, live-test and core contract runners |
+| `docs/revival/` | GrimAC checklist |
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+Everything else (patches `0001`–`0999`, the per-file patches, `org.purpurmc`, ...) is upstream Purpur.
 
-#### Compiling
+## Contributing
 
-Use the command `./gradlew build` to build the API and server. Compiled JARs
-will be placed under `purpur-api/build/libs` and `purpur-server/build/libs`.
-**These JARs are not used to start a server.**
+Read [`AGENTS.md`](AGENTS.md) first. In short:
 
-To compile a server-ready purpurclip jar, run `./gradlew createPaperclipJar`.
-To install the `purpur-api` and `purpur` dependencies to your local Maven repo, run `./gradlew publishToMavenLocal`. The compiled purpurclip jar will be in `purpur-server/build/libs`.
+- Branch from `ver/26.4`, one PR per mechanic or fix. Never push to `ver/26.4` directly; the maintainer
+  reviews and merges.
+- Logic goes in `gg.hcfr.revival`; a patch adds the smallest call into it.
+- Mark every hunk with `// Revival start/end - <mechanic>` or `// Revival - <mechanic>` and list it in
+  `scripts/revival/markers.txt`.
+- Every new constant gets a `revival.yml` key, and every formula gets a golden-value test against 1.7.10.
+- Leave upstream files alone unless there's no other way, and say why in the PR.
 
-Special Thanks To:
--------------
+To update Purpur, merge its `ver/26.4` branch by hand (about weekly; nothing syncs it automatically), fix any
+`1000+` patch that no longer applies, run the marker check and tests, and update the pinned commits at the top
+of this file. Keep our `README.md` when Purpur's changes.
 
-### YourKit
+## Credits and license
 
-![YourKit-Logo](https://www.yourkit.com/images/yklogo.png)
-
-[YourKit](https://www.yourkit.com/), makers of the outstanding Java profiler,
-support open source projects of all kinds with their full-featured [Java](https://www.yourkit.com/java/profiler)
-and [.NET](https://www.yourkit.com/.net/profiler) application profilers. We thank them for allowing us to use their
-software so we can make Purpur the best it can be.
-
-### Our Contributors
-
-[![Contributors](https://purpurmc.org/svg?type=contributors&size=64&gap=4&cols=10)](https://github.com/PurpurMC/Purpur/graphs/contributors)
-
-### Our Sponsors
-
-[![GitHub Sponsors](https://purpurmc.org/svg?type=sponsors&size=64&gap=4&cols=10)](https://github.com/sponsors/PurpurMC)
-
-### Our Backers
-
-[![Sponsors](https://purpurmc.org/svg?type=opencollective&size=64&gap=4&cols=10)](https://opencollective.com/purpurmc)
+RevivalPaper is built on [Purpur](https://github.com/PurpurMC/Purpur) and [Paper](https://github.com/PaperMC/Paper).
+The 1.7.10 velocity model follows SportBukkit. Licensing follows upstream; see [`LICENSE`](LICENSE).
