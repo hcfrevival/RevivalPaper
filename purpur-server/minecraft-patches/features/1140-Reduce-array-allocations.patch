@@ -150,10 +150,10 @@ index 746d6b2c5ada2407c56fefcd1f75ca167f8d35f5..2deb5d7dd5e0797b8efdb48e55c67fa2
          return ret;
      }
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 90a88e12b634ae11ebe10d40094d8c4825e60a3c..889cf8b9325a5b8cd29cc8a40abf50442cddde18 100644
+index ed932c84865c250faf8092767893e6b1acb2583f..933e7fcf9aab3d61b061b9967056555bfec1c2b9 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1298,7 +1298,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1299,7 +1299,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                      this.getInventory().getNonEquipmentItems().set(i, net.minecraft.world.item.ItemStack.EMPTY);
                  }
              }
@@ -163,10 +163,10 @@ index 90a88e12b634ae11ebe10d40094d8c4825e60a3c..889cf8b9325a5b8cd29cc8a40abf5044
                      this.getInventory().equipment.set(value, net.minecraft.world.item.ItemStack.EMPTY);
                  }
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index ff5d1b02f40149a9fadd9442732d5c8422c77569..6a45b5a66d342f0c522505927c20661e50987557 100644
+index cbdbc5342ec76e6d65fcb8047a6e58fd0a88cd0a..f13576432d3e686fc3bae595768f15f55307ad2d 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -3090,7 +3090,7 @@ public class ServerGamePacketListenerImpl
+@@ -3091,7 +3091,7 @@ public class ServerGamePacketListenerImpl
                              // SPIGOT-7136 - Allays
                              if (target instanceof net.minecraft.world.entity.animal.allay.Allay || target instanceof net.minecraft.world.entity.animal.equine.AbstractHorse) { // Paper - Fix horse armor desync
                                  ServerGamePacketListenerImpl.this.send(new net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket(
@@ -358,7 +358,7 @@ index 15861a62e483f5d3a7f3314edc2461e8c187d12b..df0c82a5461b37e86c5703fe2c48d7b3
              ItemStack itemStack = this.equipment.get(slot); // Paper
              if (!itemStack.isEmpty() && !EnchantmentHelper.has(itemStack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index b5deafb9a97b1e25ff89ee8b1034f087b7ad3dbe..2395bae5daad5e13ccf4bb23c9042b52ee45c9c8 100644
+index 8f3b2fe0193392f5facbb89eea8582a73eff0be3..e10dd9bb7cb9553552b058c25819d6a192488445 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
 @@ -401,7 +401,7 @@ public abstract class Player extends Avatar implements ContainerUser {

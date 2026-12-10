@@ -413,13 +413,19 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.reset(Items.DIAMOND_SWORD, 20);
         // The server ignores movement until the client confirms a teleport, and these clients never confirmed their spawn
         this.victim.connection.teleport(this.victim.getX(), this.victim.getY(), this.victim.getZ(), this.victim.getYRot(), this.victim.getXRot());
+        // 26.4 checks the position in the confirmation like a move, against a last good position this connection never ticks to refresh
+        this.victim.connection.resetPosition();
         for (final Packet<?> packet : List.copyOf(this.victimConnection.sent)) {
             if (packet instanceof final ClientboundPlayerPositionPacket position) {
                 this.victim.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(position.id(), this.victim.getX(), this.victim.getY(), this.victim.getZ(), this.victim.getYRot(), this.victim.getXRot()));
             }
         }
+        // 26.4: the confirmation reports the client off the ground, and a client may report one position a tick
+        this.victim.connection.handleMovePlayer(new ServerboundMovePlayerPacket.StatusOnly(true, false));
+        this.victim.connection.handleClientTickEnd(net.minecraft.network.protocol.game.ServerboundClientTickEndPacket.INSTANCE);
         this.check(this.victim.onGround(), "the victim stands on the ground");
         this.victim.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Pos(this.victim.getX(), this.victim.getY() + rise, this.victim.getZ(), false, false));
+        this.victim.connection.handleClientTickEnd(net.minecraft.network.protocol.game.ServerboundClientTickEndPacket.INSTANCE);
         this.check(!this.victim.onGround(), "the victim is off the ground");
         this.victimConnection.sent.clear();
     }

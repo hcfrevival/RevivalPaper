@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Mon, 12 Oct 2026 14:55:01 -0700
+Subject: [PATCH] Consistent knockback
+
+A player hit by a legacy weapon is knocked from their 1.7.10 server
+motion (MotionShadow), gets one velocity packet built from the knock,
+and a plugin setVelocity resets that motion. A movement packet that
+takes a player off the ground tells their MotionShadow how far up it
+went, so a legacy hit can tell a player who jumped (0.42 on the first
+tick) from one who was knocked up (Legacy's patch 1012, folded in here:
+both only feed MotionShadow). The logic lives in
+gg.hcfr.revival.combat; this patch only calls into it.
+
+diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
+index 2b48156946ecd4a6f0acad09d528bd196516993e..2f5af5ce22df476dadf4dc4929c2adf43f732b1b 100644
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -217,6 +217,7 @@ import org.slf4j.Logger;
+ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patches.chunk_system.player.ChunkSystemServerPlayer { // Paper - rewrite chunk system
+     private static final Logger LOGGER = LogUtils.getLogger();
+     public long lastSave = MinecraftServer.currentTick; // Paper - Incremental chunk and player saving
++    public final gg.hcfr.revival.combat.MotionShadow revivalMotionShadow = new gg.hcfr.revival.combat.MotionShadow(); // Revival - Consistent knockback
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_XZ = 32;
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_Y = 10;
+     private static final int FLY_STAT_RECORDING_SPEED = 25;
+@@ -780,6 +781,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+ 
+     @Override
+     public void tick() {
++        this.revivalMotionShadow.tick(this); // Revival - Consistent knockback
+         // CraftBukkit start
+         if (this.joining) {
+             this.joining = false;
+diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+index ff5d1b02f40149a9fadd9442732d5c8422c77569..cbdbc5342ec76e6d65fcb8047a6e58fd0a88cd0a 100644
+--- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+@@ -1678,6 +1678,7 @@ public class ServerGamePacketListenerImpl
+                 zDist = targetZ - this.lastGoodZ; // Paper - diff on change, used for checking large move vectors above
+                 boolean movedUpwards = yDist > 0.0;
+                 if (this.player.onGround() && !isOnGround && movedUpwards) {
++                    this.player.revivalMotionShadow.leftGround(this.player, yDist); // Revival - Jump knockback
+                     // Paper start - Add PlayerJumpEvent
+                     org.bukkit.entity.Player player = this.getCraftPlayer();
+                     Location from = new Location(player.getWorld(), this.lastPosX, this.lastPosY, this.lastPosZ, this.lastYRot, this.lastXRot); // Get the Players previous Event location.
+diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
+index b5deafb9a97b1e25ff89ee8b1034f087b7ad3dbe..8f3b2fe0193392f5facbb89eea8582a73eff0be3 100644
+--- a/net/minecraft/world/entity/player/Player.java
++++ b/net/minecraft/world/entity/player/Player.java
+@@ -1334,6 +1334,11 @@ public abstract class Player extends Avatar implements ContainerUser {
+             // Paper end - Configurable sprint interruption on attack
+         }
+ 
++        // Revival start - Consistent knockback
++        if (gg.hcfr.revival.combat.LegacyKnockback.sendVelocity(this, entity, oldMovement, damageSource)) {
++            return;
++        }
++        // Revival end - Consistent knockback
+         if (entity.getControllingPassengerOrSelf() instanceof ServerPlayer serverPlayer && entity.syncVelocity) {
+             // CraftBukkit start - Add Velocity Event
+             boolean cancelled = false;
