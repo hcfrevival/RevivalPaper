@@ -351,7 +351,7 @@ index 1aa888376784dfc9ddd9c4e2493031ff2a564b59..222268f81d96712cc14355135e70456d
 +    // Leaf end - Lithium - equipment tracking
  }
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 9b83a95e7b5d5f70f036a7f5d3bf28fca3ff627c..4287a189cab117c4285e0988e865cb15773d06ef 100644
+index 556ed56a4a7f37f0734970906c40b291592eb473..7e7ade36a5e0e1dfbf88d0bbf62649b6472143f5 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -155,7 +155,7 @@ import org.bukkit.event.entity.EntityRegainHealthEvent;
@@ -372,7 +372,7 @@ index 9b83a95e7b5d5f70f036a7f5d3bf28fca3ff627c..4287a189cab117c4285e0988e865cb15
              EnchantmentHelper.tickEffects(serverLevel, this);
          }
  
-@@ -3694,6 +3694,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -3695,6 +3695,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
      public void detectEquipmentUpdates() {
          Map<EquipmentSlot, ItemStack> changedItems = this.collectEquipmentChanges(this.lastEquipmentItems);
          if (changedItems != null) {
@@ -380,7 +380,7 @@ index 9b83a95e7b5d5f70f036a7f5d3bf28fca3ff627c..4287a189cab117c4285e0988e865cb15
              this.handleHandSwap(changedItems);
              if (!changedItems.isEmpty()) {
                  this.handleEquipmentChanges(changedItems);
-@@ -3702,6 +3703,10 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -3703,6 +3704,10 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
      }
  
      protected @Nullable Map<EquipmentSlot, ItemStack> collectEquipmentChanges(final Map<EquipmentSlot, ItemStack> lastEquipmentItems) {
@@ -391,7 +391,7 @@ index 9b83a95e7b5d5f70f036a7f5d3bf28fca3ff627c..4287a189cab117c4285e0988e865cb15
          Map<EquipmentSlot, ItemStack> changedItems = null;
          // Paper start - EntityEquipmentChangedEvent
          record EquipmentChangeImpl(org.bukkit.inventory.ItemStack oldItem, org.bukkit.inventory.ItemStack newItem) implements io.papermc.paper.event.entity.EntityEquipmentChangedEvent.EquipmentChange {
-@@ -5212,4 +5217,16 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -5213,4 +5218,16 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
              return this.currentSwing != null;
          }
      }

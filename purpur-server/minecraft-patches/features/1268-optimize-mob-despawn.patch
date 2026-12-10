@@ -47,7 +47,7 @@ index e57182d11d9d867beb3eee73c0222dc11f9eacb3..793663b5f84d1b58593d8b6643a3968f
      private ChunkPos chunkPosition;
      private Vec3 deltaMovement = Vec3.ZERO;
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 652e445a4bc670a59cd66a4aea8b60eabfa18cec..03efdacb332b324161ea0411c84f02dd78a0b317 100644
+index 8a716da3557c65f9c44c5abbc91af8a9980d0a9a..b8caa10274a9978ee006dd7d026dc1476794ddb2 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -254,7 +254,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin

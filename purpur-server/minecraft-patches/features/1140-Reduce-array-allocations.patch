@@ -163,7 +163,7 @@ index 5a1165f443e8cd1cbf2f8274844731d2b94962bc..a8a8063cdfdc484c0583bcef8da380f2
                      this.getInventory().equipment.set(value, net.minecraft.world.item.ItemStack.EMPTY);
                  }
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 80d5ead8f304c5b74aa8f339585ee1e960fe1126..3ef4b46b5be7dc0cdd53f8f77188f83b551d28e1 100644
+index 7700650efb7eadecc610153c0e745f6e357fa2ac..fa91df36376bc4f1ec955579a9d5281a58f65dc3 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -3093,7 +3093,7 @@ public class ServerGamePacketListenerImpl
@@ -265,10 +265,10 @@ index 30b74d6218202a6bfa1d9f602267363e97e20e4d..271676e1623ccfbc826d72462347c3da
  
      private static Map<EquipmentSlot, Float> createForAllSlots(final List<EquipmentSlot> slots, final float dropChance) {
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 4442e0dd9db5eb376047c790651c9b24ce017ba3..30cff6929d9aad2f57cd0ec6f800bce74d56407a 100644
+index 360db7d23b96fa6e507eac4afc85ff6448ced461..06eb37d0c786416b7113a783500b885c222b1b2a 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -3715,7 +3715,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -3716,7 +3716,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
          Map<org.bukkit.inventory.EquipmentSlot, io.papermc.paper.event.entity.EntityEquipmentChangedEvent.EquipmentChange> equipmentChanges = null;
          // Paper end - EntityEquipmentChangedEvent
  
@@ -277,7 +277,7 @@ index 4442e0dd9db5eb376047c790651c9b24ce017ba3..30cff6929d9aad2f57cd0ec6f800bce7
              ItemStack previous = lastEquipmentItems.get(slot);
              ItemStack current = this.getItemBySlot(slot);
              if (this.equipmentHasChanged(previous, current)) {
-@@ -4033,7 +4033,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4034,7 +4034,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
  
      public boolean canGlide() {
          if (!this.onGround() && !this.isPassenger() && !this.hasEffect(MobEffects.LEVITATION)) {
