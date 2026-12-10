@@ -5,10 +5,10 @@ Subject: [PATCH] Optimise player movement checks
 
 
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index fdd5bc74d062a3c39cf6aa582060c1275b4c58ad..96f4e89d7371a5d3366a1b09d835e7ee67eab2fc 100644
+index 759665c8b194cc9561e0bea940f8780cb17d7de7..fac4c8d777efaf75b7b9dfea39a46182ea5a3142 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -1230,7 +1230,7 @@ public abstract class Entity
+@@ -1232,7 +1232,7 @@ public abstract class Entity
              }
              // Paper end
  

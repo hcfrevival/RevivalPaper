@@ -12,3 +12,6 @@ performance:
   optimize-random-tick: true
   optimize-player-movement: true
   optimize-block-entities: true
+  dab:
+    enabled: true
+  optimize-entity-activation: true

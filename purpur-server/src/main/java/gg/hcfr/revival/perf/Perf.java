@@ -27,6 +27,12 @@ public final class Perf {
     public static boolean optimizeRandomTick;
     public static boolean optimizePlayerMovement;
     public static boolean optimizeBlockEntities;
+    public static boolean dab;
+    public static double dabStartDistanceSquared;
+    public static int dabMaxTickFreq = 20;
+    public static double dabActivationDistMod = 8.0;
+    public static boolean dabDontEnableIfInWater;
+    public static boolean optimizeEntityActivation;
     /** By {@link MobCategory} ordinal: failed attempts in a row before a chunk is throttled, -1 for never. */
     public static long[] throttleMinFailed = new long[MobCategory.values().length];
     /** By {@link MobCategory} ordinal: the share of attempts a throttled chunk still makes, as a fraction of {@link Integer#MAX_VALUE}. */
@@ -44,6 +50,12 @@ public final class Perf {
         optimizeRandomTick = settings.optimizeRandomTick();
         optimizePlayerMovement = settings.optimizePlayerMovement();
         optimizeBlockEntities = settings.optimizeBlockEntities();
+        dab = settings.dab().enabled();
+        dabStartDistanceSquared = settings.dab().startDistance() * settings.dab().startDistance();
+        dabMaxTickFreq = settings.dab().maxTickFreq();
+        dabActivationDistMod = settings.dab().activationDistMod();
+        dabDontEnableIfInWater = settings.dab().dontEnableIfInWater();
+        optimizeEntityActivation = settings.optimizeEntityActivation();
         Arrays.fill(throttleMinFailed, -1L);
         settings.spawnThrottles().forEach((category, throttle) -> {
             throttleMinFailed[category.ordinal()] = throttle.minFailed();
@@ -59,6 +71,19 @@ public final class Perf {
 
     /** Called once every world has loaded: says which switches are on, and which of them a world's own settings defeat. */
     public static void serverStarted(final MinecraftServer server) {
+        // The registry isn't there when apply runs in a unit test, and no entity ticks before this
+        for (final net.minecraft.world.entity.EntityType<?> type : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE) {
+            type.dabEnabled = true;
+        }
+        for (final String name : applied().dab().blacklistedEntities()) {
+            final net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.tryParse(name.toLowerCase(java.util.Locale.ROOT));
+            final java.util.Optional<net.minecraft.world.entity.EntityType<?>> type = id == null ? java.util.Optional.empty() : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(id);
+            if (type.isPresent()) {
+                type.get().dabEnabled = false;
+            } else {
+                LOGGER.warn("performance.dab.blacklisted-entities names an unknown entity type '{}'; it is skipped", name);
+            }
+        }
         final String on = String.join(", ", applied().switches().entrySet().stream().filter(java.util.Map.Entry::getValue).map(java.util.Map.Entry::getKey).toList());
         LOGGER.info("Performance switches on: {}", on.isEmpty() ? "none" : on);
         for (final ServerLevel level : server.getAllLevels()) {

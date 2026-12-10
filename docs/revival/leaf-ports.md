@@ -105,7 +105,7 @@ RevivalPaper did with it (issue #2). `scripts/revival/patches.py leaf-port <grou
 | 0075 | Initialize-line-of-sight-cache-with-low-capacity | world |  |
 | 0076 | Reduce-line-of-sight-updates-and-cache-lookups | world | Setting: `reduced-intervals.update-entity-line-of-sight` |
 | 0077 | Pufferfish-Optimize-mob-spawning | 1a | Switch: `async-mob-spawning`. 26.4: the async biome lookup is rewritten for per-block biomes (`BiomeResolver`) |
-| 0078 | Pufferfish-Dynamic-Activation-of-Brain | 1c | Switch: `dab` |
+| 0078 | Pufferfish-Dynamic-Activation-of-Brain | 1c | Switch: `dab`. No switch: a villager checks whether to call a golem on its own timer (about every 50 brain ticks) instead of all villagers at once every 100 ticks |
 | 0079 | Fix-Pufferfish-and-Purpur-patches | - | Purpur bug fixes (mending, enchanting table lapis), not performance |
 | 0080 | Purpur-Configurable-server-mod-name | - | Gameplay or admin feature, not performance |
 | 0081 | Configurable-server-GUI-name | - | Gameplay or admin feature, not performance |
@@ -323,7 +323,7 @@ RevivalPaper did with it (issue #2). `scripts/revival/patches.py leaf-port <grou
 | 0293 | Short-circuit-InventoryChangeTrigger-without-listene | player |  |
 | 0294 | optimize-PathNavigation-shouldRecomputePath | 1d |  |
 | 0295 | Optimize-PoiAccess-visited-section-tracking | world |  |
-| 0296 | optimize-entity-activation | 1c | Switch: `optimize-entity-activation` |
+| 0296 | optimize-entity-activation | 1c | Switch: `optimize-entity-activation`. 26.4: activation ranges and the spectator option come from Paper's world config, not Spigot's, in the patch and in its helper. The wake-up variance and parallel-world-ticking lines around its hunks belong to patches we don't port |
 | 0297 | Leaves-Fork-cache-item-max-stack-size | player |  |
 | 0298 | Replace-ServerClockManager-map-with-optimized-collec | world |  |
 | 0299 | Avoid-registry-access-lookup-on-every-random-tick | 1b |  |

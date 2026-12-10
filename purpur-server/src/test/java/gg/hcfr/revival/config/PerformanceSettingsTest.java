@@ -55,8 +55,17 @@ class PerformanceSettingsTest {
               optimize-random-tick: true
               optimize-player-movement: true
               optimize-block-entities: true
+              dab:
+                enabled: true
+                start-distance: 16
+                max-tick-freq: 10
+                activation-dist-mod: 7
+                dont-enable-if-in-water: true
+                blacklisted-entities: [minecraft:piglin]
+              optimize-entity-activation: true
             """));
         assertTrue(settings.switches().values().stream().allMatch(Boolean::booleanValue), settings.switches().toString());
+        assertEquals(new PerformanceSettings.Dab(true, 16.0, 10, 7.0, true, java.util.List.of("minecraft:piglin")), settings.dab());
         assertEquals(new PerformanceSettings.SpawnThrottle(-1, 50.0), settings.spawnThrottles().get(MobCategory.MONSTER));
     }
 
@@ -69,11 +78,14 @@ class PerformanceSettingsTest {
                 creature:
                   min-failed: -2
                   spawn-chance: 250
+              dab:
+                max-tick-freq: 0
             """);
         final PerformanceSettings settings = PerformanceSettings.read(reader);
         assertFalse(settings.optimizeMobSpawning());
         assertEquals(new PerformanceSettings.SpawnThrottle(8, 25.0), settings.spawnThrottles().get(MobCategory.CREATURE));
-        assertEquals(3, reader.problems().size(), reader.problems().toString());
+        assertEquals(new PerformanceSettings.Dab(false, 12.0, 20, 8.0, false, java.util.List.of("villager", "axolotl", "hoglin", "zombified_piglin", "goat")), settings.dab()); // Leaf's defaults
+        assertEquals(4, reader.problems().size(), reader.problems().toString());
     }
 
     @Test
@@ -86,7 +98,10 @@ class PerformanceSettingsTest {
                     monster:
                       min-failed: 3
                       spawn-chance: 25
+                  dab:
+                    start-distance: 16
                 """)));
+            assertEquals(256.0, Perf.dabStartDistanceSquared);
             assertTrue(Perf.throttleMobSpawning);
             assertFalse(Perf.asyncMobSpawning);
             assertEquals(3L, Perf.throttleMinFailed[MobCategory.MONSTER.ordinal()]);

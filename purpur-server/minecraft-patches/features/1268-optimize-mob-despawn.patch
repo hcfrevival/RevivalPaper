@@ -5,10 +5,10 @@ Subject: [PATCH] optimize mob despawn
 
 
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index ee395bcf866479f5c1f585139f3da38673a1e187..4b9accf5065d82afae1195f37ba28b22a1927295 100644
+index 8012306ef3969ecad6f710d1e0f81b61602d5ad5..a7c1ada7ffcf285dfa10564501c409ea2d688d48 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -906,13 +906,14 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -906,6 +906,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              }
  
              io.papermc.paper.entity.activation.ActivationRange.activateEntities(this); // Paper - EAR
@@ -16,6 +16,7 @@ index ee395bcf866479f5c1f585139f3da38673a1e187..4b9accf5065d82afae1195f37ba28b22
              this.entityTickList
                  .forEach(
                      entity -> {
+@@ -913,7 +914,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
                          if (!entity.isRemoved()) {
                              if (!tickRateManager.isEntityFrozen(entity)) {
                                  profiler.push("checkDespawn");
@@ -24,7 +25,7 @@ index ee395bcf866479f5c1f585139f3da38673a1e187..4b9accf5065d82afae1195f37ba28b22
                                  profiler.pop();
                                  if (true) { // Paper - rewrite chunk system
                                      Entity vehicle = entity.getVehicle();
-@@ -1037,6 +1038,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1038,6 +1039,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      }
      // Paper end - optimise random ticking
  
@@ -33,7 +34,7 @@ index ee395bcf866479f5c1f585139f3da38673a1e187..4b9accf5065d82afae1195f37ba28b22
          final ca.spottedleaf.moonrise.common.util.SimpleThreadUnsafeRandom simpleRandom = this.simpleRandom; // Paper - optimise random ticking
          ChunkPos chunkPos = chunk.getPos();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index b95f1181e961205d60671444653e1ec61fb2fc70..fdd5bc74d062a3c39cf6aa582060c1275b4c58ad 100644
+index 771be0b9d961ae5d49c24660d22d3d611efe12db..759665c8b194cc9561e0bea940f8780cb17d7de7 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -272,7 +272,7 @@ public abstract class Entity
