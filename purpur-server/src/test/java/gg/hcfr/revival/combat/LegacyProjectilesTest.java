@@ -1,10 +1,15 @@
 package gg.hcfr.revival.combat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import gg.hcfr.revival.RevivalTest;
 import gg.hcfr.revival.config.KnockbackProfile;
+import gg.hcfr.revival.config.LegacyProjectileSettings;
+import gg.hcfr.revival.config.RevivalSettings;
+import java.util.Set;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
@@ -18,6 +23,24 @@ import org.junit.jupiter.api.Test;
 class LegacyProjectilesTest {
 
     private static final double EPSILON = 1.0E-6;
+
+    /**
+     * One decision for a 0-damage hit on a player: {@code zero-damage-hits} for a legacy projectile, whatever 26.x's
+     * item tag says (it lets a snowball land), and 26.x's answer for everything else.
+     */
+    @Test
+    void zeroDamageHitsHaveOneDecision() {
+        final LegacyProjectileSettings on = RevivalSettings.DEFAULTS.legacyCombat().projectiles();
+        final LegacyProjectileSettings off = new LegacyProjectileSettings(true, "inherit", true, false, false, false, true, Set.of(), 0.6, 0.1,
+            true, true, true, true, true, true, true, true, 3, 1.5, 0.04);
+        assertTrue(on.zeroDamageHits());
+        assertFalse(off.zeroDamageHits());
+        for (final boolean vanillaSkips : new boolean[] {true, false}) {
+            assertFalse(LegacyProjectiles.skipsZeroDamage(on, vanillaSkips), "legacy projectile, zero-damage-hits on: lands");
+            assertTrue(LegacyProjectiles.skipsZeroDamage(off, vanillaSkips), "legacy projectile, zero-damage-hits off: dropped, tag or not");
+            assertEquals(vanillaSkips, LegacyProjectiles.skipsZeroDamage(null, vanillaSkips), "not a legacy projectile: 26.x decides");
+        }
+    }
 
     @Test
     void reelPull() {

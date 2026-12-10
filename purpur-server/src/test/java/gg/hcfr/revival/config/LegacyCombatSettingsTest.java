@@ -115,6 +115,8 @@ class LegacyCombatSettingsTest {
                     knockback-profile: hcfr-projectile
                     knockback-origin: projectile
                     victims: players
+                    ice-ball:
+                      enabled: false
                     arrow:
                       launchers: [minecraft:bow, minecraft:crossbow]
                     fishing-rod:
@@ -133,6 +135,7 @@ class LegacyCombatSettingsTest {
         assertTrue(defaults.knockbackFromShooter());
         assertFalse(defaults.playerShootersOnly());
         assertTrue(defaults.zeroDamageHits());
+        assertTrue(defaults.iceBalls());
         assertEquals(Set.of(Identifier.withDefaultNamespace("bow")), defaults.arrowLaunchers());
         assertEquals(0.6, defaults.punchPerLevel());
         assertTrue(defaults.rodHookOnlyIfHit());
@@ -145,6 +148,7 @@ class LegacyCombatSettingsTest {
         assertEquals("hcfr-projectile", arena.knockbackProfile());
         assertFalse(arena.knockbackFromShooter());
         assertTrue(arena.playerVictimsOnly());
+        assertFalse(arena.iceBalls());
         assertEquals(Set.of(Identifier.withDefaultNamespace("bow"), Identifier.withDefaultNamespace("crossbow")), arena.arrowLaunchers());
         assertFalse(arena.rodReelPullsPlayers());
         assertEquals(5, arena.rodReelDurability());

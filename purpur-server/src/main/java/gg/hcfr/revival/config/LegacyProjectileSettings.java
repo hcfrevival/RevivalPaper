@@ -20,6 +20,7 @@ import net.minecraft.resources.Identifier;
  * @param punchPerLevel horizontal push per Punch level, along the arrow's flight
  * @param punchVertical upward push from Punch
  * @param snowballs snowballs are legacy
+ * @param iceBalls ice balls (26.x) knock like a legacy snowball; they keep their damage
  * @param eggs eggs are legacy
  * @param rods fishing rods are legacy
  * @param rodHitOnImpact the hook deals a 0-damage hit to what it lands on
@@ -42,6 +43,7 @@ public record LegacyProjectileSettings(
     double punchPerLevel,
     double punchVertical,
     boolean snowballs,
+    boolean iceBalls,
     boolean eggs,
     boolean rods,
     boolean rodHitOnImpact,
@@ -79,6 +81,7 @@ public record LegacyProjectileSettings(
             reader.getWorldDouble(world, PATH + "arrow.punch-per-level", 0.6),
             reader.getWorldDouble(world, PATH + "arrow.punch-vertical", 0.1),
             reader.getWorldBoolean(world, PATH + "snowball.enabled", true),
+            reader.getWorldBoolean(world, PATH + "ice-ball.enabled", true),
             reader.getWorldBoolean(world, PATH + "egg.enabled", true),
             reader.getWorldBoolean(world, PATH + "fishing-rod.enabled", true),
             reader.getWorldBoolean(world, PATH + "fishing-rod.hit-on-impact", true),

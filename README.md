@@ -57,7 +57,7 @@ call into plain Java under `gg.hcfr.revival`, where the logic is unit tested.
 | Damage immunity and defence | 1.7.10 armor (4% per point, no toughness) and Protection (rolled once per hit) inside CraftBukkit's damage modifiers. A sprint hit that overflows the victim's damage window still adds its extra knock to their server motion but sends no packet, as 1.7.10 did. | `1005-Damage-immunity-and-defence` |
 | Hit registration | No attack cooldown bar while a legacy weapon is held (a transient attack-speed modifier); optional cap on attacks per tick. | `1006-Hit-registration` |
 | Live profiles | Knockback profiles edited in game, per-world and per-player profiles, and the plugin events below. | `1007-Live-profiles` |
-| Projectiles | 1.7 rod, bow, snowball and egg hits: 0-damage hits land on players, knock comes from the shooter with Punch folded in, rods hit on impact, cast and fall like 1.7 and reel with the 1.7 pull. | `1008-Projectiles` |
+| Projectiles | 1.7 rod, bow, snowball and egg hits, and 26.x's ice ball: 0-damage hits land on players, knock comes from the shooter with Punch folded in, rods hit on impact, cast and fall like 1.7 and reel with the 1.7 pull. | `1008-Projectiles` |
 | Sword blocking | Right click with a sword blocks like 1.7: a blocked hit takes (damage + 1) × 0.5 and full knockback. Clients see the sword as "edible" with the block animation, so the block starts instantly and block-hitting stays fluid; the server's own item is untouched. | `1009-Sword-blocking` |
 | Damage windows | Melee, projectile, mob and other damage each get their own damage window, so a sword combo no longer swallows fire, poison, arrows or mob hits. | `1010-Damage-windows` |
 | Player obfuscator | A sneaking or invisible player that another player could not see through blocks is not sent to that client at all, so ESP and x-ray cheats have nothing to draw. The tab list is untouched, and everyone else keeps vanilla tracking (nametags through walls included). Off by default. | `1011-Player-obfuscator` and paper `1002-Player-obfuscator` |
@@ -118,10 +118,11 @@ start, and writes any missing key back on later starts.
 | `knockback-profile` | `inherit` | Profile for projectile knock; `inherit` uses the shooter's melee profile. |
 | `knockback-origin` | `shooter` | Knock away from the `shooter` (1.7.10) or along the `projectile`'s flight (26.x). |
 | `shooters` / `victims` | `all` | `players` limits legacy projectiles to ones players shot / hits on players. |
-| `zero-damage-hits` | `true` | 0-damage hits (rod, snowball, egg) land on players: knock, flash and open the damage window. |
+| `zero-damage-hits` | `true` | 0-damage hits (rod, snowball, egg) land on players: knock, flash and open the damage window. For a legacy projectile this key alone decides. 26.x's own rule, that a snowball knocks a player, only applies to a snowball that is not legacy. |
 | `arrow.enabled`, `arrow.launchers` | `true`, `["minecraft:bow"]` | Which launchers fire legacy arrows. |
 | `arrow.punch-per-level`, `arrow.punch-vertical` | `0.6`, `0.1` | Horizontal push per Punch level and upward push from Punch. |
 | `snowball.enabled`, `egg.enabled` | `true` | |
+| `ice-ball.enabled` | `true` | 26.x's ice ball knocks like a legacy snowball and keeps its damage. |
 | `fishing-rod.enabled` | `true` | |
 | `fishing-rod.hit-on-impact` | `true` | The hook deals a 0-damage hit to what it lands on. |
 | `fishing-rod.hook-only-if-hit` | `true` | The hook only attaches when that hit landed. |

@@ -5,7 +5,7 @@ Subject: [PATCH] Fix sprint glitch
 
 
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 06eb37d0c786416b7113a783500b885c222b1b2a..fd3dff382d9933e6982f30cc42adc0b70da93e18 100644
+index ef0f7ff10d2297a0e47d48838fe674fb8113d391..43ca3c087a5ead8264a0a9aa8b1dae65e074da64 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -1459,7 +1459,8 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin

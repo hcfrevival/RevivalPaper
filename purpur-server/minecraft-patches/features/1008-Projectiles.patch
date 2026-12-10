@@ -1,0 +1,103 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Mon, 12 Oct 2026 14:55:27 -0700
+Subject: [PATCH] Projectiles
+
+Legacy rod, bow, snowball, egg and ice ball hits: 0-damage hits land on
+players, knockback comes from the shooter through the knockback engine
+with Punch folded in, and rods hit on impact, cast and fall like 1.7 and
+reel with the 1.7 pull. The logic lives in gg.hcfr.revival.combat; this
+patch only calls into it.
+
+26.4 lets items tagged knocks_back_players_even_with_zero_damage (the
+snowball) land a 0-damage hit on a player. The hook wraps that test, so
+there is one decision: zero-damage-hits for a legacy projectile, the tag
+for everything else.
+
+diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
+index bb1f84c14bd2b9f5813614ab076cad10c1f75964..b75f9e5061b936ace53828003f73ad4f995491db 100644
+--- a/net/minecraft/world/entity/LivingEntity.java
++++ b/net/minecraft/world/entity/LivingEntity.java
+@@ -1559,7 +1559,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+             if (!this.actuallyHurt(level, source, (float)event.getFinalDamage(), event)) { // Paper - fix invulnerability reduction in EntityDamageEvent - no longer subtract lastHurt, that is part of the damage event calc now
+                 return false;
+             }
+-            if (this instanceof ServerPlayer && event.getDamage() == 0 && originalDamage == 0 && (source.getWeaponItem() == null || !source.getWeaponItem().is(ItemTags.KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE))) return false; // Paper - revert to vanilla damage - players are not affected by damage that is 0 - skip damage if the vanilla damage is 0 and was not modified by plugins in the event.
++            if (this instanceof ServerPlayer && event.getDamage() == 0 && originalDamage == 0 && gg.hcfr.revival.combat.LegacyProjectiles.skipsZeroDamage(this, source, source.getWeaponItem() == null || !source.getWeaponItem().is(ItemTags.KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE))) return false; // Paper - revert to vanilla damage - players are not affected by damage that is 0 - skip damage if the vanilla damage is 0 and was not modified by plugins in the event. // Revival - Projectiles
+             // CraftBukkit end
+             this.lastHurt = gg.hcfr.revival.combat.LegacyDefence.lastHurt(source, damage, event); // Revival - Damage immunity
+             tookFullDamage = false;
+@@ -1572,7 +1572,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+             if (!this.actuallyHurt(level, source, (float)event.getFinalDamage(), event)) {
+                 return false;
+             }
+-            if (this instanceof ServerPlayer && event.getDamage() == 0 && originalDamage == 0 && (source.getWeaponItem() == null || !source.getWeaponItem().is(ItemTags.KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE))) return false; // Paper - revert to vanilla damage - players are not affected by damage that is 0 - skip damage if the vanilla damage is 0 and was not modified by plugins in the event.
++            if (this instanceof ServerPlayer && event.getDamage() == 0 && originalDamage == 0 && gg.hcfr.revival.combat.LegacyProjectiles.skipsZeroDamage(this, source, source.getWeaponItem() == null || !source.getWeaponItem().is(ItemTags.KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE))) return false; // Paper - revert to vanilla damage - players are not affected by damage that is 0 - skip damage if the vanilla damage is 0 and was not modified by plugins in the event. // Revival - Projectiles
+             this.lastHurt = gg.hcfr.revival.combat.LegacyDefence.lastHurt(source, damage, event); // Revival - Damage immunity
+             this.damageCooldownTime = this.invulnerableDuration; // CraftBukkit - restore use of maxNoDamageTicks
+             // this.actuallyHurt(level, source, damage);
+diff --git a/net/minecraft/world/entity/projectile/FishingHook.java b/net/minecraft/world/entity/projectile/FishingHook.java
+index c579065df36567377d7898508dc9bc494dbe01d2..159e9353cb6be14f367315e3b8c445bd4a2136f5 100644
+--- a/net/minecraft/world/entity/projectile/FishingHook.java
++++ b/net/minecraft/world/entity/projectile/FishingHook.java
+@@ -95,6 +95,7 @@ public class FishingHook extends Projectile {
+         // Paper end - Configurable fishing time ranges
+     }
+ 
++    public double revivalGravity = -1.0; // Revival - Projectiles: a legacy rod's gravity, or -1
+     public FishingHook(final EntityType<? extends FishingHook> type, final Level level) {
+         this(type, level, 0, 0);
+     }
+@@ -124,6 +125,7 @@ public class FishingHook extends Projectile {
+         this.setXRot((float)(Mth.atan2(newMovement.y, newMovement.horizontalDistance()) * (180.0F / (float)Math.PI)));
+         this.yRotO = this.getYRot();
+         this.xRotO = this.getXRot();
++        gg.hcfr.revival.combat.LegacyProjectiles.cast(this, player); // Revival - Projectiles
+     }
+ 
+     @Override
+@@ -254,7 +256,7 @@ public class FishingHook extends Projectile {
+             }
+ 
+             if (!fluidState.is(FluidTags.WATER) && !this.onGround() && this.hookedIn == null) {
+-                this.addDeltaMovement(0.0, -this.getDefaultGravity(), 0.0);
++                this.addDeltaMovement(0.0, this.revivalGravity >= 0.0 ? -this.revivalGravity : -this.getDefaultGravity(), 0.0); // Revival - Projectiles
+             }
+ 
+             this.move(MoverType.SELF, this.getDeltaMovement());
+@@ -298,7 +300,7 @@ public class FishingHook extends Projectile {
+     @Override
+     protected void onHitEntity(final EntityHitResult hitResult) {
+         super.onHitEntity(hitResult);
+-        if (!this.level().isClientSide()) {
++        if (!this.level().isClientSide() && gg.hcfr.revival.combat.LegacyProjectiles.rodHits(this, hitResult.getEntity())) { // Revival - Projectiles
+             this.setHookedEntity(hitResult.getEntity());
+         }
+     }
+@@ -510,10 +512,11 @@ public class FishingHook extends Projectile {
+                 }
+                 if (this.hookedIn != null) { // Paper - re-check to see if there is a hooked entity
+                 // CraftBukkit end
+-                this.pullEntity(this.hookedIn);
++                final int legacyReel = gg.hcfr.revival.combat.LegacyProjectiles.reel(this, this.hookedIn); // Revival - Projectiles
++                if (legacyReel < 0) this.pullEntity(this.hookedIn); // Revival - Projectiles
+                 CriteriaTriggers.FISHING_ROD_HOOKED.trigger((ServerPlayer)owner, rod, this, Collections.emptyList());
+-                this.level().broadcastEntityEvent(this, EntityEvent.FISHING_ROD_REEL_IN);
+-                dmg = this.hookedIn instanceof ItemEntity ? 3 : 5;
++                if (legacyReel < 0) this.level().broadcastEntityEvent(this, EntityEvent.FISHING_ROD_REEL_IN); // Revival - Projectiles: 1.7 never showed the pull
++                dmg = legacyReel >= 0 ? legacyReel : this.hookedIn instanceof ItemEntity ? 3 : 5; // Revival - Projectiles
+                 } // Paper - re-check to see if there is a hooked entity
+             } else if (this.nibble > 0) {
+                 LootParams params = new LootParams.Builder((ServerLevel)this.level())
+diff --git a/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java b/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java
+index 32456a98bf0b42e02d9b45b32a7dca13913a2db6..f8676bd5453ac372c81a7ecf2df2119c17f7a72b 100644
+--- a/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java
++++ b/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java
+@@ -532,6 +532,7 @@ public abstract class AbstractArrow extends Projectile {
+     }
+ 
+     protected void doKnockback(final LivingEntity mob, final DamageSource damageSource) {
++        if (gg.hcfr.revival.combat.LegacyProjectiles.punchIncluded(mob, damageSource)) return; // Revival - Projectiles: Punch is already in the knock
+         double knockback = this.firedFromWeapon != null && this.level() instanceof ServerLevel serverLevel
+             ? EnchantmentHelper.modifyKnockback(serverLevel, this.firedFromWeapon, mob, damageSource, 0.0F)
+             : 0.0F;

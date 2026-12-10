@@ -60,6 +60,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.IceBall;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -238,6 +239,8 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.after(3, "rod then sword in the window: full damage, no second knock (sword)", this::swordAfterRod);
         this.after(25, "snowball knocks away from the thrower", this::snowballHit);
         this.after(2, "snowball knocks away from the thrower (packet)", this::snowballPacket);
+        this.after(25, "one decision for a 0-damage snowball: zero-damage-hits when it is legacy, 26.x's item tag when not", this::snowballDecision);
+        this.after(25, "an ice ball knocks like a legacy snowball and keeps its damage", this::iceBallHit);
         this.after(25, "a hit on a player who jumped has its push scaled by jump-horizontal", this::jumperHit);
         this.after(25, "a player knocked off the ground is not a jumper", this::knockedUpHit);
         this.after(25, "sword-block items, packets and damage", this::swordBlock);
@@ -474,6 +477,43 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         // The tracker sends it at the end of the tick, after the victim's own physics tick, so check the direction only
         this.check(motions.size() == 1, "one velocity packet for the snowball knock, from the tracker (got " + motions.size() + ")");
         this.check(!motions.isEmpty() && motions.getFirst().z > 0.2 && Math.abs(motions.getFirst().x) < 0.05, "the velocity packet pushes away from the thrower: " + motions);
+    }
+
+    // 26.x lets a 0-damage snowball knock a player (item tag knocks_back_players_even_with_zero_damage). A legacy snowball
+    // ignores the tag: zero-damage-hits decides, and the engine supplies the one knock.
+    private void snowballDecision() {
+        final String projectiles = "world-settings.default.legacy-combat.projectiles.";
+        this.revivalYml(projectiles + "zero-damage-hits", false);
+        this.reset(Items.DIAMOND_SWORD, 20);
+        boolean landed = this.victim.hurtServer(this.level, this.level.damageSources().thrown(this.sideways(new Snowball(this.level, this.attacker, new ItemStack(Items.SNOWBALL))), this.attacker), 0.0F);
+        this.check(!landed && this.knockbacks == 0, "with zero-damage-hits off a legacy snowball is dropped, whatever 26.x's item tag says (knock events " + this.knockbacks + ")");
+        this.revivalYml(projectiles + "zero-damage-hits", true);
+
+        this.revivalYml(projectiles + "snowball.enabled", false);
+        this.reset(Items.DIAMOND_SWORD, 20);
+        landed = this.victim.hurtServer(this.level, this.level.damageSources().thrown(this.sideways(new Snowball(this.level, this.attacker, new ItemStack(Items.SNOWBALL))), this.attacker), 0.0F);
+        this.check(landed && this.knockbacks == 1, "with legacy snowballs off 26.x's item tag still lets a snowball knock a player, once (knock events " + this.knockbacks + ")");
+        this.check(this.victim.getDeltaMovement().x > 0.2 && Math.abs(this.victim.getDeltaMovement().z) < 0.05, "and along its flight, as 26.x does: " + this.victim.getDeltaMovement());
+        this.revivalYml(projectiles + "snowball.enabled", true);
+    }
+
+    private void iceBallHit() {
+        this.reset(Items.DIAMOND_SWORD, 20);
+        boolean landed = this.victim.hurtServer(this.level, this.level.damageSources().thrown(this.sideways(new IceBall(this.level, this.attacker, new ItemStack(Items.ICE_BALL))), this.attacker), 2.0F);
+        this.check(landed && this.knockbacks == 1 && this.victim.getHealth() == 18.0F, "an ice ball lands, knocks once and deals its 2 (health " + this.victim.getHealth() + ", knock events " + this.knockbacks + ")");
+        this.check(near(this.victim.getDeltaMovement(), 0.0, 0.3608, 0.4), "the ice ball knocks away from the thrower, like a legacy snowball: " + this.victim.getDeltaMovement());
+
+        this.revivalYml("world-settings.default.legacy-combat.projectiles.ice-ball.enabled", false);
+        this.reset(Items.DIAMOND_SWORD, 20);
+        landed = this.victim.hurtServer(this.level, this.level.damageSources().thrown(this.sideways(new IceBall(this.level, this.attacker, new ItemStack(Items.ICE_BALL))), this.attacker), 2.0F);
+        this.check(landed && this.victim.getDeltaMovement().x > 0.2 && Math.abs(this.victim.getDeltaMovement().z) < 0.05, "with ice-ball.enabled off it knocks along its flight, as 26.x does: " + this.victim.getDeltaMovement());
+        this.revivalYml("world-settings.default.legacy-combat.projectiles.ice-ball.enabled", true);
+    }
+
+    // Flying sideways past the victim: 1.7 knocks away from the thrower, 26.x along the flight
+    private <T extends net.minecraft.world.entity.projectile.Projectile> T sideways(final T projectile) {
+        projectile.setDeltaMovement(1.5, 0.0, 0.0);
+        return projectile;
     }
 
     private void swordBlock() {
