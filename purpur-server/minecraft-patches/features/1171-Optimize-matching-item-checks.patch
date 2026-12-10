@@ -7,7 +7,7 @@ License: GPL-3.0-only (https://www.gnu.org/licenses/gpl-3.0.html)
 Gale - https://galemc.org
 
 diff --git a/net/minecraft/world/item/ItemStack.java b/net/minecraft/world/item/ItemStack.java
-index f65999ee355d5ebd03e1010cdfe48226a78cfe55..52481ad5874063fc47bcb52f324bbd847578a1dd 100644
+index c5a27dd720f021e872f769376287ad681b0390ca..777da7240d79cfa811a50e0a246b58a88e878679 100644
 --- a/net/minecraft/world/item/ItemStack.java
 +++ b/net/minecraft/world/item/ItemStack.java
 @@ -879,11 +879,11 @@ public final class ItemStack implements DataComponentHolder, ItemInstance {
