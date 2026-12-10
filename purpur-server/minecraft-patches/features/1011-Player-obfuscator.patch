@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Thu, 5 Nov 2026 14:55:11 -0800
+Subject: [PATCH] Player obfuscator
+
+A sneaking or invisible player that another player could not see through
+blocks is not sent to that client at all (the tab list is untouched), so
+ESP and x-ray cheats have nothing to draw. Each such player tests its line
+of sight to every nearby viewer in its own tick and publishes who it is
+withheld from; the entity tracker reads that when pairing. The logic lives
+in gg.hcfr.revival.obfuscator; this patch only calls into it.
+
+diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
+index b984a98e9dec69cd7e80fdab67cc211e6b2c8e21..6069b42c8abf3c2ee12017f466905d8a724c5fa5 100644
+--- a/net/minecraft/server/level/ChunkMap.java
++++ b/net/minecraft/server/level/ChunkMap.java
+@@ -1422,6 +1422,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+                     visibleToPlayer = false;
+                 }
+                 // CraftBukkit end
++                if (visibleToPlayer && !gg.hcfr.revival.obfuscator.PlayerObfuscator.canSee(player, this.entity)) visibleToPlayer = false; // Revival - Player obfuscator
+                 if (visibleToPlayer) {
+                     if (this.seenBy.add(player.connection)) {
+                         // Paper start - entity tracking events
+diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
+index f233f62b020bc96175d185dd38e44460856a489a..ea045f810024082948df98ef2a159faf7c0b2c9d 100644
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -222,6 +222,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+     public net.minecraft.world.entity.@org.jspecify.annotations.Nullable Entity revivalBaseKnockTarget; // Revival - Damage immunity
+     public final gg.hcfr.revival.combat.LegacyHitRegistration revivalHitRegistration = new gg.hcfr.revival.combat.LegacyHitRegistration(); // Revival - Hit registration
+     public @org.jspecify.annotations.Nullable String revivalKnockbackProfile; // Revival - Live profiles
++    public final gg.hcfr.revival.obfuscator.ObfuscatorState revivalObfuscator = new gg.hcfr.revival.obfuscator.ObfuscatorState(); // Revival - Player obfuscator
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_XZ = 32;
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_Y = 10;
+     private static final int FLY_STAT_RECORDING_SPEED = 25;
+@@ -787,6 +788,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+     public void tick() {
+         this.revivalMotionShadow.tick(this); // Revival - Consistent knockback
+         this.revivalHitRegistration.tick(this); // Revival - Hit registration
++        gg.hcfr.revival.obfuscator.PlayerObfuscator.tick(this); // Revival - Player obfuscator
+         // CraftBukkit start
+         if (this.joining) {
+             this.joining = false;

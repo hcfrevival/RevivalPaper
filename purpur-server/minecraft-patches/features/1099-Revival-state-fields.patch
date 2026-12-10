@@ -9,7 +9,7 @@ so the fork compiles before the combat and masking hooks are ported
 back; delete this patch when it is empty.
 
 diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
-index b984a98e9dec69cd7e80fdab67cc211e6b2c8e21..1c69acae0f6b6be77490720c9801cdbd532e9936 100644
+index 6069b42c8abf3c2ee12017f466905d8a724c5fa5..84f0b82b1a8cbe810cf860a9221aa1dd2f25419d 100644
 --- a/net/minecraft/server/level/ChunkMap.java
 +++ b/net/minecraft/server/level/ChunkMap.java
 @@ -138,6 +138,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
@@ -20,18 +20,6 @@ index b984a98e9dec69cd7e80fdab67cc211e6b2c8e21..1c69acae0f6b6be77490720c9801cdbd
      public final WorldGenContext worldGenContext; // Paper - public
  
      // CraftBukkit start - recursion-safe executor for Chunk loadCallback() and unloadCallback()
-diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index f233f62b020bc96175d185dd38e44460856a489a..5a1165f443e8cd1cbf2f8274844731d2b94962bc 100644
---- a/net/minecraft/server/level/ServerPlayer.java
-+++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -222,6 +222,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
-     public net.minecraft.world.entity.@org.jspecify.annotations.Nullable Entity revivalBaseKnockTarget; // Revival - Damage immunity
-     public final gg.hcfr.revival.combat.LegacyHitRegistration revivalHitRegistration = new gg.hcfr.revival.combat.LegacyHitRegistration(); // Revival - Hit registration
-     public @org.jspecify.annotations.Nullable String revivalKnockbackProfile; // Revival - Live profiles
-+    public final gg.hcfr.revival.obfuscator.ObfuscatorState revivalObfuscator = new gg.hcfr.revival.obfuscator.ObfuscatorState(); // Revival - Player obfuscator
-     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_XZ = 32;
-     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_Y = 10;
-     private static final int FLY_STAT_RECORDING_SPEED = 25;
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
 index d4bbf2ba972dac2ae86ac14b17d97e8c1df8f097..b95f1181e961205d60671444653e1ec61fb2fc70 100644
 --- a/net/minecraft/world/entity/Entity.java

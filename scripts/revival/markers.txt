@@ -14,7 +14,6 @@ paper-server/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java | || brandI
 
 # Patch 1099: state fields (temporary). The Java under gg.hcfr.revival reads these fields, so they are declared
 # before their hooks exist. Each keeps its mechanic's name; when that patch lands (#3) it takes its field with it.
-purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | public final gg.hcfr.revival.obfuscator.ObfuscatorState revivalObfuscator = new gg.hcfr.revival.obfuscator.ObfuscatorState(); // Revival - Player obfuscator
 purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | public gg.hcfr.revival.obfuscator.@org.jspecify.annotations.Nullable GatedEntity revivalGate; // Revival - Gated entities
 purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | public final java.util.List<Entity> revivalGated = new java.util.ArrayList<>(); // Revival - Gated entities
 
@@ -69,8 +68,9 @@ purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | 
 purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | if (gg.hcfr.revival.combat.DamageWindows.enabled(this)) return true; // Revival - Damage windows
 purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | // Revival start - Damage windows
 purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | && gg.hcfr.revival.combat.DamageWindows.sendsVelocity(this, source)) {
-#purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | gg.hcfr.revival.obfuscator.PlayerObfuscator.tick(this); // Revival - Player obfuscator
-#paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java | && gg.hcfr.revival.obfuscator.PlayerObfuscator.canSee(this.getHandle(), ((CraftEntity) entity).getHandle()); // Revival - Player obfuscator
+purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | public final gg.hcfr.revival.obfuscator.ObfuscatorState revivalObfuscator = new gg.hcfr.revival.obfuscator.ObfuscatorState(); // Revival - Player obfuscator
+purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | gg.hcfr.revival.obfuscator.PlayerObfuscator.tick(this); // Revival - Player obfuscator
+purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | if (visibleToPlayer && !gg.hcfr.revival.obfuscator.PlayerObfuscator.canSee(player, this.entity)) visibleToPlayer = false; // Revival - Player obfuscator
 purpur-server/src/minecraft/java/net/minecraft/server/network/ServerGamePacketListenerImpl.java | this.player.revivalMotionShadow.leftGround(this.player, yDist); // Revival - Jump knockback
 #purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | if (!gg.hcfr.revival.obfuscator.EquipmentUpdates.sameToOthers(this, this.lastEquipmentItems.get(slot), newItemToStore)) itemsToSend.add(Pair.of(slot, newItemToStore)); // Revival - Quiet equipment updates
 #purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | ((ServerLevel)this.level()).getChunkSource().sendToTrackingPlayers(this, new ClientboundSetEquipmentPacket(this.getId(), itemsToSend, true)); // Paper - data sanitization // Revival - Quiet equipment updates
