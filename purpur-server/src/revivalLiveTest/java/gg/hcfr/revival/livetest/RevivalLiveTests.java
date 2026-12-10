@@ -2244,14 +2244,17 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         final Location centre = this.perfCentre.getBlock().getLocation();
         world.setTime(6000L); // noon
         world.setStorm(false);
-        // A trial spawner needs the rule. Nothing spawns by itself at noon on lit stone
+        // A trial spawner needs the rule. Slimes spawn in a flat world's slime chunks whatever the light, so no monster may
         this.level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SPAWN_MOBS, true, this.level);
+        world.setSpawnLimit(org.bukkit.entity.SpawnCategory.MONSTER, 0);
         this.worldTick = net.minecraft.server.MinecraftServer.currentTick;
         this.worldPlayTime = this.attacker.getStats().getValue(net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME));
 
+        // Nothing left from the earlier checks may wander into the fixtures below: a slime that hops into the cow on the
+        // piston knocks it off
+        world.getEntitiesByClass(org.bukkit.entity.Mob.class).forEach(org.bukkit.entity.Entity::remove);
         // Brains: a villager with no job takes the one a free workstation offers. It is the only villager: one with a
         // site in mind hands it to any other that can walk there, and then who gets the job is chance
-        world.getEntitiesByClass(org.bukkit.entity.Villager.class).forEach(org.bukkit.entity.Entity::remove);
         final Location home = centre.clone().add(14.5, 0.0, -13.5);
         home.getBlock().getRelative(org.bukkit.block.BlockFace.EAST).setType(org.bukkit.Material.LECTERN);
         // Walled in, so that it sees no zombie: one that does runs, and then takes whichever job site is nearest to
