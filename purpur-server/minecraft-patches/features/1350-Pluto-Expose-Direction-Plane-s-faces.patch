@@ -87,7 +87,7 @@ index 29fb6396cd0338730a7f8aff0b1bc848b0bea1e9..61e09f4c98ce5bf9008bcf45b9e0deb6
                                  if (level.getBlockState(relativePos).getCollisionShape(level, relativePos).getFaceShape(Direction.UP).isEmpty()
                                      && FrogspawnBlock.supportsFrogSpawn(level, relativePos)) {
 diff --git a/net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.java b/net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.java
-index feb881e8df506f8933100656ee1331ca5e46d39f..b887e0518e72ce33396fd42dcb43379d2be8acb6 100644
+index b8681f91f1758166ed2eb2ec0d88b52fe84bc19b..ef29c3ccd92a0cda07f85c86fcad4f3fbf7fce92 100644
 --- a/net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.java
 +++ b/net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.java
 @@ -58,7 +58,7 @@ public abstract class AbstractThrownPotion extends ThrowableItemProjectile {

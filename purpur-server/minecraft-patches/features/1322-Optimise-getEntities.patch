@@ -85,7 +85,7 @@ index c28ad4713655f743e06d04c2c23763a5b61303bb..b893c0501d9c6d6d835204cf63f59148
                      }
  
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 0cf44effc473c680fdf36899401c0247d2808c91..7bc192e499af88db5a029c8c59f1a2a312c9fa5f 100644
+index 11d9ddb2df3c976706ca0cdd8332ecd06eb5e704..3c7e0dffeaf20f3d9515797b186156d6e98ae13e 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -2332,7 +2332,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin

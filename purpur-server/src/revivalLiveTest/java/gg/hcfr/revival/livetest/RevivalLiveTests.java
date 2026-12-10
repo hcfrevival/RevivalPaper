@@ -1974,6 +1974,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         final List<ClientboundSoundPacket> eating = this.sounds(connection, SoundEvents.GENERIC_EAT.value());
         this.check(eating.size() == 4 && eating.stream().allMatch(this::atVictim), who + " gets 4 eating sounds at the victim (" + this.describe(eating) + ")");
         this.check(this.levelEvents(connection) == 1 && this.sounds(connection, SoundEvents.SPLASH_POTION_BREAK).isEmpty(), who + " gets the splash level event");
+        this.check(this.breakEvents(connection) == 1, who + " gets the glass break as 26.x's own level event (" + this.breakEvents(connection) + ")");
         this.check(this.takes(connection) == 1, who + " sees the pickup animation");
     }
 
@@ -1987,7 +1988,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.check(totem.size() == 1 && eating.stream().allMatch(sound -> sound.getX() == totem.getFirst().getX() && sound.getY() == totem.getFirst().getY() && sound.getZ() == totem.getFirst().getZ()),
             who + " hears every blurred sound from the same point");
         final List<ClientboundSoundPacket> breaks = this.sounds(connection, SoundEvents.SPLASH_POTION_BREAK);
-        this.check(this.levelEvents(connection) == 0, who + " gets no splash level event");
+        this.check(this.levelEvents(connection) == 0 && this.breakEvents(connection) == 0, who + " gets no splash level event");
         this.check(breaks.size() == 1 && this.blurredSplash(breaks.getFirst()), who + " hears the glass break from a blurred point, not from the splash point (" + this.describe(breaks) + ")");
         this.check(this.takes(connection) == 0, who + " sees no pickup animation");
     }
@@ -2007,10 +2008,18 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     }
 
     private int levelEvents(final RecordingConnection connection) {
+        return this.levelEvents(connection, LevelEvent.PARTICLES_INSTANT_POTION_SPLASH, LevelEvent.PARTICLES_SPELL_POTION_SPLASH);
+    }
+
+    /** 26.x sends a splash's glass break as a level event of its own. */
+    private int breakEvents(final RecordingConnection connection) {
+        return this.levelEvents(connection, LevelEvent.SOUND_INSTANT_POTION_SPLASH, LevelEvent.SOUND_SPELL_POTION_SPLASH);
+    }
+
+    private int levelEvents(final RecordingConnection connection, final int instant, final int spell) {
         int count = 0;
         for (final Packet<?> packet : connection.sent) {
-            if (packet instanceof final ClientboundLevelEventPacket event
-                && (event.getType() == LevelEvent.PARTICLES_INSTANT_POTION_SPLASH || event.getType() == LevelEvent.PARTICLES_SPELL_POTION_SPLASH)) {
+            if (packet instanceof final ClientboundLevelEventPacket event && (event.getType() == instant || event.getType() == spell)) {
                 count++;
             }
         }
