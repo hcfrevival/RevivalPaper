@@ -168,6 +168,11 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         }
     }
 
+    @EventHandler
+    public void onShootBow(final org.bukkit.event.entity.EntityShootBowEvent event) {
+        event.setCancelled(this.cancelShots);
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onLaunch(final ProjectileLaunchEvent event) {
         if (this.gatedPotion != null && event.getEntity().getEntityId() == this.gatedPotion.getId()) {
@@ -2009,6 +2014,8 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     private org.bukkit.block.Block perfFurnace;
     private final List<org.bukkit.entity.Entity> perfPiglins = new java.util.ArrayList<>();
     private org.bukkit.entity.Entity perfFarCow;
+    private org.bukkit.entity.Entity perfStand;
+    private boolean cancelShots;
 
     private void perfSuite() {
         final boolean expectOn = Boolean.getBoolean(PERF_ON_PROPERTY);
@@ -2083,6 +2090,25 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             }
             // Past every activation range (32 blocks at most), inside the simulation distance
             this.perfFarCow = world.spawnEntity(this.perfCentre.clone().add(0.0, 0.0, 60.0), org.bukkit.entity.EntityType.COW);
+
+            // Fixes ported from Leaf. A bow shot a plugin cancels (a safe zone) keeps its arrow
+            final ItemStack bow = new ItemStack(Items.BOW);
+            this.attacker.setItemInHand(InteractionHand.MAIN_HAND, bow);
+            this.attacker.getInventory().setItem(9, new ItemStack(Items.ARROW, 8));
+            this.cancelShots = true;
+            bow.releaseUsing(this.level, this.attacker, 0);
+            final int afterCancelled = this.attacker.getInventory().getItem(9).getCount();
+            this.cancelShots = false;
+            bow.releaseUsing(this.level, this.attacker, 0);
+            this.check(afterCancelled == 8 && this.attacker.getInventory().getItem(9).getCount() == 7, "a cancelled bow shot keeps its arrow (" + afterCancelled + " of 8 left), the next shot uses one");
+            this.attacker.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            // A health change used to resend the player's attributes, which stops the client sprinting
+            final long attributePackets = this.attackerConnection.sent.stream().filter(net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket.class::isInstance).count();
+            this.attacker.setHealth(15.0F);
+            this.check(this.attacker.getHealth() == 15.0F
+                && this.attackerConnection.sent.stream().filter(net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket.class::isInstance).count() == attributePackets,
+                "a health change sends the player no attribute update");
+            this.attacker.setHealth(20.0F);
         });
         this.after(PERF_TICKS, "mobs spawn, path and despawn", () -> {
             // The crowd around the player kills some of them (entity cramming), which is vanilla; despawning one would not be
@@ -2115,6 +2141,34 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.check(farCow.isAlive() && now - farCow.activatedTick > 100, "a cow 60 blocks from the player, past every activation range, is not active");
             // dab: every distance² / 2^8 ticks past 12 blocks, so 3 at 30 blocks; every tick with it off
             this.check(nearPiglin.activatedPriority == 1 && (farPiglin.activatedPriority > 1) == expectOn, "the piglin 30 blocks away thinks every " + farPiglin.activatedPriority + " ticks, the one 6 blocks away every tick");
+            // Tab ping goes to each player in its own tick of every 600, not to everyone in the same one
+            final long pings = this.attackerConnection.sent.stream()
+                .filter(packet -> packet instanceof final net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket info
+                    && info.actions().equals(java.util.EnumSet.of(net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LATENCY)))
+                .count();
+            this.check(pings == 1 || pings == 2, "the player got " + pings + " tab ping update in " + (80 + PERF_TICKS) + " ticks");
+            // 26.4 does this itself, so Leaf's fix for it is not ported; this keeps it true
+            final net.minecraft.world.damagesource.CombatTracker tracker = ((net.minecraft.world.entity.LivingEntity) farPiglin).getCombatTracker();
+            tracker.recordDamage(this.level.damageSources().playerAttack(this.attacker), 1.0F);
+            final boolean fought = tracker.inCombat;
+            farPiglin.remove(net.minecraft.world.entity.Entity.RemovalReason.CHANGED_DIMENSION);
+            this.check(fought && !tracker.inCombat && !tracker.takingDamage, "a mob in combat leaves it when it changes world");
+        });
+        // A despawn time counts the ticks an entity was loaded but not ticked (production sets one for ender pearls).
+        // Freezing the tick rate stops entities ticking while the server's tick counter runs on
+        this.after(1, "freeze ticking with a despawn time set", () -> {
+            this.level.paperConfig().entities.spawning.despawnTime.put(net.minecraft.world.entity.EntityTypes.ARMOR_STAND,
+                new io.papermc.paper.configuration.type.number.IntOr.Disabled(java.util.OptionalInt.of(100)));
+            this.perfStand = world.spawnEntity(this.perfCentre.clone().add(0.0, 0.0, -10.0), org.bukkit.entity.EntityType.ARMOR_STAND);
+            this.server.tickRateManager().setFrozen(true);
+        });
+        this.after(150, "unfreeze", () -> {
+            this.check(this.perfStand.isValid(), "an armour stand with a despawn time of 100 ticks is still there after 150 frozen ticks");
+            this.server.tickRateManager().setFrozen(false);
+        });
+        this.after(5, "despawn time counts unticked time", () -> {
+            this.check(((org.bukkit.craftbukkit.entity.CraftEntity) this.perfStand).getHandle().getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.DISCARDED,
+                "it despawned once it was ticked again");
         });
         this.next();
     }

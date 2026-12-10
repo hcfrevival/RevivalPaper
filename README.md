@@ -329,7 +329,17 @@ and says so when the file no longer matches what is running, and `/revival statu
 Some of the ported code has no switch, as on Leaf. Most of it is faster lookups that give the same result as
 Purpur's; the few that change a detail (when lightning strikes, when villagers check for a golem) are flagged in the list.
 [`docs/revival/leaf-ports.md`](docs/revival/leaf-ports.md) lists every Leaf patch, which ones are ported and why the
-rest are not. Two things they add outside `revival.yml`:
+rest are not.
+
+Four fixes come with them, also without a switch:
+
+- A bow or crossbow shot that a plugin cancels keeps its arrow.
+- A health change no longer resends the player's attributes, which stopped the client sprinting.
+- Paper's `entities.spawning.despawn-time` counts the ticks an entity was loaded but not ticked, so an ender pearl
+  parked in a chunk that doesn't tick still times out.
+- Tab ping updates go to each player in its own tick of every 600, instead of to everyone in the same tick.
+
+And two things outside `revival.yml`:
 
 - Paper's world config gains `entities.spawning.spawning-throttle` (a Paper pull request Leaf carries), off by
   default. Chunks remember their failed spawn attempts for it, in an extra tag older servers ignore.

@@ -24,6 +24,10 @@ RevivalPaper did with it (issue #2). `scripts/revival/patches.py leaf-port <grou
 | `gen` | Startup and world generation |
 | `1d` | Async pathfinding |
 
+One fix production ran is not in this list. Leaf 26.2 reset the combat tracker when an entity was removed (MC-298464);
+Leaf 26.3 dropped the patch because Minecraft now does it, and 26.4's `LivingEntity.remove` does. The performance
+smoke test checks that a mob in combat leaves it when it changes world.
+
 ## Minecraft patches
 
 | Leaf | Patch | Group | Notes |
@@ -85,7 +89,7 @@ RevivalPaper did with it (issue #2). `scripts/revival/patches.py leaf-port <grou
 | 0055 | Hide-flames-on-entities-with-fire-resistance | - | Gameplay or admin feature, not performance |
 | 0056 | Skip-cloning-advancement-criteria | player |  |
 | 0057 | Reduce-block-destruction-packet-allocations | player |  |
-| 0058 | Spread-out-sending-all-player-info | fix | Tab ping updates go out a few players per tick |
+| 0058 | Spread-out-sending-all-player-info | fix | Tab ping updates go out a few players per tick. Widens `PlayerList.SEND_PLAYER_INFO_INTERVAL` |
 | 0059 | Skip-PlayerCommandSendEvent-if-there-are-no-listener | player |  |
 | 0060 | Send-multiple-keep-alive-packets | - | Gameplay or admin feature, not performance |
 | 0061 | Make-slow-login-timeout-configurable | - | Gameplay or admin feature, not performance |
@@ -203,7 +207,7 @@ RevivalPaper did with it (issue #2). `scripts/revival/patches.py leaf-port <grou
 | 0173 | Spawner-Configurations | - | Gameplay or admin feature, not performance |
 | 0174 | SparklyPaper-Parallel-world-ticking | - | Parallel world ticking, pinned off in production |
 | 0175 | SparklyPaper-Track-each-world-MSPT | - | Leaf feature that was off in production |
-| 0176 | Paper-PR-Fix-cancelled-Projectile-Events-still-consu | fix | A cancelled bow or crossbow shot keeps its arrow |
+| 0176 | Paper-PR-Fix-cancelled-Projectile-Events-still-consu | fix | A cancelled bow or crossbow shot keeps its arrow. Widens `CrossbowItem.getShotPitch` |
 | 0177 | Optimize-SetLookAndInteract-and-NearestVisibleLiving | world |  |
 | 0178 | rewrite-InsideBrownianWalk | world |  |
 | 0179 | Use-BFS-on-getSlopeDistance | world |  |
@@ -284,7 +288,7 @@ RevivalPaper did with it (issue #2). `scripts/revival/patches.py leaf-port <grou
 | 0254 | optimize-canHoldAnyFluid | world |  |
 | 0255 | Multithreaded-Tracker | - | Leaf's async entity tracker, pinned off in production: knockback packets must stay on the main thread |
 | 0256 | optimize-collidedAlongVector | player |  |
-| 0257 | Rewrite-entity-despawn-time | fix | Despawn timers count time the entity was not ticked |
+| 0257 | Rewrite-entity-despawn-time | fix | Paper's `despawn-time` counts ticks an entity was loaded but not ticked. Leaf 26.3 put the whole patch behind its experimental `proactive-weak-loading-despawn` (off by default); on Leaf 26.2, which production ran, only the sweep of weak-loaded entities was optional. Ported as 26.2 had it: the counting is always on and the sweep is left out |
 | 0258 | Cache-world-border | player |  |
 | 0259 | Optimize-PatchedDataComponentMap-equals | player |  |
 | 0260 | optimize-movement-vector-normalization | player |  |
