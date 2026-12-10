@@ -2086,6 +2086,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
                 piglin.setAI(false);
                 piglin.setImmuneToZombification(true);
                 piglin.setRemoveWhenFarAway(false);
+                piglin.getEquipment().setHelmet(null); // one in ten spawns wearing the golden helmet the player-path check puts on
                 this.perfPiglins.add(piglin);
             }
             // Past every activation range (32 blocks at most), inside the simulation distance
