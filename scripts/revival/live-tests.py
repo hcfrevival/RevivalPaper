@@ -40,7 +40,8 @@ def free_port() -> int:
         return probe.getsockname()[1]
 
 
-def run(server_jar: pathlib.Path, plugin: pathlib.Path, suite: str = "combat", perf_on: bool = False) -> bool:
+def run(server_jar: pathlib.Path, plugin: pathlib.Path, suite: str = "combat", perf_on: bool = False,
+        keep_going: bool = False) -> bool:
     server = pathlib.Path(tempfile.mkdtemp(prefix="revival-live-"))
     for shared in ("cache", "libraries", "versions"):
         (CACHE / shared).mkdir(parents=True, exist_ok=True)
@@ -70,6 +71,7 @@ def run(server_jar: pathlib.Path, plugin: pathlib.Path, suite: str = "combat", p
             subprocess.run(
                 ["java", f"-Drevival.livetest.nonce={nonce}", f"-Drevival.livetest.suite={suite}",
                  f"-Drevival.livetest.perf-on={str(perf_on).lower()}", *(PERF_ON_FLAGS if perf_on else []),
+                 f"-Drevival.livetest.keep-going={str(keep_going).lower()}",
                  "-Dpaper.disableMigrationDelay=true",
                  "-Dterminal.jline=false", "-Dterminal.ansi=false", "-Xms512M", "-Xmx2G",
                  "-jar", str(server_jar), "--nogui"],
@@ -85,13 +87,18 @@ def run(server_jar: pathlib.Path, plugin: pathlib.Path, suite: str = "combat", p
     for line in output.splitlines():
         if f"REVIVAL_LIVE_PASS {nonce}" in line:
             print(f"PASS {line.split(nonce, 1)[1].strip()}")
+    if keep_going:
+        missed = [line.split(nonce, 1)[1].strip() for line in output.splitlines() if f"REVIVAL_LIVE_MISS {nonce}" in line]
+        print("\n".join(f"MISS {miss}" for miss in missed))
+        print(f"{output.count(f'REVIVAL_LIVE_PASS {nonce}')} passed, {len(missed)} missed")
     failed = f"REVIVAL_LIVE_FAIL {nonce}" in output
     done = f"REVIVAL_LIVE_DONE {nonce}" in output
     if suite == "perf" and " ERROR]" in output:
         print("The server logged an error")
         failed = True
     if failed or not done:
-        print(output[-15000:])
+        if not keep_going:
+            print(output[-15000:])
         print(f"FAILED. Log: {log}")
         return False
     shutil.rmtree(server)  # a passing run's world is no use to anyone, and a hundred of them fill a disk
@@ -102,7 +109,10 @@ def run(server_jar: pathlib.Path, plugin: pathlib.Path, suite: str = "combat", p
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--suite", choices=("combat", "perf"), default="combat")
-    suite = parser.parse_args().suite
+    parser.add_argument("--keep-going", action="store_true",
+                        help="count failed checks and run the rest, instead of stopping at the first")
+    args = parser.parse_args()
+    suite = args.suite
     jars = sorted(LIBS.glob("purpur-paperclip-*.jar"))
     plugin = LIBS / "revival-live-tests.jar"
     if not jars or not plugin.is_file():
@@ -110,7 +120,7 @@ def main() -> int:
         return 1
     if suite == "perf":
         return 0 if run(jars[-1], plugin, suite) and run(jars[-1], plugin, suite, perf_on=True) else 1
-    return 0 if run(jars[-1], plugin) else 1
+    return 0 if run(jars[-1], plugin, keep_going=args.keep_going) else 1
 
 
 if __name__ == "__main__":
