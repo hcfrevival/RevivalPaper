@@ -1,0 +1,332 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: froobynooby <froobynooby@froobworld.com>
+Date: Wed, 17 Jul 2024 18:46:11 +0930
+Subject: [PATCH] Paper PR: Throttle failed spawn attempts
+
+Original license: GPL-3.0-only
+Original project: https://github.com/PaperMC/Paper
+Paper pull request: https://github.com/PaperMC/Paper/pull/11099
+
+For example config in paper-world-defaults.yml
+```
+    spawning-throttle:
+      failed-attempts-threshold: 1200
+      throttled-ticks-per-spawn:
+        ambient: 10 # default value in bukkit.yml tickers-per * 10
+        axolotls: 10
+        creature: 4000
+        monster: 10
+        underground_water_creature: 10
+        water_ambient: 10
+        water_creature: 10
+```
+
+This patch adds the option to use longer ticks-per-spawn for a given
+mob type in chunks where spawn attempts are consecutively failing.
+
+This behaviour is particularly useful on servers where players build
+mob farms. Mob farm designs often require making surrounding chunks
+spawnproof, which causes the server to waste CPU cycles trying to spawn mobs in
+vain. Throttling spawn attempts in suspected spawnproof chunks improves
+performance without noticeably advantaging or disadvantaging the mob farm.
+
+diff --git a/net/minecraft/world/level/NaturalSpawner.java b/net/minecraft/world/level/NaturalSpawner.java
+index ba4e94d312332ec828207e5114434b942701b7fa..14c78ee917cacfc7188c5b753f6b16b854d7f633 100644
+--- a/net/minecraft/world/level/NaturalSpawner.java
++++ b/net/minecraft/world/level/NaturalSpawner.java
+@@ -223,10 +223,21 @@ public final class NaturalSpawner {
+                 // Copied from getFilteredSpawningCategories
+                 int limit = mobCategory.getMaxInstancesPerChunk();
+                 org.bukkit.entity.SpawnCategory spawnCategory = org.bukkit.craftbukkit.util.CraftSpawnCategory.toBukkit(mobCategory);
++                // Paper PR start - throttle failed spawn attempts
++                boolean spawnThisTick = true;
++                long ticksPerSpawn = level.ticksPerSpawnCategory.getLong(spawnCategory);
++                long ticksPerSpawnTmp = ticksPerSpawn;
++                io.papermc.paper.configuration.WorldConfiguration.Entities.Spawning.SpawningThrottle spawningThrottle = level.paperConfig().entities.spawning.spawningThrottle;
++                if (spawningThrottle.failedAttemptsThreshold.test(threshold -> chunk.failedSpawnAttempts[mobCategory.ordinal()] > threshold)) {
++                    ticksPerSpawn = Math.max(ticksPerSpawn, spawningThrottle.throttledTicksPerSpawn.getOrDefault(mobCategory, -1));
++                }
++                // Paper PR end - throttle failed spawn attempts
+                 if (org.bukkit.craftbukkit.util.CraftSpawnCategory.isValidForLimits(spawnCategory)) {
++                    spawnThisTick = ticksPerSpawnTmp != 0 && level.getGameTime() % ticksPerSpawn == 0; // Paper PR - throttle failed spawn attempts
+                     limit = level.getWorld().getSpawnLimit(spawnCategory);
+                 }
+ 
++                if (!spawningThrottle.failedAttemptsThreshold.enabled() || spawnThisTick) { // Paper PR - throttle failed spawn attempts
+                 // Apply per-player limit
+                 int minDiff = Integer.MAX_VALUE;
+                 final ca.spottedleaf.moonrise.common.list.ReferenceList<net.minecraft.server.level.ServerPlayer> inRange =
+@@ -240,12 +251,20 @@ public final class NaturalSpawner {
+ 
+                 maxSpawns = (minDiff == Integer.MAX_VALUE) ? 0 : minDiff;
+                 canSpawn = maxSpawns > 0;
++                } else { canSpawn = false; } // Paper PR - throttle failed spawn attempts
+             } else {
+                 canSpawn = state.canSpawnForCategoryLocal(mobCategory, chunk.getPos());
+             }
+             if (canSpawn) {
+-                spawnCategoryForChunk(mobCategory, level, chunk, state::canSpawn, state::afterSpawn,
+-                    maxSpawns, level.paperConfig().entities.spawning.perPlayerMobSpawns ? level.getChunkSource().chunkMap::updatePlayerMobTypeMap : null);
++                // Paper PR start - throttle failed spawn attempts
++                int spawnCount = spawnCategoryForChunk(mobCategory, level, chunk, state::canSpawn, state::afterSpawn,
++                    maxSpawns, level.paperConfig().entities.spawning.perPlayerMobSpawns ? level.getChunkSource().chunkMap::updatePlayerMobTypeMap : null, false);
++                if (spawnCount == 0) {
++                    chunk.failedSpawnAttempts[mobCategory.ordinal()]++;
++                } else {
++                    chunk.failedSpawnAttempts[mobCategory.ordinal()] = 0;
++                }
++                // Paper end PR - throttle failed spawn attempts
+                 // Paper end - Optional per player mob spawns
+             }
+         }
+@@ -282,11 +301,27 @@ public final class NaturalSpawner {
+         final int maxSpawns,
+         final Consumer<Entity> trackEntity
+     ) {
++        // Paper PR start - throttle failed spawn attempts
++        spawnCategoryForChunk(mobCategory, level, chunk, extraTest, spawnCallback, maxSpawns, trackEntity, false);
++    }
++    public static int spawnCategoryForChunk(
++        final MobCategory mobCategory,
++        final ServerLevel level,
++        final LevelChunk chunk,
++        final NaturalSpawner.SpawnPredicate extraTest,
++        final NaturalSpawner.AfterSpawnCallback spawnCallback,
++        final int maxSpawns,
++        final Consumer<Entity> trackEntity,
++        final boolean nothing
++    ) {
++        // Paper PR end - throttle failed spawn attempts
+         // Paper end - Optional per player mob spawns
+         BlockPos start = getRandomPosWithin(level, chunk);
+         if (start.getY() >= level.getMinY() + 1) {
+-            spawnCategoryForPosition(mobCategory, level, chunk, start, extraTest, spawnCallback, maxSpawns, trackEntity); // Paper - Optional per player mob spawns
++            return spawnCategoryForPosition(mobCategory, level, chunk, start, extraTest, spawnCallback, maxSpawns, trackEntity, false); // Paper - Optional per player mob spawns // Paper PR - throttle failed spawn attempts
+         }
++
++        return 0; // Paper PR - throttle failed spawn attempts
+     }
+ 
+     @VisibleForDebug
+@@ -314,15 +349,31 @@ public final class NaturalSpawner {
+         final NaturalSpawner.AfterSpawnCallback spawnCallback,
+         final int maxSpawns,
+         final @Nullable Consumer<Entity> trackEntity
++        // Paper PR start - throttle failed spawn attempts
++    ) {
++        spawnCategoryForPosition(mobCategory, level, chunk, start, extraTest, spawnCallback, maxSpawns, trackEntity, false);
++    }
++    public static int spawnCategoryForPosition(
++        final MobCategory mobCategory,
++        final ServerLevel level,
++        final ChunkAccess chunk,
++        final BlockPos start,
++        final NaturalSpawner.SpawnPredicate extraTest,
++        final NaturalSpawner.AfterSpawnCallback spawnCallback,
++        final int maxSpawns,
++        final @Nullable Consumer<Entity> trackEntity,
++        final boolean nothing
++        // Paper PR end - throttle failed spawn attempts
+     ) {
+         // Paper end - Optional per player mob spawns
+         StructureManager structureManager = level.structureManager();
+         ChunkGenerator generator = level.getChunkSource().getGenerator();
+         int yStart = start.getY();
++        int clusterSize = 0; // Paper PR - throttle failed spawn attempts
+         BlockState state = level.getBlockStateIfLoadedAndInBounds(start); // Paper - don't load chunks for mob spawn
+         if (state != null && !state.isRedstoneConductor(chunk, start)) { // Paper - don't load chunks for mob spawn
+             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+-            int clusterSize = 0;
++            //int clusterSize = 0; // Paper PR - throttle failed spawn attempts - move up
+ 
+             for (int groupCount = 0; groupCount < 3; groupCount++) {
+                 int x = start.getX();
+@@ -363,14 +414,14 @@ public final class NaturalSpawner {
+                             }
+                             // Paper end - per player mob count backoff
+                             if (doSpawning == PreSpawnStatus.ABORT) {
+-                                return;
++                                return clusterSize; // Paper PR - throttle failed spawn attempts
+                             }
+                             if (doSpawning == PreSpawnStatus.SUCCESS
+                             // Paper end - PreCreatureSpawnEvent
+                                 && extraTest.test(currentSpawnData.type(), level, pos, chunk)) {
+                                 Mob mob = getMobForSpawn(level, currentSpawnData.type());
+                                 if (mob == null) {
+-                                    return;
++                                    return clusterSize; // Paper PR - throttle failed spawn attempts
+                                 }
+ 
+                                 mob.snapTo(xx, yStart, zz, level.random.nextFloat() * 360.0F, 0.0F);
+@@ -393,7 +444,7 @@ public final class NaturalSpawner {
+                                     }
+                                     // CraftBukkit end
+                                     if (clusterSize >= maxSpawns || clusterSize >= mob.getMaxSpawnClusterSize()) { // Paper - Optional per player mob spawns
+-                                        return;
++                                        return clusterSize; // Paper PR - throttle failed spawn attempts
+                                     }
+ 
+                                     if (mob.isMaxGroupSizeReached(groupSize)) {
+@@ -406,6 +457,7 @@ public final class NaturalSpawner {
+                 }
+             }
+         }
++        return clusterSize; // Paper PR - throttle failed spawn attempts
+     }
+ 
+     private static boolean isRightDistanceToPlayerAndSpawnPoint(
+diff --git a/net/minecraft/world/level/chunk/ChunkAccess.java b/net/minecraft/world/level/chunk/ChunkAccess.java
+index 0277e9ed132fd4b2b83e9154366ddd61416ba8a9..f37803624db191c1673f7188e627d740a5653668 100644
+--- a/net/minecraft/world/level/chunk/ChunkAccess.java
++++ b/net/minecraft/world/level/chunk/ChunkAccess.java
+@@ -81,6 +81,7 @@ public abstract class ChunkAccess implements LightChunk, StructureAccess, BiomeR
+     private static final org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry DATA_TYPE_REGISTRY = new org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry();
+     public org.bukkit.craftbukkit.persistence.DirtyCraftPersistentDataContainer persistentDataContainer = new org.bukkit.craftbukkit.persistence.DirtyCraftPersistentDataContainer(ChunkAccess.DATA_TYPE_REGISTRY);
+     // CraftBukkit end
++    public final long[] failedSpawnAttempts = new long[net.minecraft.server.level.ServerPlayer.MOBCATEGORY_TOTAL_ENUMS]; // Paper PR - throttle failed spawn attempts
+ 
+     // Paper start - rewrite chunk system
+     private volatile ca.spottedleaf.moonrise.patches.starlight.light.SWMRNibbleArray[] blockNibbles;
+diff --git a/net/minecraft/world/level/chunk/storage/SerializableChunkData.java b/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
+index a6a128007cca7776645508dff1fbf44608fd0885..021965135abeded312932341c8474d3de874d43a 100644
+--- a/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
++++ b/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
+@@ -108,6 +108,7 @@ public record SerializableChunkData(
+     List<CompoundTag> blockEntities,
+     CompoundTag structureData
+     , net.minecraft.nbt.@Nullable Tag persistentDataContainer // CraftBukkit - persistentDataContainer
++    , long @Nullable [] failedSpawnAttempts // Paper PR - throttle failed spawn attempts
+ ) {
+     private static final Codec<List<SavedTick<Block>>> BLOCK_TICKS_CODEC = SavedTick.codec(BuiltInRegistries.BLOCK.byNameCodec()).listOf();
+     private static final Codec<List<SavedTick<Fluid>>> FLUID_TICKS_CODEC = SavedTick.codec(BuiltInRegistries.FLUID.byNameCodec()).listOf();
+@@ -193,6 +194,19 @@ public record SerializableChunkData(
+             }
+         }
+ 
++        // Paper PR start - throttle failed spawn attempts
++        long[] failedSpawnAttemptsData = null;
++        if (chunkData.contains("Paper.FailedSpawnAttempts")) {
++            failedSpawnAttemptsData = new long[net.minecraft.world.entity.MobCategory.values().length];
++            CompoundTag failedSpawnAttemptsTag = chunkData.getCompoundOrEmpty("Paper.FailedSpawnAttempts");
++            for (net.minecraft.world.entity.MobCategory mobCategory : net.minecraft.world.level.NaturalSpawner.SPAWNING_CATEGORIES) {
++                if (failedSpawnAttemptsTag.contains(mobCategory.getSerializedName())) {
++                    failedSpawnAttemptsData[mobCategory.ordinal()] = failedSpawnAttemptsTag.getLongOr(mobCategory.getSerializedName(), 0);
++                }
++            }
++        }
++        // Paper PR end - throttle failed spawn attempts
++
+         List<CompoundTag> entities = chunkData.getList("entities").stream().flatMap(ListTag::compoundStream).toList();
+         List<CompoundTag> blockEntities = chunkData.getList("block_entities").stream().flatMap(ListTag::compoundStream).toList();
+         CompoundTag structureData = chunkData.getCompoundOrEmpty("structures");
+@@ -275,6 +289,7 @@ public record SerializableChunkData(
+             blockEntities,
+             structureData
+             , chunkData.get("ChunkBukkitValues") // CraftBukkit - ChunkBukkitValues
++            , failedSpawnAttemptsData // Paper PR - throttle failed spawn attempts
+         );
+     }
+ 
+@@ -431,6 +446,13 @@ public record SerializableChunkData(
+             }
+         }
+ 
++        // Paper PR start - throttle failed spawn attempts
++        long[] failedSpawnAttemptsData = this.failedSpawnAttempts;
++        if (failedSpawnAttemptsData != null) {
++            System.arraycopy(failedSpawnAttemptsData, 0, chunk.failedSpawnAttempts, 0, failedSpawnAttemptsData.length);
++        }
++        // Paper PR end - throttle failed spawn attempts
++
+         if (chunkType == ChunkType.LEVELCHUNK) {
+             return this.loadStarlightLightData(level, new ImposterProtoChunk((LevelChunk)chunk)); // Paper - starlight
+         }
+@@ -534,6 +556,7 @@ public record SerializableChunkData(
+             persistentDataContainer = chunk.persistentDataContainer.toTagCompound();
+         }
+         // CraftBukkit end
++        final long[] failedSpawnAttemptsData = chunk.failedSpawnAttempts; // Paper PR - throttle failed spawn attempts
+         return new SerializableChunkData(
+             level.palettedContainerFactory(),
+             pos,
+@@ -554,6 +577,7 @@ public record SerializableChunkData(
+             blockEntities,
+             structureData
+             , persistentDataContainer // CraftBukkit - persistentDataContainer
++            , failedSpawnAttemptsData // Paper PR - throttle failed spawn attempts
+         );
+     }
+ 
+@@ -643,6 +667,21 @@ public record SerializableChunkData(
+             tag.put("ChunkBukkitValues", this.persistentDataContainer);
+         }
+         // CraftBukkit end
++        // Paper PR start - throttle failed spawn attempts
++        CompoundTag failedSpawnAttemptsTag = new CompoundTag();
++        long[] failedSpawnAttemptsData = this.failedSpawnAttempts;
++        if (failedSpawnAttemptsData != null) {
++            for (net.minecraft.world.entity.MobCategory mobCategory : net.minecraft.world.entity.MobCategory.values()) {
++                long failedAttempts = failedSpawnAttemptsData[mobCategory.ordinal()];
++                if (failedAttempts > 0) {
++                    failedSpawnAttemptsTag.putLong(mobCategory.getSerializedName(), failedAttempts);
++                }
++            }
++        }
++        if (!failedSpawnAttemptsTag.isEmpty()) {
++            tag.put("Paper.FailedSpawnAttempts", failedSpawnAttemptsTag);
++        }
++        // Paper PR end - throttle failed spawn attempts
+         // Paper start - starlight
+         if (this.lightCorrect && !this.chunkStatus.isBefore(net.minecraft.world.level.chunk.status.ChunkStatus.LIGHT)) {
+             // clobber vanilla value to force vanilla to relight
+@@ -920,4 +959,50 @@ public record SerializableChunkData(
+             return knownStarts;
+         }
+     }
++
++    // Paper PR start - throttle failed spawn attempts
++    // For plugin compatibility
++    public SerializableChunkData(
++        final PalettedContainerFactory containerFactory,
++        final ChunkPos chunkPos,
++        final int minSectionY,
++        final long lastUpdateTime,
++        final long inhabitedTime,
++        final ChunkStatus chunkStatus,
++        final BlendingData.@Nullable Packed blendingData,
++        final @Nullable RetroGen retroGen,
++        final UpgradeData upgradeData,
++        final Map<Heightmap.Types, long[]> heightmaps,
++        final ChunkAccess.PackedTicks packedTicks,
++        final @Nullable ShortList[] postProcessingSections,
++        final boolean lightCorrect,
++        final List<SerializableChunkData.SectionData> sectionData,
++        final @Nullable NoiseBiomeChunk noiseBiomeChunk,
++        final List<CompoundTag> entities,
++        final List<CompoundTag> blockEntities,
++        final CompoundTag structureData
++        , final net.minecraft.nbt.@Nullable Tag persistentDataContainer // CraftBukkit - persistentDataContainer
++    ) {
++        this(containerFactory,
++            chunkPos,
++            minSectionY,
++            lastUpdateTime,
++            inhabitedTime,
++            chunkStatus,
++            blendingData,
++            retroGen,
++            upgradeData,
++            heightmaps,
++            packedTicks,
++            postProcessingSections,
++            lightCorrect,
++            sectionData,
++            noiseBiomeChunk,
++            entities,
++            blockEntities,
++            structureData,
++            persistentDataContainer,
++            null);
++    }
++    // Paper PR end - throttle failed spawn attempts
+ }

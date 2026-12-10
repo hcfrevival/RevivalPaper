@@ -51,21 +51,29 @@ jobs:
       - name: Build the live-test plugin
         run: ./gradlew :purpur-server:revivalLiveTestPlugin --stacktrace --no-daemon
 
-      - name: Boot check (revival.yml is written, /revival answers)
+      - name: Boot check (revival.yml is written, /revival answers; then with every performance switch on)
         run: |
-          mkdir boot-check && cd boot-check && echo "eula=true" > eula.txt
-          printf 'revival version\nstop\n' | timeout 600 java -Dpaper.disableMigrationDelay=true \
-            -Dterminal.jline=false -Dterminal.ansi=false -Xms512M -Xmx2G \
-            -jar ../purpur-server/build/libs/purpur-paperclip-${{ env.MC_VERSION }}*.jar --nogui | tee server.log
-          test -s revival.yml
-          grep -q "revival.yml config-version" server.log
-          # A clean boot logs nothing from us above INFO; a hook that upstream moved shows up here
-          if grep -E '(WARN|ERROR)\]: \[RevivalPaper\]' server.log; then exit 1; fi
+          for config in stock perf-on; do
+            mkdir boot-check-$config && cd boot-check-$config && echo "eula=true" > eula.txt
+            if [ $config = perf-on ]; then cp ../scripts/revival/revival-perf-on.yml revival.yml; fi
+            printf 'revival version\nrevival status performance\nstop\n' | timeout 600 java -Dpaper.disableMigrationDelay=true \
+              -Dterminal.jline=false -Dterminal.ansi=false -Xms512M -Xmx2G \
+              -jar ../purpur-server/build/libs/purpur-paperclip-${{ env.MC_VERSION }}*.jar --nogui | tee server.log
+            test -s revival.yml
+            grep -q "revival.yml config-version" server.log
+            if [ $config = perf-on ]; then grep -q "Off: none" server.log; else grep -q "On: none" server.log; fi
+            # A clean boot logs nothing from us above INFO; a hook that upstream moved shows up here
+            if grep -E '(WARN|ERROR)\]: \[RevivalPaper\]' server.log; then exit 1; fi
+            cd ..
+          done
+
+      - name: Performance smoke test (mobs spawn, path and despawn with the switches off, then on)
+        run: python3 scripts/revival/live-tests.py --suite perf
 
       # The next three steps are off until the combat and masking hooks land (hcfrevival/RevivalPaper#3):
       # the live-test plugin stops at its first combat check, and the contract tests need its server cache.
       # To turn them back on, delete the first `if` and the `false &&` in the other two.
-      - name: Run live-server tests
+      - name: Run combat live-server tests
         if: ${{ false }}
         run: python3 scripts/revival/live-tests.py
 
@@ -104,5 +112,5 @@ jobs:
           path: |
             purpur-server/build/reports/tests/
             purpur-server/build/revival-live/logs/
-            boot-check/server.log
+            boot-check-*/server.log
           if-no-files-found: ignore
