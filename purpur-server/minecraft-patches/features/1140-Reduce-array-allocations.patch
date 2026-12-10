@@ -265,10 +265,10 @@ index 30b74d6218202a6bfa1d9f602267363e97e20e4d..271676e1623ccfbc826d72462347c3da
  
      private static Map<EquipmentSlot, Float> createForAllSlots(final List<EquipmentSlot> slots, final float dropChance) {
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index bf9a609dc7fa976dbb51861e2f314a18b30c3aa2..2c78bbc7a9299cfaa8aaae910697c79d5bc565a3 100644
+index 0cf251a74d84413a9590f427d652c8a7cd1891c3..3e2b35ad3b841f55ca2391e14bdbbd04d6923316 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -3705,7 +3705,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -3711,7 +3711,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
          Map<org.bukkit.inventory.EquipmentSlot, io.papermc.paper.event.entity.EntityEquipmentChangedEvent.EquipmentChange> equipmentChanges = null;
          // Paper end - EntityEquipmentChangedEvent
  
@@ -277,7 +277,7 @@ index bf9a609dc7fa976dbb51861e2f314a18b30c3aa2..2c78bbc7a9299cfaa8aaae910697c79d
              ItemStack previous = lastEquipmentItems.get(slot);
              ItemStack current = this.getItemBySlot(slot);
              if (this.equipmentHasChanged(previous, current)) {
-@@ -4023,7 +4023,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4029,7 +4029,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
  
      public boolean canGlide() {
          if (!this.onGround() && !this.isPassenger() && !this.hasEffect(MobEffects.LEVITATION)) {
@@ -358,7 +358,7 @@ index 15861a62e483f5d3a7f3314edc2461e8c187d12b..df0c82a5461b37e86c5703fe2c48d7b3
              ItemStack itemStack = this.equipment.get(slot); // Paper
              if (!itemStack.isEmpty() && !EnchantmentHelper.has(itemStack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 580d86025a6891a0e6f5df20205d6d6f20ca2fc5..623c013dcd3d82637a3b8be77bd7b7c80dcf9ed6 100644
+index b5deafb9a97b1e25ff89ee8b1034f087b7ad3dbe..2395bae5daad5e13ccf4bb23c9042b52ee45c9c8 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
 @@ -401,7 +401,7 @@ public abstract class Player extends Avatar implements ContainerUser {
