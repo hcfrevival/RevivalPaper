@@ -5,10 +5,10 @@ Subject: [PATCH] optimize entity activation
 
 
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
-index 86cf7bd1d56210b1fdf09a23121020210b571af7..db2f2b7fac756a7587f4402226eda478e8b5d805 100644
+index 79312998298683f77251fed5b71d47a9492c668f..c16319284d6fca9a935be9719dcfce2e01a40eac 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
-@@ -213,6 +213,16 @@ public final class ChunkEntitySlices {
+@@ -214,6 +214,16 @@ public final class ChunkEntitySlices {
          return collectedEntities;
      }
  
@@ -191,13 +191,13 @@ index ca4f27e872ba458947d0c525fabc955c4310c30c..59ac0766a2a29f8ff7ea0efb4eae26ee
          final ca.spottedleaf.moonrise.common.util.SimpleThreadUnsafeRandom simpleRandom = this.simpleRandom; // Paper - optimise random ticking
          ChunkPos chunkPos = chunk.getPos();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index fac4c8d777efaf75b7b9dfea39a46182ea5a3142..afe2130854a523c1426c50b9a5181c66f858f294 100644
+index 1c9884220ddd7a968e58d08642a7c68863c2244e..3c9220a6b2547a52aa08724947c1522d0fcd6abf 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -385,7 +385,7 @@ public abstract class Entity
-     public boolean fixedPose = false; // Paper - Expand Pose API
-     private final int despawnTime; // Paper - entity despawn time limit
+@@ -386,7 +386,7 @@ public abstract class Entity
+     public final int despawnTime; // Paper - entity despawn time limit // Leaf - Rewrite entity despawn time - private -> public
      public int totalEntityAge; // Paper - age-like counter for all entities
+     private int lastTickTime; // Leaf - Rewrite entity despawn time
 -    public boolean activatedPriorityReset = false; // Pufferfish - DAB
 +    // public boolean activatedPriorityReset = false; // Pufferfish - DAB // Leaf - optimize entity activation
      public int activatedPriority = 1; // Pufferfish - DAB (golf score)

@@ -101,10 +101,14 @@ purpur-server/src/minecraft/java/net/minecraft/world/level/Level.java | public f
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | if (!this.paperConfig().environment.disableThunder && raining && this.isThundering() && this.paperConfig().environment.thunderChance > 0 /*&& this.random.nextInt(this.paperConfig().environment.thunderChance) == 0*/ && chunk.shouldDoLightning(this.random)) { // Spigot // Paper - Option to disable thunder // Gale - Airplane - optimize random calls in chunk ticking - replace random with shouldDoLightning
 # 1152-Store-mob-counts-in-an-array
 purpur-server/src/minecraft/java/net/minecraft/world/level/LocalMobCapCalculator.java | return this.counts[category.ordinal()] < category.getMaxInstancesPerChunk(); // Gale - VMP - store mob counts in an array
+# 1158-Spread-out-sending-all-player-info
+purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | this.sendAllPlayerInfoBucketIndex = Math.floorMod(this.uuid.hashCode(), net.minecraft.server.players.PlayerList.SEND_PLAYER_INFO_INTERVAL); // Gale - Purpur - spread out sending all player info
 # 1177-Pufferfish-Optimize-mob-spawning
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerChunkCache.java | spawnPersistent = this.level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.ANIMAL) != 0L && this.level.getGameTime() % this.level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.ANIMAL) == 0L; // CraftBukkit // Leaf - Pufferfish - async mob spawning
 # 1178-Pufferfish-Dynamic-Activation-of-Brain
 purpur-server/src/minecraft/java/net/minecraft/world/entity/animal/allay/Allay.java | if ((getRider() == null || !this.isControllable()) && this.behaviorTick++ % this.activatedPriority == 0) // Purpur - only use brain if no rider // Pufferfish
+# 1195-Fix-sprint-glitch
+purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | this.entityData.set(LivingEntity.DATA_HEALTH_ID, player.getScaledHealth()); // Leaf - Fix sprint glitch
 # 1249-Optimize-nearby-alive-players-for-spawning
 purpur-server/src/minecraft/java/net/minecraft/world/level/EntityGetter.java | final ca.spottedleaf.moonrise.common.list.ReferenceList<net.minecraft.server.level.ServerPlayer> players = ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel) this).moonrise$getNearbyPlayers().getPlayers(
 # 1264-Optimize-checking-nearby-players-for-spawning
@@ -113,6 +117,8 @@ purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | fina
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | private final gg.hcfr.revival.perf.world.DespawnMap despawnMap = new gg.hcfr.revival.perf.world.DespawnMap(); // Leaf - optimize despawn
 # 1269-Slightly-optimise-getNearestPlayer
 purpur-server/src/minecraft/java/net/minecraft/world/level/EntityGetter.java | for (int i = 0, size = players.size(); i < size; i++) {
+# 1276-Paper-PR-Fix-cancelled-Projectile-Events-still-consu
+purpur-server/src/minecraft/java/net/minecraft/world/item/BowItem.java | if (!this.shoot(serverLevel, player, player.getUsedItemHand(), itemStack, new UnrealizedDrawResult(firedProjectiles, projectile), pow * 3.0F, (float) serverLevel.purpurConfig.bowProjectileOffset, pow == 1.0F, null, pow)) return false; // Paper - Pass draw strength // Purpur - Projectile offset config // Paper PR - prevent item consumption for cancelled events
 # 1280-Paper-PR-Throttle-failed-spawn-attempts
 purpur-server/src/minecraft/java/net/minecraft/world/level/chunk/ChunkAccess.java | public final long[] failedSpawnAttempts = new long[net.minecraft.server.level.ServerPlayer.MOBCATEGORY_TOTAL_ENUMS]; // Paper PR - throttle failed spawn attempts
 # 1296-Optimize-BlockEntities-tickersInLevel
@@ -129,6 +135,8 @@ purpur-server/src/minecraft/java/net/minecraft/world/level/NaturalSpawner.java |
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | public final gg.hcfr.revival.perf.world.RandomTickSystem randomTickSystem = new gg.hcfr.revival.perf.world.RandomTickSystem(); // Leaf - optimize random tick
 # 1335-thread-unsafe-chunk-map
 purpur-server/src/minecraft/java/net/minecraft/world/level/Level.java | LevelChunk chunk = ((ServerLevel) this).getChunkSource().fullChunksNonSync.get(ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkKey(x >> 4, z >> 4));
+# 1357-Rewrite-entity-despawn-time
+purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | private final boolean shouldSkipBaseDespawnCheck = this instanceof net.minecraft.world.entity.projectile.ThrowableProjectile; // Leaf - Rewrite entity despawn time
 # 1396-optimize-entity-activation
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerLevel.java | if (gg.hcfr.revival.perf.Perf.optimizeEntityActivation) { entityActivation.activateEntities(this); } else { io.papermc.paper.entity.activation.ActivationRange.activateEntities(this); } // Paper - EAR // Leaf - optimize entity activation
 # 1399-Avoid-registry-access-lookup-on-every-random-tick

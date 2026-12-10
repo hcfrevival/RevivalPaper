@@ -175,10 +175,10 @@ index 885b90985594986ba34889b9edf67b2987c38096..b3c20e63c80845c2189f98ef4aa77877
              return ret;
          }
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index 9e164a54a0713268e99f4a0696b8699a4873a500..263acf193ec54357ea9ebb6bd33fce8e85c43a27 100644
+index 4007fb9305078949ad194cd29c386049e28690fc..d366be5a3c4e4debfd9e46eadc2713dec487d1d2 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -1012,6 +1012,16 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -1013,6 +1013,16 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
          // Paper end - Perf: make sure loaded chunks get the inlined variant of this function
      }
  
