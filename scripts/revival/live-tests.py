@@ -50,6 +50,10 @@ def run(server_jar: pathlib.Path, plugin: pathlib.Path, suite: str = "combat", p
     (server / "eula.txt").write_text("eula=true\n")
     if perf_on:
         shutil.copy(PERF_ON, server / "revival.yml")
+    elif suite == "combat":
+        # The combat checks are 1.7.10 numbers; a world that names no profile now gets hcfr
+        (server / "revival.yml").write_text(
+            "world-settings:\n  default:\n    legacy-combat:\n      knockback-profile: legacy-1.7\n")
     (server / "server.properties").write_text(
         f"server-ip=127.0.0.1\nserver-port={free_port()}\nonline-mode=false\n"
         "level-type=minecraft:flat\ngenerator-settings={\"layers\":[{\"block\":\"minecraft:bedrock\",\"height\":1},"

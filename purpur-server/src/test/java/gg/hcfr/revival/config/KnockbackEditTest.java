@@ -87,7 +87,7 @@ class KnockbackEditTest {
         final RevivalSettings arena = settings.withWorldProfile("arena", "arena-test");
         assertEquals("arena-test", arena.legacyCombat("arena").knockbackProfileName());
         assertEquals(1.5, arena.legacyCombat("arena").knockback().friction());
-        assertEquals("legacy-1.7", arena.legacyCombat().knockbackProfileName());
+        assertEquals("hcfr", arena.legacyCombat().knockbackProfileName());
         assertThrows(IllegalArgumentException.class, () -> settings.withWorldProfile("arena", "nope"));
 
         assertNull(settings.withProfile("arena-test", null).knockbackProfile("arena-test"));

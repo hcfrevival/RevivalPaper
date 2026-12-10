@@ -120,7 +120,7 @@ final class KnockbackCommand {
         if (Revival.settings().knockbackProfile(name) != null) {
             throw new IllegalArgumentException("There is already a knockback profile named " + name + ".");
         }
-        final String from = args.length > 3 ? args[3] : KnockbackProfile.DEFAULT;
+        final String from = args.length > 3 ? args[3] : "legacy-1.7";
         final KnockbackProfile base = existing(from);
         edit(sender, settings -> settings.withProfile(name, base), "Created knockback profile " + name + " from " + from + ".");
     }

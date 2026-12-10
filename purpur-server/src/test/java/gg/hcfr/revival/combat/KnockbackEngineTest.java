@@ -117,48 +117,16 @@ class KnockbackEngineTest {
         assertEquals(0.4, Math.sqrt(knocked.x * knocked.x + knocked.z * knocked.z), EPSILON);
     }
 
-    /**
-     * Parity with today's prod knockback: core's essentials SwordProfile.velocity with mechanics.yml's values
-     * (hcfrevival/core, essentials/.../combat/sword/SwordProfile.java). Core's sprint level is 0.8, or 1.3 for a
-     * sprint reset; that arrives with the sprint phase, so the levels are passed in directly here.
-     */
+    /** The live factions server's profile (its {@code /revival kb show}, 2026-12-10), which a world uses by default. */
     @Test
-    void hcfrMatchesCoreSwordProfile() {
-        final KnockbackProfile hcfr = KnockbackProfile.PRESETS.get("hcfr");
-        final Vec3[] currents = {STANDING, new Vec3(0.3, 0.2, -0.1), new Vec3(-0.5, -0.6, 0.25)};
-        final double[][] offsets = {{0.0, -1.0}, {2.0, 1.5}, {-0.7, 0.3}};
-        final float[] yaws = {0.0F, 90.0F, -135.5F};
-        final double[] levels = {0.0, 0.8, 1.3};
-        for (final Vec3 current : currents) {
-            for (final double[] offset : offsets) {
-                for (final float yaw : yaws) {
-                    for (final double level : levels) {
-                        final Vec3 ours = KnockbackEngine.knockback(current, offset[0], offset[1], yaw, level, hcfr, 0.0, RandomSource.create(0L));
-                        final Vec3 core = coreVelocity(current, -offset[0], -offset[1], yaw, level);
-                        final String inputs = current + " " + offset[0] + "," + offset[1] + " yaw " + yaw + " level " + level;
-                        // Core uses Math.sin; the engine uses Mth.sin's 1.7 lookup table, which differs in the 5th decimal
-                        assertEquals(core.x, ours.x, 1.0E-4, inputs);
-                        assertEquals(core.y, ours.y, 1.0E-9, inputs);
-                        assertEquals(core.z, ours.z, 1.0E-4, inputs);
-                    }
-                }
-            }
-        }
-    }
-
-    // Core's SwordProfile.velocity and its helpers, with mechanics.yml combat.knockback (friction 2, horizontal 0.32,
-    // vertical 0.38, vertical-limit 0.36, extra-horizontal 0.5, extra-vertical 0); direction is victim minus attacker
-    private static Vec3 coreVelocity(final Vec3 current, final double dx, final double dz, final float yaw, final double level) {
-        final double length = Math.sqrt(dx * dx + dz * dz);
-        double x = current.x / 2.0 + dx / length * 0.32;
-        double y = Math.min(current.y / 2.0 + 0.38, 0.36);
-        double z = current.z / 2.0 + dz / length * 0.32;
-        if (level > 0) {
-            final double extra = 0.5 * level;
-            x += -Math.sin(Math.toRadians(yaw)) * extra;
-            z += Math.cos(Math.toRadians(yaw)) * extra;
-        }
-        return new Vec3(x, y, z);
+    void hcfrIsTheLiveProfile() {
+        assertEquals(
+            "{friction=1.46, friction-vertical=10.0, horizontal=0.54, vertical=0.44, vertical-cap=0.361735, extra-horizontal=0.38, "
+                + "extra-vertical=0.0, attacker-slowdown=0.6, velocity-clamp=3.9, resistance-mode=none, motion-model=none, "
+                + "ground-prediction-distance=0.0, ground-prediction-ping-offset=25.0, sprint-armed-level=1.0, sprint-held-level=0.0, "
+                + "sprint-arm-requires-ground=false, jump-horizontal=0.6}",
+            KnockbackProfile.PRESETS.get("hcfr").values().toString());
+        assertEquals("hcfr", KnockbackProfile.DEFAULT);
     }
 
     private static KnockbackProfile withResistance(final ResistanceMode mode) {

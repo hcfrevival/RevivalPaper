@@ -112,7 +112,8 @@ ids in Leaf's patch files are stale and `git am -3` can't use them.
   action rather than caching it across ticks.
 - A wrong-typed value falls back to its default and is reported in the console and by
   `/revival reload`. An unparseable file stops startup, and on reload keeps the previous settings.
-- Defaults reproduce 1.7.10. Every new constant gets a key; nothing is hard-coded.
+- Defaults reproduce 1.7.10, except the knockback profile: a world that names none uses the `hcfr` preset,
+  HCF Revival's live numbers (`legacy-1.7` is 1.7.10's). Every new constant gets a key; nothing is hard-coded.
 - Per-world values resolve `world-settings.<world>.<key>`, then `world-settings.default.<key>`.
 - Bump `RevivalConfig.CURRENT_VERSION` and add a migration in `RevivalConfig.read` when a key is
   renamed or its meaning changes.

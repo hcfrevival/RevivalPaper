@@ -89,7 +89,8 @@ start, and writes any missing key back on later starts.
   and in the command output. A file that can't be parsed at startup stops the server.
 - Values under `world-settings.default` apply to every world. To change one world, add
   `world-settings.<world name>` with only the keys that differ.
-- Defaults reproduce 1.7.10.
+- Defaults reproduce 1.7.10, except the knockback profile: a world that names none uses `hcfr`, the numbers
+  HCF Revival's live server runs. Set `knockback-profile: legacy-1.7` for 1.7.10's.
 
 ### `world-settings.<world>.legacy-combat`
 
@@ -102,7 +103,7 @@ start, and writes any missing key back on later starts.
 | `sharpness-per-level` | `1.25` | Extra damage per Sharpness level. |
 | `critical-multiplier` | `1.5` | Damage multiplier for a falling hit. |
 | `sweep-attack` | `false` | Whether a legacy hit may sweep. |
-| `knockback-profile` | `legacy-1.7` | The knockback profile this world uses (see below). |
+| `knockback-profile` | `hcfr` | The knockback profile this world uses (see below). |
 | `legacy-armor` | `true` | 4% reduction per armor point, ignoring toughness. |
 | `legacy-enchant-protection` | `true` | 1.7.10 Protection instead of 26.x's. |
 | `randomize-protection` | `true` | Roll each hit's Protection between half and all of it, as 1.7.10 did. |
@@ -381,7 +382,10 @@ And four things outside `revival.yml`:
 
 A world picks a profile with `legacy-combat.knockback-profile`. These presets are built in:
 
-`legacy-1.7` (default), `legacy-1.8`, `kohi`, `minehq`, `badlion`, `mmc`, `lunar`, `velt`, `hcfr`, `hcfr-projectile`
+`legacy-1.7`, `legacy-1.8`, `kohi`, `minehq`, `badlion`, `mmc`, `lunar`, `velt`, `hcfr` (default), `hcfr-projectile`
+
+`legacy-1.7` is 1.7.10. `hcfr` is what HCF Revival's live server runs: `lunar` with `friction-vertical` 10,
+`motion-model` `none` and `jump-horizontal` 0.6.
 
 Profiles under `knockback-profiles.<name>` in `revival.yml` override a preset of the same name key by key; any
 other name starts from `legacy-1.7`. Only profiles that differ from their preset are written to the file, so
