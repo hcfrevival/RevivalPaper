@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class RevivalConfig {
 
-    public static final int CURRENT_VERSION = 1;
+    public static final int CURRENT_VERSION = 2;
 
     static final List<String> HEADER = List.of(
         "This is the main configuration file for RevivalPaper.",
@@ -45,7 +45,8 @@ public final class RevivalConfig {
         "live server runs; legacy-1.7 is 1.7.10's.",
         "",
         "Apply changes with /revival reload. If the file has a mistake, the reload is refused and the",
-        "previous settings stay live; the console says what is wrong.",
+        "previous settings stay live; the console says what is wrong. It is also refused while /revival kb",
+        "edits are unsaved: save them with /revival kb save, or drop them with /revival reload force.",
         "",
         "The performance section holds optimisations ported from Leaf. Every switch is off by default, and the",
         "section is only read at startup: restart the server to change it.",
@@ -180,6 +181,9 @@ public final class RevivalConfig {
         loadedAtMillis = System.currentTimeMillis();
         reloaded = reload;
         loadProblems = loaded.problems().size();
+        if (reload && unsavedKnockbackSinceMillis != 0L) {
+            LOGGER.warn("The reload dropped unsaved /revival kb edits"); // /revival reload asks first; /reload can't
+        }
         unsavedKnockbackSinceMillis = 0L; // the file's profiles are live again
     }
 
@@ -212,6 +216,14 @@ public final class RevivalConfig {
             LOGGER.warn("revival.yml has config-version {}, but this build only knows up to {}; newer keys are ignored", version, CURRENT_VERSION);
         } else if (version < CURRENT_VERSION) {
             // Migrations from older versions go here, oldest first
+            if (version < 2) {
+                // 2: a world that names no knockback profile gets hcfr; in version 1 it got legacy-1.7, which such a
+                // file keeps. The performance section and ice-ball are new keys, written with their defaults
+                final String profile = ConfigReader.worldPath(ConfigReader.DEFAULT_WORLD, LegacyCombatSettings.PATH + "knockback-profile");
+                if (!yaml.isSet(profile)) {
+                    reader.set(profile, "legacy-1.7");
+                }
+            }
             reader.set("config-version", CURRENT_VERSION);
         }
         if (!yaml.isConfigurationSection(ConfigReader.WORLD_SETTINGS + "." + ConfigReader.DEFAULT_WORLD)) {

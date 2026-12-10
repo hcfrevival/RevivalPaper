@@ -26,7 +26,7 @@ import org.bukkit.util.StringUtil;
 /**
  * {@code /revival kb list | show | set | create | delete | use | reset | save | debug}: edits knockback profiles live.
  * Every edit builds a new settings snapshot and swaps it in whole, so a hit never sees half an edit. Edits are kept
- * until {@code save} (or at once with {@code knockback-autosave}); {@code /revival reload} drops unsaved ones.
+ * until {@code save} (or at once with {@code knockback-autosave}); {@code /revival reload} is refused while any are unsaved, and {@code /revival reload force} drops them.
  */
 final class KnockbackCommand {
 

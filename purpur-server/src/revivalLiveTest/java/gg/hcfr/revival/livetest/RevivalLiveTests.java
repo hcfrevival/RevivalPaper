@@ -243,6 +243,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.after(25, "an ice ball knocks like a legacy snowball and keeps its damage", this::iceBallHit);
         this.after(25, "a hit on a player who jumped has its push scaled by jump-horizontal", this::jumperHit);
         this.after(25, "a player knocked off the ground is not a jumper", this::knockedUpHit);
+        this.after(1, "/revival reload asks before it drops unsaved /revival kb edits", this::reloadGuard);
         this.after(25, "sword-block items, packets and damage", this::swordBlock);
         this.after(25, "damage windows off: fire inside a sword window is dropped, as in 26.x", this::windowsOffFire);
         this.after(1, "damage windows on", () -> this.damageWindows(true));
@@ -409,6 +410,19 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         final List<Vec3> motions = this.motionPackets();
         this.check(motions.size() == 1 && near(motions.getFirst(), 0.0, 0.3608, 0.4), "a knocked-up player's knock is the full (0, 0.3608, 0.4): " + motions);
         this.getServer().dispatchCommand(this.getServer().getConsoleSender(), "revival kb set legacy-1.7 jump-horizontal 1");
+    }
+
+    // The two scenarios above left /revival kb edits unsaved
+    private void reloadGuard() {
+        final var console = this.getServer().getConsoleSender();
+        this.check(gg.hcfr.revival.config.RevivalConfig.loadInfo().unsavedKnockbackSinceMillis() != 0L, "the kb edits are unsaved");
+        final long loadedAt = gg.hcfr.revival.config.RevivalConfig.loadInfo().loadedAtMillis();
+        this.getServer().dispatchCommand(console, "revival reload");
+        this.check(gg.hcfr.revival.config.RevivalConfig.loadInfo().unsavedKnockbackSinceMillis() != 0L
+            && gg.hcfr.revival.config.RevivalConfig.loadInfo().loadedAtMillis() == loadedAt, "/revival reload is refused while they are unsaved");
+        this.getServer().dispatchCommand(console, "revival reload force");
+        this.check(gg.hcfr.revival.config.RevivalConfig.loadInfo().unsavedKnockbackSinceMillis() == 0L
+            && gg.hcfr.revival.config.RevivalConfig.loadInfo().reloaded(), "/revival reload force reloads and drops them");
     }
 
     // The victim's client reports its first tick off the ground, rise blocks up

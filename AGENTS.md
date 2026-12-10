@@ -7,7 +7,7 @@ Guidance for anyone, human or agent, changing RevivalPaper.
 RevivalPaper is HCF Revival's server fork of [Purpur](https://github.com/PurpurMC/Purpur)
 (Paper → Purpur), on Minecraft 26.4, Java 25. It replaced the Leaf-based fork, now
 [RevivalPaper-Legacy](https://github.com/hcfrevival/RevivalPaper-Legacy) (Minecraft 26.2). The port is
-tracked in issues #1 to #5; until #3 lands, only `revival.yml` and `/revival` are hooked up.
+tracked in issues #1 to #5: the combat and masking hooks (#3) are in, and ender pearl momentum (#4) is not yet.
 
 Its job is 1.7.10 PvP on a modern server:
 
@@ -113,6 +113,7 @@ ids in Leaf's patch files are stale and `git am -3` can't use them.
   action rather than caching it across ticks.
 - A wrong-typed value falls back to its default and is reported in the console and by
   `/revival reload`. An unparseable file stops startup, and on reload keeps the previous settings.
+- `/revival reload` is refused while `/revival kb` edits are unsaved; `/revival reload force` drops them.
 - Defaults reproduce 1.7.10, except the knockback profile: a world that names none uses the `hcfr` preset,
   HCF Revival's live numbers (`legacy-1.7` is 1.7.10's). Every new constant gets a key; nothing is hard-coded.
 - Per-world values resolve `world-settings.<world>.<key>`, then `world-settings.default.<key>`.
