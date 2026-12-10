@@ -265,10 +265,10 @@ index 30b74d6218202a6bfa1d9f602267363e97e20e4d..271676e1623ccfbc826d72462347c3da
  
      private static Map<EquipmentSlot, Float> createForAllSlots(final List<EquipmentSlot> slots, final float dropChance) {
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index a82284aa4981e2d4f73b9db8f74ead2db88d7540..ef0f7ff10d2297a0e47d48838fe674fb8113d391 100644
+index 388cec21adeeb5a546cc7d3dc632143e89485b08..eb612a7208be9db2a22ed26adc14d0d067abb692 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -3716,7 +3716,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -3722,7 +3722,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
          Map<org.bukkit.inventory.EquipmentSlot, io.papermc.paper.event.entity.EntityEquipmentChangedEvent.EquipmentChange> equipmentChanges = null;
          // Paper end - EntityEquipmentChangedEvent
  
@@ -277,7 +277,7 @@ index a82284aa4981e2d4f73b9db8f74ead2db88d7540..ef0f7ff10d2297a0e47d48838fe674fb
              ItemStack previous = lastEquipmentItems.get(slot);
              ItemStack current = this.getItemBySlot(slot);
              if (this.equipmentHasChanged(previous, current)) {
-@@ -4034,7 +4034,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4040,7 +4040,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
  
      public boolean canGlide() {
          if (!this.onGround() && !this.isPassenger() && !this.hasEffect(MobEffects.LEVITATION)) {
@@ -371,7 +371,7 @@ index 12a10ccf829dcbfda82703d8e3fd8c6ba14ac081..9679dbfe162f30100558a0e24446d8fa
              Equippable equippable = itemStack.get(DataComponents.EQUIPPABLE);
              if (itemStack.is(item) && equippable != null && equippable.slot() == slot) {
 diff --git a/net/minecraft/world/item/ItemStack.java b/net/minecraft/world/item/ItemStack.java
-index 05b81b3d5dff55684079b3251664afe571ca1544..f65999ee355d5ebd03e1010cdfe48226a78cfe55 100644
+index 560dc8bdfbd3686b4842435a38864dad5b831416..c5a27dd720f021e872f769376287ad681b0390ca 100644
 --- a/net/minecraft/world/item/ItemStack.java
 +++ b/net/minecraft/world/item/ItemStack.java
 @@ -1210,7 +1210,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance {

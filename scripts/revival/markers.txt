@@ -58,14 +58,14 @@ purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHo
 purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | if (legacyReel < 0) this.level().broadcastEntityEvent(this, EntityEvent.FISHING_ROD_REEL_IN); // Revival - Projectiles
 purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | dmg = legacyReel >= 0 ? legacyReel : this.hookedIn instanceof ItemEntity ? 3 : 5; // Revival - Projectiles
 purpur-server/src/minecraft/java/net/minecraft/world/entity/projectile/FishingHook.java | this.addDeltaMovement(0.0, this.revivalGravity >= 0.0 ? -this.revivalGravity : -this.getDefaultGravity(), 0.0); // Revival - Projectiles
-#purpur-server/src/minecraft/java/net/minecraft/world/item/Item.java | || gg.hcfr.revival.combat.LegacySwordBlocking.startBlocking(player, stack)) { // Revival - Sword blocking
-#purpur-server/src/minecraft/java/net/minecraft/world/item/Item.java | || gg.hcfr.revival.combat.LegacySwordBlocking.isBlockingWeapon(itemStack)) { // Revival - Sword blocking
-#purpur-server/src/minecraft/java/net/minecraft/world/item/Item.java | && !gg.hcfr.revival.combat.LegacySwordBlocking.isBlockingWeapon(itemStack) ? 0 : 72000; // Revival - Sword blocking
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | return this.getItemBlockingWith() != null || gg.hcfr.revival.combat.LegacySwordBlocking.isSwordBlocking(this); // Revival - Sword blocking
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | // Revival start - Sword blocking
-#purpur-server/src/minecraft/java/net/minecraft/world/item/ItemStack.java | gg.hcfr.revival.combat.LegacySwordBlocking.fromClient(patchCodec.decode(input)); // Revival - Sword blocking
-#purpur-server/src/minecraft/java/net/minecraft/world/item/ItemStack.java | gg.hcfr.revival.combat.LegacySwordBlocking.toClient(itemStack, itemStack.components.asPatch())); // Revival - Sword blocking
-#purpur-server/src/minecraft/java/net/minecraft/network/HashedStack.java | gg.hcfr.revival.combat.LegacySwordBlocking.toClient(itemStack, itemStack.getComponentsPatch()), hasher); // Revival - Sword blocking
+purpur-server/src/minecraft/java/net/minecraft/world/item/Item.java | || gg.hcfr.revival.combat.LegacySwordBlocking.startBlocking(player, stack)) { // Revival - Sword blocking
+purpur-server/src/minecraft/java/net/minecraft/world/item/Item.java | || gg.hcfr.revival.combat.LegacySwordBlocking.isBlockingWeapon(itemStack)) { // Revival - Sword blocking
+purpur-server/src/minecraft/java/net/minecraft/world/item/Item.java | && !gg.hcfr.revival.combat.LegacySwordBlocking.isBlockingWeapon(itemStack) ? 0 : 72000; // Revival - Sword blocking
+purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | return this.getItemBlockingWith() != null || gg.hcfr.revival.combat.LegacySwordBlocking.isSwordBlocking(this); // Revival - Sword blocking
+purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | // Revival start - Sword blocking
+purpur-server/src/minecraft/java/net/minecraft/world/item/ItemStack.java | gg.hcfr.revival.combat.LegacySwordBlocking.fromClient(patchCodec.decode(input)); // Revival - Sword blocking
+purpur-server/src/minecraft/java/net/minecraft/world/item/ItemStack.java | gg.hcfr.revival.combat.LegacySwordBlocking.toClient(itemStack, itemStack.components.asPatch())); // Revival - Sword blocking
+purpur-server/src/minecraft/java/net/minecraft/network/HashedStack.java | gg.hcfr.revival.combat.LegacySwordBlocking.toClient(itemStack, itemStack.getComponentsPatch()), hasher); // Revival - Sword blocking
 #purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | if (gg.hcfr.revival.combat.DamageWindows.enabled(this)) return true; // Revival - Damage windows
 #purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | // Revival start - Damage windows
 #purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | && gg.hcfr.revival.combat.DamageWindows.sendsVelocity(this, source)) {

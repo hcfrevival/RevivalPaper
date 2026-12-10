@@ -5,10 +5,10 @@ Subject: [PATCH] Only update frozen ticks if changed
 
 
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index fe62876daaa0b98c5d06785318111d50e1ec7f34..88162c90d4e400170f9c27ddf90318bcc9975b24 100644
+index a2508cd9dd740c0f5783c1f2f84efe6f144f8c35..7f8ebf223e7bfdec8796e0e6c4f1f0dfc03c9960 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -3920,7 +3920,15 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -3926,7 +3926,15 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
          if (this.level() instanceof ServerLevel serverLevel) {
              profiler.push("freezing");
              if (!this.canFreeze() || !this.isInPowderSnow && !this.hasEffect(MobEffects.FREEZING)) {
