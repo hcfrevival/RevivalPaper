@@ -5,7 +5,7 @@ Subject: [PATCH] optimize tickEffects
 
 
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 67b993e61d5e467343f04be447fe68ec39b5b730..8a8c8b294436988db718c18bbd367f23cb38fb22 100644
+index 5b4740742bd36b22638f54055f43236680d54aec..f093fe57d3f925f6a39b591df4f1719c3349959d 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -955,6 +955,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin

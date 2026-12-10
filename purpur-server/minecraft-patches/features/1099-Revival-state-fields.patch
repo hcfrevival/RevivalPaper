@@ -50,7 +50,7 @@ index d4bbf2ba972dac2ae86ac14b17d97e8c1df8f097..b95f1181e961205d60671444653e1ec6
      public boolean generation;
      public int maxAirTicks = this.getDefaultMaxAirSupply(); // CraftBukkit - SPIGOT-6907: re-implement LivingEntity#setMaximumAir()
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 13a0c6e4752c908849b83eef007af9c7af994c1d..6317ec7c915f8d9e8f5f9370245568a87ad808bd 100644
+index 1b563e913ca9511c5aa10fb1b3c890ad480edf3c..74fe38ebd9c611a6c365cc49dfb6b3e33b80854f 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -256,6 +256,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
