@@ -28,7 +28,7 @@ but is so much cheaper than the suffocation check that it's worth
 keeping it.
 
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 37973298d93240c543edcf7258baf5f8aeccc789..388cec21adeeb5a546cc7d3dc632143e89485b08 100644
+index 58dec8e9b5de7443789c787330423655724618e6..bd34d2b79657035ecb1a77758ec15acf0a1775d9 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -456,7 +456,10 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
@@ -43,16 +43,17 @@ index 37973298d93240c543edcf7258baf5f8aeccc789..388cec21adeeb5a546cc7d3dc632143e
                  this.hurtServer(level, this.damageSources().inWall(), 1.0F);
              } else if (isPlayer && !level.getWorldBorder().isWithinBounds(this.getBoundingBox())) {
                  double dist = level.getWorldBorder().getDistanceToBorder(this) + level.getWorldBorder().getSafeZone();
-@@ -1482,6 +1485,12 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -1482,6 +1485,13 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
          return this.hurtTime > 0;
      }
  
 +    // Gale start - Pufferfish - reduce in wall checks
 +    private boolean couldPossiblyBeHurt(float amount) {
++        if (gg.hcfr.revival.combat.DamageWindows.enabled(this)) return true; // Revival - Damage windows: the fields hold only the melee window
 +        return !((float) this.damageCooldownTime > (float) this.invulnerableDuration / 2.0F) || !(amount <= this.lastHurt);
 +    }
 +    // Gale end - Pufferfish - reduce in wall checks
 +
      @Override
      public boolean hurtServer(final ServerLevel level, final DamageSource source, float damage) {
-         if (this.isInvulnerableTo(level, source)) {
+         // Revival start - Damage windows

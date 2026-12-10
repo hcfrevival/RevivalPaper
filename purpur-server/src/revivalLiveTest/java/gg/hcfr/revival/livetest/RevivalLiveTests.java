@@ -623,6 +623,37 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.check(this.motionPackets().isEmpty() && this.velocityEvents == 0, "no velocity packet (got " + this.motionPackets().size() + ")");
             this.revivalYml("world-settings.default.legacy-combat.damage-windows.environment-velocity", "legacy");
         });
+        // An overflow hit's sprint push is never sent (1.7.10 never did), so it waits in the victim's server motion. A fire
+        // or poison tick past the first half of the sword's window used to send that motion: a tick that knocks
+        for (final boolean fire : new boolean[] {true, false}) {
+            final String tick = fire ? "fire" : "poison";
+            final String name = "windows on: a " + tick + " tick doesn't deliver an overflow hit's unsent push";
+            this.after(25, name, () -> {
+                this.revivalYml("world-settings.default.legacy-combat.knockback-profile", "hcfr"); // knocks from 26.x's server motion, where the push lasts
+                this.leaveGround(0.3608); // knocked up, so the push fades with air friction only
+                this.attacker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WOODEN_SWORD));
+                this.sprint(false);
+                this.sprint(true);
+                this.hit();
+            });
+            this.after(3, name + " (overflow hit)", () -> {
+                this.attacker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+                this.sprint(false);
+                this.sprint(true);
+                this.hit();
+                this.check(this.motionPackets().size() == 1 && this.victim.getDeltaMovement().horizontalDistance() > 0.3,
+                    "a w-tapped overflow hit's push sits in the victim's server motion, unsent: " + this.victim.getDeltaMovement());
+            });
+            this.after(8, name + " (tick)", () -> {
+                this.check(this.victim.getDeltaMovement().horizontalDistance() > 0.1, "eight ticks on, past the first half of the sword's window, it is still there: " + this.victim.getDeltaMovement());
+                this.check(this.hurt(fire ? this.level.damageSources().onFire() : this.level.damageSources().magic(), 1.0F), "the " + tick + " tick lands");
+            });
+            this.after(2, name + " (packets)", () -> {
+                this.check(this.motionPackets().size() == 1 && this.velocityEvents == 1, "the " + tick + " tick sent the victim no velocity, so it didn't knock them a second time: " + this.motionPackets());
+                this.sprint(false);
+                this.revivalYml("world-settings.default.legacy-combat.knockback-profile", "legacy-1.7");
+            });
+        }
         this.after(25, "windows on: rod then sword is unchanged", this::rodHit);
         this.after(3, "windows on: rod then sword is unchanged (sword)", this::swordAfterRod);
         this.after(1, "damage windows off", () -> this.damageWindows(false));
