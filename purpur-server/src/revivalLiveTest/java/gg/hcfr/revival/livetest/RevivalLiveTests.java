@@ -2645,6 +2645,10 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         // written with the real protocol, read back the way a client reads it, and written again. Three kinds hold sets
         // and maps with no fixed order (on stock Purpur too), so for them the length has to match, not every byte
         final java.util.Set<String> unordered = java.util.Set.of("ClientboundLoginPacket", "ClientboundUpdateAdvancementsPacket", "ClientboundUpdateRecipesPacket");
+        // Three more pack a velocity into 15 bits an axis under a whole-number scale (LpVec3). A speed just over 2 or 3
+        // blocks a tick reads back a hair under it and is written with the smaller scale, so the first writing can differ
+        // from the second. The second is stable, so these are compared from there
+        final java.util.Set<String> packed = java.util.Set.of("ClientboundAddEntityPacket", "ClientboundAddEntityMotionPacket", "ClientboundSetEntityMotionPacket");
         final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, Packet<? super net.minecraft.network.protocol.game.ClientGamePacketListener>> codec =
             net.minecraft.network.protocol.game.GameProtocols.CLIENTBOUND_TEMPLATE.bind(RegistryFriendlyByteBuf.decorator(this.server.registryAccess())).codec();
         final java.util.Set<String> kinds = new java.util.TreeSet<>();
@@ -2656,7 +2660,8 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
                 packets++;
                 kinds.add(kind);
                 try {
-                    final byte[] bytes = wire(codec, packet);
+                    final byte[] first = wire(codec, packet);
+                    final byte[] bytes = packed.contains(kind) ? wire(codec, codec.decode(Unpooled.wrappedBuffer(first))) : first;
                     final io.netty.buffer.ByteBuf buffer = Unpooled.wrappedBuffer(bytes);
                     final Packet<?> read = codec.decode(buffer);
                     final byte[] again = wire(codec, read);
