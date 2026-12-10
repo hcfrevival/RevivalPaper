@@ -21,14 +21,13 @@ index b984a98e9dec69cd7e80fdab67cc211e6b2c8e21..1c69acae0f6b6be77490720c9801cdbd
  
      // CraftBukkit start - recursion-safe executor for Chunk loadCallback() and unloadCallback()
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 8ff2b6a4b78a876ebaf4a610526341c543dc7eff..ed932c84865c250faf8092767893e6b1acb2583f 100644
+index 155f106a494e0737141f5f1a370536e130733cd8..5a1165f443e8cd1cbf2f8274844731d2b94962bc 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -220,6 +220,9 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
-     public final gg.hcfr.revival.combat.MotionShadow revivalMotionShadow = new gg.hcfr.revival.combat.MotionShadow(); // Revival - Consistent knockback
+@@ -221,6 +221,8 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      public final gg.hcfr.revival.combat.SprintLedger revivalSprintLedger = new gg.hcfr.revival.combat.SprintLedger(); // Revival - Sprint
      public net.minecraft.world.entity.@org.jspecify.annotations.Nullable Entity revivalBaseKnockTarget; // Revival - Damage immunity
-+    public final gg.hcfr.revival.combat.LegacyHitRegistration revivalHitRegistration = new gg.hcfr.revival.combat.LegacyHitRegistration(); // Revival - Hit registration
+     public final gg.hcfr.revival.combat.LegacyHitRegistration revivalHitRegistration = new gg.hcfr.revival.combat.LegacyHitRegistration(); // Revival - Hit registration
 +    public @org.jspecify.annotations.Nullable String revivalKnockbackProfile; // Revival - Live profiles
 +    public final gg.hcfr.revival.obfuscator.ObfuscatorState revivalObfuscator = new gg.hcfr.revival.obfuscator.ObfuscatorState(); // Revival - Player obfuscator
      private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_XZ = 32;

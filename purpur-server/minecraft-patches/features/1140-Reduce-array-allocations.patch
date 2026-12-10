@@ -150,10 +150,10 @@ index 746d6b2c5ada2407c56fefcd1f75ca167f8d35f5..2deb5d7dd5e0797b8efdb48e55c67fa2
          return ret;
      }
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index ed932c84865c250faf8092767893e6b1acb2583f..933e7fcf9aab3d61b061b9967056555bfec1c2b9 100644
+index 5a1165f443e8cd1cbf2f8274844731d2b94962bc..a8a8063cdfdc484c0583bcef8da380f2b0d75a4b 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1299,7 +1299,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1300,7 +1300,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                      this.getInventory().getNonEquipmentItems().set(i, net.minecraft.world.item.ItemStack.EMPTY);
                  }
              }
@@ -358,7 +358,7 @@ index 15861a62e483f5d3a7f3314edc2461e8c187d12b..df0c82a5461b37e86c5703fe2c48d7b3
              ItemStack itemStack = this.equipment.get(slot); // Paper
              if (!itemStack.isEmpty() && !EnchantmentHelper.has(itemStack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index b29267ae7f4da68f1d13c349dd65f979a8ffe3ab..fd0ff1e2e41a7f06450076288b6c91ea4c757ce2 100644
+index 12a10ccf829dcbfda82703d8e3fd8c6ba14ac081..9679dbfe162f30100558a0e24446d8fac636c76b 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
 @@ -401,7 +401,7 @@ public abstract class Player extends Avatar implements ContainerUser {

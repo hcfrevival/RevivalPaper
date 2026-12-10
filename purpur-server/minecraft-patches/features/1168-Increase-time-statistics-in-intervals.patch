@@ -45,10 +45,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 933e7fcf9aab3d61b061b9967056555bfec1c2b9..9af7dafa7d1151b6588c5e101724b6e7842766c9 100644
+index a8a8063cdfdc484c0583bcef8da380f2b0d75a4b..7252b991f475722a18fe3b7954c5cc4376a55c91 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -889,19 +889,24 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -890,19 +890,24 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                  }
  
                  this.foodData.tick(this);
