@@ -1289,6 +1289,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.frozenScroll();
         this.damagedSword(true);
         this.damagedSword(false);
+        this.useStartWithWornHand();
         this.twoSnapshots();
         this.handSwap();
         this.switchedOff();
@@ -1489,6 +1490,36 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.after(2, name + " (stop)", () -> {
             this.victim.stopUsingItem();
             this.victim.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        });
+    }
+
+    // With item obfuscation a durability loss is never sent, so the hand on record is a step behind the real one.
+    // To other players it is the same hand: sending it at use start would only tell the attacker when the bow was drawn.
+    // The hands are set in the open first, so the attacker's hand isn't frozen and nothing else holds the packet back
+    private void useStartWithWornHand() {
+        final String name = "frozen view: use start with a hand whose wear was never sent";
+        this.handsThenWall(name, true, () -> {
+            this.itemObfuscation(true);
+            this.victim.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BOW));
+        });
+        this.after(2, name + " (wear)", () -> {
+            this.check(this.equipment(this.attackerConnection).equals(List.of("mainhand=minecraft:bow")), name + ": an unlisted hand reaches the attacker behind the wall " + this.equipment(this.attackerConnection));
+            this.clearConnections();
+            this.victim.getMainHandItem().setDamageValue(3);
+        });
+        this.after(2, name + " (use)", () -> {
+            this.check(this.equipment(this.attackerConnection).isEmpty() && this.equipment(this.bystanderConnection).isEmpty(),
+                name + ": the bow's wear reaches nobody " + this.equipment(this.attackerConnection) + " " + this.equipment(this.bystanderConnection));
+            this.victim.startUsingItem(InteractionHand.MAIN_HAND);
+            this.check(this.victim.isUsingItem(), name + ": the victim draws the bow");
+            this.check(this.equipment(this.attackerConnection).isEmpty() && this.equipment(this.bystanderConnection).isEmpty(),
+                name + ": the use start sends the worn bow to nobody " + this.equipment(this.attackerConnection) + " " + this.equipment(this.bystanderConnection));
+        });
+        this.after(3, name + " (stop)", () -> {
+            this.check(this.usingFlags(this.attackerConnection).isEmpty() && this.usingFlags(this.bystanderConnection).contains(true),
+                name + ": the draw shows to the bystander only " + this.usingFlags(this.attackerConnection) + " " + this.usingFlags(this.bystanderConnection));
+            this.victim.stopUsingItem();
+            this.itemObfuscation(false);
         });
     }
 

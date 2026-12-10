@@ -218,8 +218,8 @@ public final class FrozenView {
     /**
      * From {@code LivingEntity.startUsingItem}. 26.x sends the hand's item again whenever use starts. To a viewer who
      * can't see the player that packet says when use started, which the withheld using bits hide. So a hand that
-     * changed since its last equipment update goes out now as that change, through {@link #sendEquipment}, and an
-     * unchanged one, which tells no client anything new, not at all. Returns false to let the caller send as before.
+     * changed since its last equipment update goes out now as that change, through {@link #sendEquipment}, and one
+     * that is unchanged, or changed only in what other players are never sent, not at all: it tells no client anything new. Returns false to let the caller send as before.
      * Entity's world thread.
      */
     public static boolean useStart(final LivingEntity entity, final InteractionHand hand) {
@@ -231,7 +231,8 @@ public final class FrozenView {
             return false;
         }
         final ItemStack stack = player.getItemInHand(hand);
-        if (!ItemStack.matches(hand == InteractionHand.MAIN_HAND ? target.main : target.off, stack)) {
+        // Not a plain match: a durability loss that quiet equipment updates never sent leaves the record a step behind
+        if (!sameToViewer(player, hand == InteractionHand.MAIN_HAND ? target.main : target.off, stack)) {
             sendEquipment(player, List.of(Pair.of(hand.asEquipmentSlot(), stack.copy()))); // a copy: the record must not share the hand's own stack
         }
         return true;
