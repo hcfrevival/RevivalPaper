@@ -26,10 +26,10 @@ purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | public
 purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | public final java.util.List<Entity> revivalGated = new java.util.ArrayList<>(); // Revival - Gated entities
 
 # Not ported yet (hcfrevival/RevivalPaper#3). Uncomment each line in the PR that lands its patch.
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | // Revival start - Legacy attack damage
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | gg.hcfr.revival.combat.LegacyAttack.canCriticalAttack(this, entity) : fullStrengthAttack && this.canCriticalAttack(entity); // Revival - Legacy attack damage
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | (float) legacyCombat.criticalMultiplier() : (float) this.level().purpurConfig.playerCriticalDamageMultiplier; // Purpur - Add config change multiplier critical damage value // Revival - Legacy attack damage
-#purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | boolean sweepAttack = (legacyCombat == null || legacyCombat.sweepAttack()) && this.isSweepAttack(fullStrengthAttack, criticalAttack, knockbackAttack); // Revival - Legacy attack damage
+purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | // Revival start - Legacy attack damage
+purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | gg.hcfr.revival.combat.LegacyAttack.canCriticalAttack(this, entity) : fullStrengthAttack && this.canCriticalAttack(entity); // Revival - Legacy attack damage
+purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | (float) legacyCombat.criticalMultiplier() : (float) this.level().purpurConfig.playerCriticalDamageMultiplier; // Purpur - Add config change multiplier critical damage value // Revival - Legacy attack damage
+purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | boolean sweepAttack = (legacyCombat == null || legacyCombat.sweepAttack()) && this.isSweepAttack(fullStrengthAttack, criticalAttack, knockbackAttack); // Revival - Legacy attack damage
 #purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | // Revival start - Knockback engine
 #purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | this.setDeltaMovement(this.getDeltaMovement().multiply(attackerSlowdown, 1.0, attackerSlowdown)); // Revival - Knockback engine
 #purpur-server/src/minecraft/java/net/minecraft/server/level/ServerPlayer.java | this.revivalMotionShadow.tick(this); // Revival - Consistent knockback

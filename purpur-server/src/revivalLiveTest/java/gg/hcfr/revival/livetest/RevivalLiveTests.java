@@ -109,6 +109,9 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     private ServerPlayer bystander;
     private RecordingConnection bystanderConnection;
     private int checks;
+    /** With -Drevival.livetest.keep-going=true a failed check is counted and the run goes on, to measure a port in progress. */
+    private static final boolean KEEP_GOING = Boolean.getBoolean("revival.livetest.keep-going");
+    private int misses;
 
     private int knockbacks;
     private int velocityEvents;
@@ -2718,6 +2721,9 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     private void next() {
         final Step step = this.steps.poll();
         if (step == null) {
+            if (this.misses > 0) {
+                this.getLogger().severe("REVIVAL_LIVE_FAIL " + this.nonce + " " + this.misses + " checks or steps missed");
+            }
             this.getLogger().info("REVIVAL_LIVE_DONE " + this.nonce + " checks=" + this.checks);
             this.getServer().shutdown();
             return;
@@ -2726,8 +2732,12 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             try {
                 step.action().run();
             } catch (final Throwable failure) {
-                this.fail(step.name(), failure);
-                return;
+                if (!KEEP_GOING) {
+                    this.fail(step.name(), failure);
+                    return;
+                }
+                this.misses++;
+                this.getLogger().warning("REVIVAL_LIVE_MISS " + this.nonce + " " + step.name() + ": " + failure);
             }
             this.next();
         }, Math.max(1, step.delay()));
@@ -2735,7 +2745,12 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
 
     private void check(final boolean passed, final String detail) {
         if (!passed) {
-            throw new AssertionError(detail);
+            if (!KEEP_GOING) {
+                throw new AssertionError(detail);
+            }
+            this.misses++;
+            this.getLogger().warning("REVIVAL_LIVE_MISS " + this.nonce + " " + detail);
+            return;
         }
         this.checks++;
         this.getLogger().info("REVIVAL_LIVE_PASS " + this.nonce + " " + detail);
