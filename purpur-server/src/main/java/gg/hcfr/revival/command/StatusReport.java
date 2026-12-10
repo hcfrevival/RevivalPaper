@@ -191,7 +191,7 @@ final class StatusReport {
     static String knockbackEdits(final boolean autosave, final long unsavedSinceMillis, final long nowMillis) {
         if (unsavedSinceMillis != 0L) {
             return "UNSAVED since " + ago(unsavedSinceMillis, nowMillis) + (autosave ? " (autosave failed; see the console)" : "")
-                + "; '/revival kb save' keeps them, a reload or restart drops them";
+                + "; '/revival kb save' keeps them, '/revival reload force' or a restart drops them";
         }
         return autosave ? "saved (autosave on)" : "none unsaved (autosave off)";
     }

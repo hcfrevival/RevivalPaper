@@ -107,7 +107,7 @@ class StatusReportTest {
     void serverSection() {
         final List<String> lines = page(RevivalSettings.DEFAULTS, runtime(NO_OBFUSCATOR, NO_GATE));
         assertEquals("RevivalPaper 26.2-test · up 1h 2m (every \"since start\" count covers this)", lines.get(1));
-        assertTrue(lines.get(2).startsWith("revival.yml: config-version 1 · reloaded 1m 0s ago ("), lines.get(2));
+        assertTrue(lines.get(2).startsWith("revival.yml: config-version " + gg.hcfr.revival.config.RevivalConfig.CURRENT_VERSION + " · reloaded 1m 0s ago ("), lines.get(2));
         assertTrue(lines.get(2).endsWith(" · 0 values fell back to defaults"), lines.get(2));
         assertEquals("Knockback edits: none unsaved (autosave off)", find(lines, "Knockback edits:"));
     }

@@ -19,11 +19,12 @@ plugin API) stays vanilla 26.x. All of it is configured in one file, `revival.ym
 > [!IMPORTANT]
 > **The port to 26.4 is in progress.** This repository replaced the Leaf-based fork, now
 > [RevivalPaper-Legacy](https://github.com/hcfrevival/RevivalPaper-Legacy) (Minecraft 26.2), because Leaf has no
-> 26.4 build. So far `revival.yml`, `/revival` and the switches under [`performance`](#performance)
-> work here; the rest of Leaf's performance work follows in [#2](https://github.com/hcfrevival/RevivalPaper/issues/2).
-> The combat and masking hooks described below are being ported in
-> [#3](https://github.com/hcfrevival/RevivalPaper/issues/3); until they land, every hit plays as it does on Purpur,
-> whatever `revival.yml` and `/revival status` say.
+> 26.4 build. The combat and masking hooks described below are in
+> ([#3](https://github.com/hcfrevival/RevivalPaper/issues/3)), with `revival.yml`, `/revival` and the switches under
+> [`performance`](#performance). Still to come: the rest of Leaf's performance work
+> ([#2](https://github.com/hcfrevival/RevivalPaper/issues/2)), ender pearl momentum
+> ([#4](https://github.com/hcfrevival/RevivalPaper/issues/4)) and the test pass with real clients before a first
+> release ([#5](https://github.com/hcfrevival/RevivalPaper/issues/5)).
 
 > [!NOTE]
 > Upstream is pinned to the commits in the table. We merge Purpur `ver/26.4` by hand, about once a week, and
@@ -82,11 +83,16 @@ Purpur's own options are unchanged.
 
 `revival.yml` sits in the server folder next to `paper-global.yml` and `purpur.yml`. A different
 path can be passed with `--revival-settings <file>`. The server writes the file with every default on first
-start, and writes any missing key back on later starts.
+start, and writes any missing key back on later starts. A `config-version: 1` file from RevivalPaper-Legacy keeps
+every value it has and is stamped `2`: it gains the new keys with their defaults, and if it names no
+`knockback-profile` it gets `legacy-1.7`, which is what version 1 used.
 
 - `/revival reload` (or `/reload`) applies changes. A file that fails to parse is refused and the previous
   settings stay live; a value with the wrong type falls back to its default and is reported in the console
   and in the command output. A file that can't be parsed at startup stops the server.
+- `/revival reload` is refused while `/revival kb` edits are unsaved, because a reload drops them: keep them with
+  `/revival kb save`, or drop them with `/revival reload force`. `/reload` can't ask; it drops them and says so in
+  the console.
 - Values under `world-settings.default` apply to every world. To change one world, add
   `world-settings.<world name>` with only the keys that differ.
 - Defaults reproduce 1.7.10, except the knockback profile: a world that names none uses `hcfr`, the numbers
@@ -373,13 +379,10 @@ And four things outside `revival.yml`:
 
 - Paper's world config gains `entities.spawning.spawning-throttle` (a Paper pull request Leaf carries), off by
   default. Chunks remember their failed spawn attempts for it, in an extra tag older servers ignore.
-- `-Drevival.enable-fma=true` on the command line uses fused multiply-add for the nearest-player distance math
-  (Leaf's `-DLeaf.enableFMA`).
+- `-Drevival.enable-fma=true` on the command line uses fused multiply-add for the nearest-player distance math.
 - `-Drevival.disable-vanilla-profiler=true` turns off Minecraft's own profiler, which does a little work in every
-  section of a tick even when nobody is profiling. `/debug` and `/perf` then say so; spark is not affected
-  (Leaf's `-DLeaf.disable-vanilla-profiler`).
-- `-Drevival.disable-vanilla-debug-feature=true` turns off the debug overlays a 26.x client can subscribe to
-  (Leaf's `-DLeaf.disable-vanilla-debug-feature`).
+  section of a tick even when nobody is profiling. `/debug` and `/perf` then say so; spark is not affected.
+- `-Drevival.disable-vanilla-debug-feature=true` turns off the debug overlays a 26.x client can subscribe to.
 
 ### Knockback profiles
 
@@ -422,7 +425,7 @@ Everything is under `/revival`, op-only by default.
 
 | Command | Permission | What it does |
 |---|---|---|
-| `/revival reload` | `revival.command.reload` | Re-read `revival.yml`. |
+| `/revival reload [force]` | `revival.command.reload` | Re-read `revival.yml`. Refused while `/revival kb` edits are unsaved, unless `force`, which drops them. |
 | `/revival version` | `revival.command.version` | Show the build and `revival.yml` config version. |
 | `/revival status [server \| combat \| obfuscator \| gate \| performance]` | `revival.command.version` | Everything RevivalPaper is running with, and what it has been doing. See below. |
 | `/revival kb list` | `revival.command.knockback` | List profiles, whether presets were edited, and which worlds use them. |
@@ -448,6 +451,8 @@ Everything is under `/revival`, op-only by default.
   withholds now and how often its budget ran out; quiet equipment updates and how many updates it left out.
 - `gate`: the perception gate's settings, the events it handled and how many viewers got the hidden version, its
   tests and block lookups last tick and how often its budget ran out; the same for gated entities and frozen view.
+- `performance`: which switches under `performance` this server started with, any interval that isn't at vanilla's
+  value, and whether `revival.yml` now asks for something else (a restart applies it).
 
 Collecting it is cheap: the counters are plain increments on paths that already run (per gated event, per viewer
 decision, per same-item equipment comparison, once per sneaking or invisible player per tick), and the page itself is

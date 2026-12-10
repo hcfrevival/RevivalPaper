@@ -19,7 +19,7 @@ import org.bukkit.plugin.PluginManager;
 import org.bukkit.util.StringUtil;
 import org.jspecify.annotations.Nullable;
 
-/** {@code /revival reload | version | status [section] | kb ...}. */
+/** {@code /revival reload [force] | version | status [section] | kb ...}. */
 public final class RevivalCommand extends Command {
 
     public static final String LABEL = "revival";
@@ -29,13 +29,14 @@ public final class RevivalCommand extends Command {
     public static final String KNOCKBACK_PERMISSION = PERMISSION + ".knockback";
 
     private static final String RELOAD = "reload";
+    private static final String FORCE = "force";
     private static final String VERSION = "version";
     private static final String STATUS = "status";
 
     public RevivalCommand() {
         super(LABEL);
         this.description = "RevivalPaper commands";
-        this.usageMessage = "/" + LABEL + " [" + RELOAD + " | " + VERSION + " | " + STATUS + " | " + KnockbackCommand.LABEL + "]";
+        this.usageMessage = "/" + LABEL + " [" + RELOAD + " [" + FORCE + "] | " + VERSION + " | " + STATUS + " | " + KnockbackCommand.LABEL + "]";
         this.setPermission(PERMISSION);
     }
 
@@ -62,7 +63,7 @@ public final class RevivalCommand extends Command {
         }
         final String subcommand = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         switch (subcommand) {
-            case RELOAD -> this.reload(sender);
+            case RELOAD -> this.reload(sender, args.length > 1 && args[1].equalsIgnoreCase(FORCE));
             case VERSION, "ver" -> this.version(sender);
             case STATUS -> this.status(sender, args);
             case KnockbackCommand.LABEL, "knockback" -> {
@@ -83,6 +84,9 @@ public final class RevivalCommand extends Command {
             return List.of();
         }
         if (args.length > 1) {
+            if (args.length == 2 && args[0].equalsIgnoreCase(RELOAD) && sender.hasPermission(RELOAD_PERMISSION)) {
+                return StringUtil.copyPartialMatches(args[1], List.of(FORCE), new ArrayList<>(1));
+            }
             if (args.length == 2 && args[0].equalsIgnoreCase(STATUS) && sender.hasPermission(VERSION_PERMISSION)) {
                 return StringUtil.copyPartialMatches(args[1], StatusReport.SECTION_KEYS, new ArrayList<>(StatusReport.SECTION_KEYS.size()));
             }
@@ -102,9 +106,14 @@ public final class RevivalCommand extends Command {
         return StringUtil.copyPartialMatches(args[0], options, new ArrayList<>(options.size()));
     }
 
-    private void reload(final CommandSender sender) {
+    private void reload(final CommandSender sender, final boolean force) {
         if (!sender.hasPermission(RELOAD_PERMISSION)) {
             sender.sendMessage(Bukkit.permissionMessage());
+            return;
+        }
+        if (!force && RevivalConfig.loadInfo().unsavedKnockbackSinceMillis() != 0L) {
+            sender.sendMessage(Component.text("Not reloaded: /revival kb edits are unsaved, and a reload drops them. Keep them with '/" + LABEL + " "
+                + KnockbackCommand.LABEL + " save', or drop them with '/" + LABEL + " " + RELOAD + " " + FORCE + "'.", NamedTextColor.RED));
             return;
         }
         Command.broadcastCommandMessage(sender, Component.text("Reloading revival.yml...", NamedTextColor.GREEN));

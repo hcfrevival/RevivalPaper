@@ -44,6 +44,45 @@ class RevivalConfigTest {
     }
 
     @Test
+    void versionOneFileIsMigrated() throws Exception {
+        // What a version 1 file meant when it named no profile: legacy-1.7, the default before hcfr
+        Files.writeString(this.file.toPath(), """
+            config-version: 1
+            world-settings:
+              default:
+                legacy-combat:
+                  projectiles:
+                    snowball:
+                      enabled: false
+            """);
+
+        RevivalConfig.init(this.file);
+
+        final YamlConfiguration saved = YamlConfiguration.loadConfiguration(this.file);
+        assertEquals(2, saved.getInt("config-version"));
+        assertEquals("legacy-1.7", saved.getString("world-settings.default.legacy-combat.knockback-profile"));
+        assertEquals("legacy-1.7", RevivalConfig.settings().legacyCombat(ConfigReader.DEFAULT_WORLD).knockbackProfileName());
+        assertFalse(saved.getBoolean("world-settings.default.legacy-combat.projectiles.snowball.enabled"), "its own values stand");
+        assertTrue(saved.getBoolean("world-settings.default.legacy-combat.projectiles.ice-ball.enabled"), "new keys arrive with their defaults");
+        assertTrue(saved.isConfigurationSection("performance"));
+    }
+
+    @Test
+    void versionOneFileKeepsTheProfileItNames() throws Exception {
+        Files.writeString(this.file.toPath(), """
+            config-version: 1
+            world-settings:
+              default:
+                legacy-combat:
+                  knockback-profile: lunar
+            """);
+
+        RevivalConfig.init(this.file);
+
+        assertEquals("lunar", YamlConfiguration.loadConfiguration(this.file).getString("world-settings.default.legacy-combat.knockback-profile"));
+    }
+
+    @Test
     void keepsOwnerComments() throws Exception {
         Files.writeString(this.file.toPath(), """
             config-version: 1
