@@ -124,9 +124,13 @@ public final class LegacyKnockback {
         final ServerPlayer player = (ServerPlayer) attacker;
         final double level = knockbackLevel(player, player.getWeaponItem()) + sprintLevel(player, profile);
         if (comesFromEffect) {
-            final Vec3 pushed = KnockbackEngine.extraKnock(motion(victim, current, profile), player.getYRot(), level, profile);
-            if (victim instanceof final ServerPlayer target && profile.motionModel() != KnockbackProfile.MotionModel.NONE) {
-                target.revivalMotionShadow.set(pushed);
+            final Vec3 from = motion(victim, current, profile);
+            final Vec3 pushed = KnockbackEngine.extraKnock(from, player.getYRot(), level, profile);
+            if (victim instanceof final ServerPlayer target) {
+                if (profile.motionModel() != KnockbackProfile.MotionModel.NONE) {
+                    target.revivalMotionShadow.set(pushed);
+                }
+                DamageWindows.unsentPush(target, pushed.subtract(from).horizontalDistance()); // a fire or poison tick must not deliver it
             }
             return pushed;
         }

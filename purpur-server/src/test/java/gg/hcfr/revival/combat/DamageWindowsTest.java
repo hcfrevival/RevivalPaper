@@ -141,20 +141,20 @@ class DamageWindowsTest {
         victim.lastHurt = 7.0F;
 
         windows.switchTo(victim, DamageWindows.OTHER, 20, 103); // a poison tick 3 ticks into the knock
-        assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY));
-        assertTrue(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.ALWAYS));
-        assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.NEVER));
+        assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY, 0.0));
+        assertTrue(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.ALWAYS, 0.0));
+        assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.NEVER, 0.0));
         windows.switchTo(victim, DamageWindows.MELEE, 20, 103);
 
         victim.damageCooldownTime = 11; // the entity ticks its real (melee) window down itself
         windows.switchTo(victim, DamageWindows.OTHER, 20, 109); // 11 ticks left: still the first half
-        assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY));
+        assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY, 0.0));
         windows.switchTo(victim, DamageWindows.MELEE, 20, 109);
 
         victim.damageCooldownTime = 10;
         windows.switchTo(victim, DamageWindows.OTHER, 20, 110); // 10 left: 1.7.10 took this as a fresh hit and sent it
-        assertTrue(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY));
-        assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.NEVER));
+        assertTrue(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY, 0.0));
+        assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.NEVER, 0.0));
         windows.switchTo(victim, DamageWindows.MELEE, 20, 110);
 
         // An arrow's window holds it back too: 1.7.10 had one window for everything
@@ -163,7 +163,43 @@ class DamageWindowsTest {
         victim.damageCooldownTime = 20;
         windows.switchTo(victim, DamageWindows.MELEE, 20, 130);
         windows.switchTo(victim, DamageWindows.OTHER, 20, 132);
-        assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY));
+        assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY, 0.0));
+    }
+
+    /**
+     * An overflow hit's sprint push is never sent, in 1.7.10 or here, so it waits in the server's motion for the
+     * player. A fire or poison tick that sent that motion knocked them a second time.
+     */
+    @Test
+    void environmentDamageStaysSilentWhileAnUnsentPushCanBeInTheMotion() {
+        final LivingEntity victim = victim();
+        final DamageWindows windows = new DamageWindows();
+        victim.invulnerableDuration = 20;
+        windows.push(0.38, 100); // the hcfr profile's extra-horizontal, from a sprint hit inside the window at tick 100
+
+        // 11 ticks on no window is in its first half, but the server's motion still holds 0.18 of the push
+        windows.switchTo(victim, DamageWindows.OTHER, 20, 111);
+        assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY, 0.18));
+        assertTrue(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.ALWAYS, 0.18)); // 26.x sends it, push and all
+        windows.switchTo(victim, DamageWindows.MELEE, 20, 111);
+
+        // On the ground the push is gone in a few ticks. Once the motion has settled the tick is sent, as 1.7.10 sent it
+        windows.switchTo(victim, DamageWindows.OTHER, 20, 121);
+        assertTrue(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY, 0.0));
+        windows.switchTo(victim, DamageWindows.MELEE, 20, 121);
+        // and the push stays gone, whatever moves the player next
+        windows.switchTo(victim, DamageWindows.OTHER, 20, 131);
+        assertTrue(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY, 0.2));
+        windows.switchTo(victim, DamageWindows.MELEE, 20, 131);
+
+        // A player who keeps moving (sprint jumps) is silent only while the push could last in the air:
+        // 0.38 x 0.91^51 = 0.0031, 0.38 x 0.91^52 = 0.0028, and motion under 0.003 is zeroed
+        windows.push(0.38, 200);
+        windows.switchTo(victim, DamageWindows.OTHER, 20, 251);
+        assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY, 0.2));
+        windows.switchTo(victim, DamageWindows.MELEE, 20, 251);
+        windows.switchTo(victim, DamageWindows.OTHER, 20, 252);
+        assertTrue(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY, 0.2));
     }
 
     @Test

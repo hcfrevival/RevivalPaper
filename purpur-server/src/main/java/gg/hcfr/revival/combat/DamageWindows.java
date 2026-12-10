@@ -3,6 +3,7 @@ package gg.hcfr.revival.combat;
 import gg.hcfr.revival.Revival;
 import gg.hcfr.revival.config.DamageWindowSettings;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -37,6 +38,38 @@ public final class DamageWindows {
     private final int[] duration = new int[4];
     private int active = MELEE;
     private long now;
+
+    /** {@code LivingEntity.aiStep} zeroes motion under this. */
+    static final double SETTLED = 0.003;
+    /** The slowest a push fades: one tick of air friction. */
+    static final double PUSH_FADE = 0.91;
+
+    private double unsentPush;
+    private long unsentPushTick;
+
+    /**
+     * An overflow hit pushed this player without sending it, as 1.7.10 did ({@link LegacyKnockback#targetMovement}).
+     * The push waits in the server's motion for them, and the next fire or poison tick that sends that motion would
+     * deliver it: a tick that knocks. Until the push has faded, {@code environment-velocity: legacy} keeps those
+     * ticks silent.
+     */
+    static void unsentPush(final ServerPlayer victim, final double horizontalSpeed) {
+        if (horizontalSpeed <= SETTLED || !enabled(victim)) {
+            return;
+        }
+        final DamageWindows windows = victim.revivalDamageWindows != null ? victim.revivalDamageWindows : (victim.revivalDamageWindows = new DamageWindows());
+        windows.push(horizontalSpeed, net.minecraft.server.MinecraftServer.currentTick);
+    }
+
+    void push(final double horizontalSpeed, final long tick) {
+        this.unsentPush = this.pushLeft(tick) + horizontalSpeed;
+        this.unsentPushTick = tick;
+    }
+
+    // The most that can be left of the unsent pushes
+    private double pushLeft(final long tick) {
+        return this.unsentPush * Math.pow(PUSH_FADE, tick - this.unsentPushTick);
+    }
 
     /** Swaps the window for this damage into the victim's fields; returns the channel {@link #exit} restores, or {@link #NONE}. */
     public static int enter(final LivingEntity victim, final DamageSource source) {
@@ -73,7 +106,8 @@ public final class DamageWindows {
      * packet. 1.7.10 and 26.x send it for every fresh hit, but one shared window swallowed fire, poison and fall
      * damage for half a window after each hit, so it never reached a player in the middle of a knock. With split
      * windows that damage lands, and the server's motion for a player doesn't hold the knock they are flying on, so
-     * the packet would replace it. Only damage with no attacker is held back; every other hit carries its own knock.
+     * the packet would replace it. It can also hold an overflow hit's push that was never sent, which the packet would
+     * deliver as a second knock. Only damage with no attacker is held back; every other hit carries its own knock.
      */
     public static boolean sendsVelocity(final LivingEntity victim, final DamageSource source) {
         final DamageWindows windows = victim.revivalDamageWindows;
@@ -81,15 +115,24 @@ public final class DamageWindows {
             return true;
         }
         final DamageWindowSettings settings = Revival.settings().legacyCombat(victim.level().getWorld().getName()).damageWindows();
-        return !settings.enabled() || windows.sendsVelocity(settings.environmentVelocity());
+        return !settings.enabled() || windows.sendsVelocity(settings.environmentVelocity(), victim.getDeltaMovement().horizontalDistance());
     }
 
-    boolean sendsVelocity(final DamageWindowSettings.EnvironmentVelocity mode) {
+    boolean sendsVelocity(final DamageWindowSettings.EnvironmentVelocity mode, final double horizontalSpeed) {
         return switch (mode) {
             case ALWAYS -> true;
             case NEVER -> false;
-            case LEGACY -> !this.heldElsewhere();
+            case LEGACY -> !this.heldElsewhere() && !this.holdsUnsentPush(horizontalSpeed);
         };
+    }
+
+    // Whether the server's motion for the player can still hold an unsent push: it still moves sideways, and the push,
+    // fading at its slowest, hasn't run out. A player's own movement is not in that motion, only pushes and jumps are
+    private boolean holdsUnsentPush(final double horizontalSpeed) {
+        if (this.unsentPush != 0.0 && (horizontalSpeed <= SETTLED || this.pushLeft(this.now) <= SETTLED)) {
+            this.unsentPush = 0.0;
+        }
+        return this.unsentPush != 0.0;
     }
 
     // Whether another channel's window is in its first half, where 1.7.10's single window dropped lesser damage
