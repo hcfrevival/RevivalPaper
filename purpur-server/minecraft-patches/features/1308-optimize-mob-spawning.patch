@@ -13,7 +13,7 @@ Changes:
 - Avoid repeated spawn list lookups for newly selected mobs if no PreCreatureSpawnEvent listeners
 
 diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
-index f063995704fcbcfd1e63dc5c176302260c0b2cd3..d08aaddacc2439730930f94a6836296eeda3c3e2 100644
+index 78379ed8f01c838119f822865cb323f62c219e1b..33d4bbdbfef03ae2b32cc34f4416973e5c8d1dc7 100644
 --- a/net/minecraft/server/level/ChunkMap.java
 +++ b/net/minecraft/server/level/ChunkMap.java
 @@ -263,6 +263,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP

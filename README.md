@@ -333,7 +333,9 @@ blocks being skipped, a joining player holding a chunk ticket until their chunks
 rest are not.
 
 The largest group, 85 patches, is on the path every player takes each tick: packet and chunk encoding, movement and
-collisions, block and chunk lookups, inventories, effects, attributes and advancements.
+collisions, block and chunk lookups, inventories, effects, attributes and advancements. Seven more are in
+the entity tracker, which decides what each player is told about the entities near them; they run on the main
+thread, as the tracker does on Purpur.
 
 Four fixes come with them, also without a switch:
 

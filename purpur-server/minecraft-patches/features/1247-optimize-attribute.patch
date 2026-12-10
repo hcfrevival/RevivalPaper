@@ -5,10 +5,10 @@ Subject: [PATCH] optimize attribute
 
 
 diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index 72ab6239c2b608de6c1e064375b13d2a9f45a692..6f20d1a4cd422a82a172e729d3c3ac6866da35e4 100644
+index 35d10ad68fc41798283ed2b54f2b08c6d19d06f7..c3502d5c03a4fe54c2c783237eb749b7d1341bbf 100644
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
-@@ -514,7 +514,7 @@ public class ServerEntity {
+@@ -516,7 +516,7 @@ public class ServerEntity {
                  this.synchronizer.sendToTrackingPlayersAndSelf(new ClientboundUpdateAttributesPacket(this.entity.getId(), attributes));
              }
  

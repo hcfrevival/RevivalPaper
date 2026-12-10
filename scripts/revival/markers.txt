@@ -121,6 +121,8 @@ purpur-server/src/minecraft/java/net/minecraft/world/entity/raid/Raid.java | pri
 purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | this.setOnGroundWithMovement(this.verticalCollisionBelow, this.horizontalCollision, movement); // Gale - VMP - skip entity move if movement is zero - diff on change
 # 1152-Store-mob-counts-in-an-array
 purpur-server/src/minecraft/java/net/minecraft/world/level/LocalMobCapCalculator.java | return this.counts[category.ordinal()] < category.getMaxInstancesPerChunk(); // Gale - VMP - store mob counts in an array
+# 1153-Use-linked-map-for-entity-trackers
+purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | public final Int2ObjectMap<ChunkMap.TrackedEntity> entityMap = new it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap<>(); // Gale - VMP - use linked map for entity trackers - provides faster iteration
 # 1156-Skip-cloning-advancement-criteria
 purpur-server/src/minecraft/java/net/minecraft/advancements/Advancement.java | this(parent, display, rewards, criteria, requirements, sendsTelemetryEvent, display.map(Advancement::decorateName)); // Gale - Mirai - skip cloning advancement criteria
 # 1157-Reduce-block-destruction-packet-allocations
@@ -141,10 +143,16 @@ purpur-server/src/minecraft/java/net/minecraft/network/VarInt.java | static Byte
 purpur-server/src/minecraft/java/net/minecraft/server/level/ServerChunkCache.java | spawnPersistent = this.level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.ANIMAL) != 0L && this.level.getGameTime() % this.level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.ANIMAL) == 0L; // CraftBukkit // Leaf - Pufferfish - async mob spawning
 # 1178-Pufferfish-Dynamic-Activation-of-Brain
 purpur-server/src/minecraft/java/net/minecraft/world/entity/animal/allay/Allay.java | if ((getRider() == null || !this.isControllable()) && this.behaviorTick++ % this.activatedPriority == 0) // Purpur - only use brain if no rider // Pufferfish
+# 1194-Reduce-canSee-work
+purpur-server/src/minecraft/java/net/minecraft/world/level/Level.java | && !((net.minecraft.server.level.ServerPlayer) source).getBukkitEntity().canSee(((net.minecraft.server.level.ServerPlayer) entity).getBukkitEntity())) {
 # 1195-Fix-sprint-glitch
 purpur-server/src/minecraft/java/net/minecraft/world/entity/LivingEntity.java | this.entityData.set(LivingEntity.DATA_HEALTH_ID, player.getScaledHealth()); // Leaf - Fix sprint glitch
+# 1201-SparklyPaper-Skip-distanceToSqr-call-in-ServerEntity
+purpur-server/src/minecraft/java/net/minecraft/server/level/ServerEntity.java | if (movement != this.lastSentMovement) { // SparklyPaper start - skip distanceToSqr call in ServerEntity#sendChanges if the delta movement hasn't changed
 # 1202-SparklyPaper-Skip-MapItem-update-if-the-map-does-not
 purpur-server/src/minecraft/java/net/minecraft/world/item/MapItem.java | if (!data.locked && slot != null && slot.getType() == EquipmentSlot.Type.HAND && shouldUpdateMap(data)) { // SparklyPaper - don't update maps if they don't have the CraftMapRenderer in the render list
+# 1203-SparklyPaper-Optimize-canSee-checks
+purpur-server/src/minecraft/java/net/minecraft/server/level/ChunkMap.java | if (visibleToPlayer && !player.getBukkitEntity().canSeeChunkMapUpdatePlayer(this.entity.getBukkitEntity())) { // Paper - only consider hits // SparklyPaper - optimize canSee checks
 # 1205-Remove-useless-creating-stats-json-bases-on-player-n
 purpur-server/src/minecraft/java/net/minecraft/server/players/PlayerList.java | // Leaf start - Remove useless creating stats json bases on player name logic
 # 1218-Remove-stream-in-entity-visible-effects-filter
@@ -199,6 +207,10 @@ purpur-server/src/minecraft/java/net/minecraft/world/level/BlockGetter.java | fo
 purpur-server/src/minecraft/java/net/minecraft/world/level/chunk/LevelChunk.java | private final Map<BlockPos, LevelChunk.RebindableTickingBlockEntityWrapper> tickersInLevel = gg.hcfr.revival.perf.Perf.optimizeBlockEntities ? new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<>() : new HashMap<>(); // Leaf - Optimise BlockEntities tickersInLevel
 # 1299-Optimise-player-movement-checks
 purpur-server/src/minecraft/java/net/minecraft/world/entity/Entity.java | if (!gg.hcfr.revival.perf.Perf.optimizePlayerMovement) delta = this.maybeBackOffFromEdge(delta, moverType); // Leaf - Optimise player movement checks
+# 1301-Optimize-getScaledTrackingDistance
+purpur-server/src/minecraft/java/net/minecraft/server/dedicated/DedicatedServer.java | return this.getProperties().entityBroadcastRangePercentage.get(); // Leaf - Optimize getScaledTrackingDistance - diff on change
+# 1302-Optimize-SynchedEntityData-packDirty
+purpur-server/src/minecraft/java/net/minecraft/network/syncher/SynchedEntityData.java | ArrayList<SynchedEntityData.DataValue<?>> result = new ArrayList<>(count);
 # 1303-Cache-block-state-tags
 purpur-server/src/minecraft/java/net/minecraft/world/entity/vehicle/DismountHelper.java | return ((blockState.tagFlag & (gg.hcfr.revival.perf.util.BlockMasks.TRAP_DOOR_CL_OPEN | gg.hcfr.revival.perf.util.BlockMasks.CLIMBABLE_TAG)) == 0) // Leaf - Cache block state tags
 # 1306-optimise-ChunkGenerator-getMobsAt
@@ -293,6 +305,8 @@ paper-server/src/test/java/net/minecraft/network/VarIntLongTest.java | Assertion
 paper-server/src/test/java/net/minecraft/network/VarIntLongTest.java | Assertions.assertEquals(buf1.getByte(i), buf2.getByte(i), "Buffer byte (at index " + i + ") in optimized buffer (" + buf2.getByte(i) + " (binary: " + padStringWithLeadingZeros(Integer.toBinaryString(Byte.toUnsignedInt(buf2.getByte(i))), 8) + ")) is not equal to the same byte in original buffer (" + buf1.getByte(i) + " (binary: " + padStringWithLeadingZeros(Integer.toBinaryString(Byte.toUnsignedInt(buf1.getByte(i))), 8) + ")) for test case value " + value + " (binary: " + padStringWithLeadingZeros(Integer.toBinaryString(value), 32) + ")");
 # 1130-Skip-event-if-no-listeners
 paper-server/src/main/java/io/papermc/paper/plugin/manager/PaperEventManager.java | RegisteredListener[] listeners = event.getHandlers().getRegisteredListeners();
+# 1131-SparklyPaper-Optimize-canSee-checks
+paper-server/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java | return this.equals(entity) || entity.isVisibleByDefault() ^ (!invertedVisibilityEntities.isEmpty() && this.invertedVisibilityEntities.containsKey(entity.getUniqueId())); // SPIGOT-7312: Can always see self // SparklyPaper - optimize canSee checks
 # 1141-Faster-CraftServer-getworlds-list-creation
 paper-server/src/main/java/org/bukkit/craftbukkit/CraftServer.java | return new it.unimi.dsi.fastutil.objects.ObjectArrayList<World>(this.worlds.values()); // Leaf - Faster CraftServer#getWorlds list creation
 # 1142-Cache-chunk-key

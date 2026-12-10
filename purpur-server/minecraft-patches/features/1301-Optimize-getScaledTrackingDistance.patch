@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hayanesuru <hayanesuru@outlook.jp>
+Date: Sat, 17 May 2025 19:01:50 +0900
+Subject: [PATCH] Optimize getScaledTrackingDistance
+
+
+diff --git a/net/minecraft/server/dedicated/DedicatedServer.java b/net/minecraft/server/dedicated/DedicatedServer.java
+index b80f37b44c32a55de9b2d2cb1c3c36f531a502c8..d1a9fa2e2911d3943eabf1d73cee72caef3ffd1d 100644
+--- a/net/minecraft/server/dedicated/DedicatedServer.java
++++ b/net/minecraft/server/dedicated/DedicatedServer.java
+@@ -978,11 +978,15 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
+ 
+     @Override
+     public int getScaledTrackingDistance(final int range) {
+-        return this.entityBroadcastRangePercentage() * range / 100;
++        // Leaf start - Optimize getScaledTrackingDistance
++        int p = this.getProperties().entityBroadcastRangePercentage.get();
++        if (p == 100) return range;
++        return p * range / 100;
++        // Leaf end - Optimize getScaledTrackingDistance
+     }
+ 
+     public int entityBroadcastRangePercentage() {
+-        return this.getProperties().entityBroadcastRangePercentage.get();
++        return this.getProperties().entityBroadcastRangePercentage.get(); // Leaf - Optimize getScaledTrackingDistance - diff on change
+     }
+ 
+     public void setEntityBroadcastRangePercentage(final int range) {
