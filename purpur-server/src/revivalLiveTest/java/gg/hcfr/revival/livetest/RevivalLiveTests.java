@@ -91,6 +91,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class RevivalLiveTests extends JavaPlugin implements Listener {
 
     static final String NONCE_PROPERTY = "revival.livetest.nonce";
+    /** {@code perf} runs the performance smoke test instead of the combat scenarios. */
+    static final String SUITE_PROPERTY = "revival.livetest.suite";
+    /** Whether the run's revival.yml has every performance switch on; the smoke test checks the server agrees. */
+    static final String PERF_ON_PROPERTY = "revival.livetest.perf-on";
     private static final double EPSILON = 1.0E-3;
 
     private final Deque<Step> steps = new ArrayDeque<>();
@@ -157,6 +161,13 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.revivalKnocks++;
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCreatureSpawn(final org.bukkit.event.entity.CreatureSpawnEvent event) {
+        if (event.getSpawnReason() == org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.NATURAL) {
+            this.naturalSpawns++;
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onLaunch(final ProjectileLaunchEvent event) {
         if (this.gatedPotion != null && event.getEntity().getEntityId() == this.gatedPotion.getId()) {
@@ -178,6 +189,10 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.server = ((CraftServer) this.getServer()).getServer();
             this.level = ((CraftWorld) this.getServer().getWorlds().getFirst()).getHandle();
             this.spawn = this.level.getWorld().getSpawnLocation();
+            if ("perf".equals(System.getProperty(SUITE_PROPERTY))) {
+                this.perfSuite();
+                return;
+            }
             // Slimes spawn at this height in a flat world's slime chunks, a different handful every run, then hop at the
             // players and shove them mid-scenario. server.properties can't stop them: 26.x has spawn_mobs as a game rule instead
             this.level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SPAWN_MOBS, false, this.level);
@@ -1974,6 +1989,81 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         final Arrow arrow = new Arrow(this.level, this.attacker, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
         arrow.setDeltaMovement(0.0, 0.0, 2.0);
         return this.hurt(this.level.damageSources().arrow(arrow, this.attacker), damage);
+    }
+
+    // Performance smoke test ---------------------------------------------------------------------------------------
+    // None of the code ported from Leaf runs on an empty server, so a boot check proves nothing about it. This puts a
+    // player among mobs at night and checks that spawning, the mob cap, pathing and despawning still do their job,
+    // with the performance switches as the run's revival.yml has them.
+
+    private static final int PERF_TICKS = 600;
+    private static final double PERF_RING = 20.0;
+    private int naturalSpawns;
+    private final List<org.bukkit.entity.Entity> perfZombies = new java.util.ArrayList<>();
+    private Location perfCentre;
+    private org.bukkit.entity.Entity perfFarZombie;
+    private double perfClosest = Double.MAX_VALUE;
+    private int perfPeakMonsters;
+
+    private void perfSuite() {
+        final boolean expectOn = Boolean.getBoolean(PERF_ON_PROPERTY);
+        final java.util.Map<String, Boolean> switches = gg.hcfr.revival.perf.Perf.applied().switches();
+        this.check(switches.values().stream().allMatch(on -> on == expectOn), "every performance switch is " + (expectOn ? "on" : "off") + ": " + switches);
+
+        final org.bukkit.World world = this.level.getWorld();
+        // The middle of the spawn chunk. On a chunk border (the world spawn is on a corner) a shove moves the player to
+        // the next chunk and back, and the area the mob cap counts moves with it
+        this.perfCentre = new Location(world, (this.spawn.getBlockX() >> 4 << 4) + 8.5, this.spawn.getY(), (this.spawn.getBlockZ() >> 4 << 4) + 8.5);
+        world.setTime(18000L); // midnight, so monsters spawn on the surface
+        world.setDifficulty(org.bukkit.Difficulty.NORMAL);
+        this.attackerConnection = new RecordingConnection();
+        this.attacker = this.fakePlayer("RevivalPerf", this.attackerConnection);
+        // Takes no damage but is still a target, so the zombies keep coming for the whole run
+        this.attacker.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 20 * 600, 4));
+        // Held in place: mobs shove the player around otherwise, which moves the area the mob cap counts
+        this.getServer().getScheduler().runTaskTimer(this, () -> {
+            this.attacker.snapTo(this.perfCentre.getX(), this.perfCentre.getY(), this.perfCentre.getZ(), 0.0F, 0.0F);
+            this.attacker.doTick();
+            for (final org.bukkit.entity.Entity zombie : this.perfZombies) {
+                if (zombie.isValid()) {
+                    this.perfClosest = Math.min(this.perfClosest, zombie.getLocation().distance(this.perfCentre));
+                }
+            }
+            this.perfPeakMonsters = Math.max(this.perfPeakMonsters, this.attacker.mobCounts[net.minecraft.world.entity.MobCategory.MONSTER.ordinal()]);
+        }, 1L, 1L);
+
+        // The player has to land and the chunks around it load first: mobs summoned earlier fall or are unloaded
+        this.after(80, "summon mobs around the player", () -> {
+            for (int i = 0; i < 60; i++) {
+                final double angle = Math.PI * 2.0 * i / 60.0;
+                final Location at = this.perfCentre.clone().add(Math.cos(angle) * PERF_RING, 0.0, Math.sin(angle) * PERF_RING);
+                switch (i % 3) {
+                    case 0 -> this.perfZombies.add(world.spawnEntity(at, org.bukkit.entity.EntityType.ZOMBIE));
+                    case 1 -> world.spawnEntity(at, org.bukkit.entity.EntityType.VILLAGER);
+                    default -> world.spawnEntity(at, org.bukkit.entity.EntityType.COW);
+                }
+            }
+            // Past the hard despawn range (128 blocks) of the only player, in a chunk that keeps ticking
+            final Location far = this.perfCentre.clone().add(200.0, 0.0, 0.0);
+            world.setChunkForceLoaded(far.getBlockX() >> 4, far.getBlockZ() >> 4, true);
+            world.getChunkAt(far);
+            this.perfFarZombie = world.spawnEntity(far, org.bukkit.entity.EntityType.ZOMBIE);
+            this.check(this.perfFarZombie.isValid() && this.perfZombies.stream().allMatch(org.bukkit.entity.Entity::isValid), "20 zombies, 20 villagers and 20 cows stand " + PERF_RING + " blocks from the player");
+        });
+        this.after(PERF_TICKS, "mobs spawn, path and despawn", () -> {
+            // The crowd around the player kills some of them (entity cramming), which is vanilla; despawning one would not be
+            final long despawned = this.perfZombies.stream()
+                .filter(zombie -> ((org.bukkit.craftbukkit.entity.CraftEntity) zombie).getHandle().getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.DISCARDED).count();
+            this.check(despawned == 0, "none of the 20 zombies near the player despawned (" + this.perfZombies.stream().filter(org.bukkit.entity.Entity::isValid).count() + " are alive)");
+            this.check(this.perfClosest < 6.0, "a zombie walked from " + PERF_RING + " blocks to " + this.perfClosest + " blocks from the player");
+            this.check(!this.perfFarZombie.isValid(), "a zombie 200 blocks from the only player despawned");
+            this.check(this.naturalSpawns > 0, this.naturalSpawns + " mobs spawned naturally in " + PERF_TICKS + " ticks");
+            // The server's own count of monsters near the player, sampled every tick. Stock Purpur stops at
+            // spawn-limits.monsters (70); a spawner that lost count puts several hundred here in this time. The margin
+            // is for jockeys, whose rider is only counted the tick after it spawns.
+            this.check(this.perfPeakMonsters > 0 && this.perfPeakMonsters <= 75, "at most " + this.perfPeakMonsters + " monsters counted against the player at once; the cap is 70");
+        });
+        this.next();
     }
 
     // Helpers ------------------------------------------------------------------------------------------------------

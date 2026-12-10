@@ -19,9 +19,11 @@ plugin API) stays vanilla 26.x. All of it is configured in one file, `revival.ym
 > [!IMPORTANT]
 > **The port to 26.4 is in progress.** This repository replaced the Leaf-based fork, now
 > [RevivalPaper-Legacy](https://github.com/hcfrevival/RevivalPaper-Legacy) (Minecraft 26.2), because Leaf has no
-> 26.4 build. So far only `revival.yml` and `/revival` work here. The combat and masking hooks described below
-> are being ported in [#3](https://github.com/hcfrevival/RevivalPaper/issues/3); until they land, every hit
-> plays as it does on Purpur, whatever `revival.yml` and `/revival status` say.
+> 26.4 build. So far `revival.yml`, `/revival` and the mob spawning switches under [`performance`](#performance)
+> work here; the rest of Leaf's performance work follows in [#2](https://github.com/hcfrevival/RevivalPaper/issues/2).
+> The combat and masking hooks described below are being ported in
+> [#3](https://github.com/hcfrevival/RevivalPaper/issues/3); until they land, every hit plays as it does on Purpur,
+> whatever `revival.yml` and `/revival status` say.
 
 > [!NOTE]
 > Upstream is pinned to the commits in the table. We merge Purpur `ver/26.4` by hand, about once a week, and
@@ -299,6 +301,30 @@ the real values and nobody stays held back on an old answer. `/revival status` s
 how often the cap ran out; raise the cap if it runs out often. With the facing rule on, every viewer with its back to a
 player can be frozen for it, so thousands of frozen pairs in a large fight is normal.
 
+### `performance`
+
+Optimisations ported from [Leaf](https://github.com/Winds-Studio/Leaf), under Leaf's key names. **Every switch is off
+by default**, which leaves Purpur's behaviour. The section is read once, at startup: `/revival reload` leaves it alone
+and says so when the file no longer matches what is running, and `/revival status performance` shows what is running.
+
+| Key | Default | What it does |
+|---|---|---|
+| `async-mob-spawning.enabled` | `false` | Count mobs for the spawn caps on a second thread; the spawns themselves stay on the main thread. Only worlds with Paper's `per-player-mob-spawns` on use it, and startup warns about any that don't. |
+| `optimize-mob-spawning` | `false` | Find the chunks to spawn in, and the player nearest a spawn position, from one index built per tick. |
+| `optimize-mob-despawn` | `false` | Find the player nearest each mob from one index built per tick, instead of a scan over the players for every mob. |
+| `throttle-mob-spawning.enabled` | `false` | Skip most spawn attempts in a chunk where they keep failing. |
+| `throttle-mob-spawning.<category>.min-failed` | `8` | Failed attempts in a row before a chunk is throttled for that category: `monster`, `creature`, `ambient`, `axolotls`, `underground_water_creature`, `water_creature` or `water_ambient`. `-1` never throttles it. |
+| `throttle-mob-spawning.<category>.spawn-chance` | `25.0` | Percentage of attempts a throttled chunk still makes. |
+
+Some of the ported code has no switch, as on Leaf: faster lookups that give the same result as Purpur's.
+[`docs/revival/leaf-ports.md`](docs/revival/leaf-ports.md) lists every Leaf patch, which ones are ported and why the
+rest are not. Two things they add outside `revival.yml`:
+
+- Paper's world config gains `entities.spawning.spawning-throttle` (a Paper pull request Leaf carries), off by
+  default. Chunks remember their failed spawn attempts for it, in an extra tag older servers ignore.
+- `-Drevival.enable-fma=true` on the command line uses fused multiply-add for the nearest-player distance math
+  (Leaf's `-DLeaf.enableFMA`).
+
 ### Knockback profiles
 
 A world picks a profile with `legacy-combat.knockback-profile`. These presets are built in:
@@ -339,7 +365,7 @@ Everything is under `/revival`, op-only by default.
 |---|---|---|
 | `/revival reload` | `revival.command.reload` | Re-read `revival.yml`. |
 | `/revival version` | `revival.command.version` | Show the build and `revival.yml` config version. |
-| `/revival status [server \| combat \| obfuscator \| gate]` | `revival.command.version` | Everything RevivalPaper is running with, and what it has been doing. See below. |
+| `/revival status [server \| combat \| obfuscator \| gate \| performance]` | `revival.command.version` | Everything RevivalPaper is running with, and what it has been doing. See below. |
 | `/revival kb list` | `revival.command.knockback` | List profiles, whether presets were edited, and which worlds use them. |
 | `/revival kb show <profile>` | | Every value of a profile. |
 | `/revival kb set <profile> <key> <value>` | | Change one value, live. |
@@ -409,6 +435,9 @@ Optional checks:
 # Live-server tests: two fake players fight on a throwaway server (they fail until #3 lands the hooks)
 ./gradlew :purpur-server:revivalLiveTestPlugin && python3 scripts/revival/live-tests.py
 
+# Performance smoke test: a player among mobs at night, with the performance switches off and then on
+python3 scripts/revival/live-tests.py --suite perf
+
 # Core contract tests: hcfrevival/core's own harnesses run on this jar (needs a built core checkout)
 ./gradlew :purpur-api:jar
 python3 scripts/revival/core-contract.py --core <path to core>
@@ -425,9 +454,10 @@ real client before a server moves to a new build.
 ### CI
 
 [`.github/workflows/revival-ci.yml`](.github/workflows/revival-ci.yml) runs on every pull request and push to
-`ver/26.4`: apply patches, marker check, unit tests, Paperclip jar, and a boot check (the server starts, writes
-`revival.yml` and answers `/revival version`). The live-server tests and the core contract tests are in the
-workflow but switched off until #3 lands the hooks. It uploads `revivalpaper-26.4.jar` as an artifact. CI is
+`ver/26.4`: apply patches, marker check, unit tests, Paperclip jar, a boot check (the server starts, writes
+`revival.yml` and answers `/revival`; then again with every performance switch on) and the performance smoke test.
+The combat live-server tests and the core contract tests are in the workflow but switched off until #3 lands the
+hooks. It uploads `revivalpaper-26.4.jar` as an artifact. CI is
 the build of record.
 
 ## Releases
@@ -446,10 +476,12 @@ new build reaches them only when that pin is bumped.
 | `purpur-server/src/revivalLiveTest/` | Live-server test plugin |
 | `purpur-server/minecraft-patches/features/1000-*` | Hooks into Minecraft |
 | `purpur-server/paper-patches/features/1000-*` | Hooks into Paper and CraftBukkit |
+| `*/features/1100-*` and up | Patches ported from Leaf, numbered 1100 + Leaf's number |
+| `purpur-server/src/main/java/gg/hcfr/revival/perf/` | The ported patches' helper classes and the `performance` switches |
 | `purpur-api/src/main/java/gg/hcfr/revival/api/` | Plugin API and events |
 | `gradle/revival.gradle.kts` | Test tasks and jar branding |
-| `scripts/revival/` | Marker list and check, live-test and core contract runners |
-| `docs/revival/` | GrimAC checklist |
+| `scripts/revival/` | Marker list and check, patch export and Leaf port tool, live-test and core contract runners |
+| `docs/revival/` | GrimAC checklist, Leaf port manifest |
 
 Everything else (patches `0001`–`0999`, the per-file patches, `org.purpurmc`, ...) is upstream Purpur.
 
@@ -464,6 +496,8 @@ Read [`AGENTS.md`](AGENTS.md) first. In short:
   `scripts/revival/markers.txt`.
 - Every new constant gets a `revival.yml` key, and every formula gets a golden-value test against 1.7.10.
 - Leave upstream files alone unless there's no other way, and say why in the PR.
+- Patches ported from Leaf (`1100` and up) are the exception to the two rules about hunks: they stay as their
+  authors wrote them.
 
 To update Purpur, merge its `ver/26.4` branch by hand (about weekly; nothing syncs it automatically), fix any
 `1000+` patch that no longer applies, run the marker check and tests, and update the pinned commits at the top
@@ -472,4 +506,7 @@ of this file. Keep our `README.md` when Purpur's changes.
 ## Credits and license
 
 RevivalPaper is built on [Purpur](https://github.com/PurpurMC/Purpur) and [Paper](https://github.com/PaperMC/Paper).
-The 1.7.10 velocity model follows SportBukkit. Licensing follows upstream; see [`LICENSE`](LICENSE).
+The 1.7.10 velocity model follows SportBukkit. The performance work is ported from
+[Leaf](https://github.com/Winds-Studio/Leaf), which carries patches from [Gale](https://github.com/Dreeam-qwq/Gale),
+[Pufferfish](https://github.com/pufferfish-gg/Pufferfish), VMP and Paper pull requests; each ported patch keeps its
+author and license header. Licensing follows upstream; see [`LICENSE`](LICENSE).

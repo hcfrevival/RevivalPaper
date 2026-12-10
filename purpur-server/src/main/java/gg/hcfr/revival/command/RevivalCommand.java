@@ -119,6 +119,9 @@ public final class RevivalCommand extends Command {
         } else {
             Command.broadcastCommandMessage(sender, Component.text("revival.yml reloaded.", NamedTextColor.GREEN));
         }
+        if (result.loaded() && RevivalConfig.performanceRestartNeeded()) {
+            sender.sendMessage(Component.text("The performance section differs from what this server started with. It is only read at startup, so restart to apply it.", NamedTextColor.YELLOW));
+        }
     }
 
     private void version(final CommandSender sender) {

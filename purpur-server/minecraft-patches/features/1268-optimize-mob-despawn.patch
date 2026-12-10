@@ -1,0 +1,60 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hayanesuru <hayanesuru@outlook.jp>
+Date: Fri, 4 Jul 2025 03:22:38 +0900
+Subject: [PATCH] optimize mob despawn
+
+
+diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
+index 8eff57f8cfda9a69f42b2b037f86aa29eb65720d..b46a34544f5022778584d00c5c68aff0bb9734cd 100644
+--- a/net/minecraft/server/level/ServerLevel.java
++++ b/net/minecraft/server/level/ServerLevel.java
+@@ -906,13 +906,14 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+             }
+ 
+             io.papermc.paper.entity.activation.ActivationRange.activateEntities(this); // Paper - EAR
++            boolean didDespawn = tickRateManager.runsNormally() && despawnMap.tick(this, this.entityTickList); // Leaf - optimize despawn
+             this.entityTickList
+                 .forEach(
+                     entity -> {
+                         if (!entity.isRemoved()) {
+                             if (!tickRateManager.isEntityFrozen(entity)) {
+                                 profiler.push("checkDespawn");
+-                                entity.checkDespawn();
++                                if (!didDespawn) entity.checkDespawn(); // Leaf - optimize despawn
+                                 profiler.pop();
+                                 if (true) { // Paper - rewrite chunk system
+                                     Entity vehicle = entity.getVehicle();
+@@ -1039,6 +1040,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+     }
+     // Paper end - optimise random ticking
+ 
++    private final gg.hcfr.revival.perf.world.DespawnMap despawnMap = new gg.hcfr.revival.perf.world.DespawnMap(); // Leaf - optimize despawn
+     public void tickChunk(final LevelChunk chunk, final int tickSpeed) {
+         final ca.spottedleaf.moonrise.common.util.SimpleThreadUnsafeRandom simpleRandom = this.simpleRandom; // Paper - optimise random ticking
+         ChunkPos chunkPos = chunk.getPos();
+diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
+index b95f1181e961205d60671444653e1ec61fb2fc70..fdd5bc74d062a3c39cf6aa582060c1275b4c58ad 100644
+--- a/net/minecraft/world/entity/Entity.java
++++ b/net/minecraft/world/entity/Entity.java
+@@ -272,7 +272,7 @@ public abstract class Entity
+     public double xo;
+     public double yo;
+     public double zo;
+-    private Vec3 position;
++    public Vec3 position; // Leaf - optimize mob despawn - public, as leaf.at has it
+     private BlockPos blockPosition;
+     private ChunkPos chunkPosition;
+     private Vec3 deltaMovement = Vec3.ZERO;
+diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
+index 6317ec7c915f8d9e8f5f9370245568a87ad808bd..9616c71416b290d9921415d3d634eeff99acc44e 100644
+--- a/net/minecraft/world/entity/LivingEntity.java
++++ b/net/minecraft/world/entity/LivingEntity.java
+@@ -254,7 +254,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+     public @Nullable EntityReference<Player> lastHurtByPlayer;
+     public int lastHurtByPlayerMemoryTime;
+     protected boolean dead;
+-    protected int noActionTime;
++    public int noActionTime; // Leaf - optimize mob despawn - public, as leaf.at has it
+     public float lastHurt;
+     public gg.hcfr.revival.combat.@org.jspecify.annotations.Nullable DamageWindows revivalDamageWindows; // Revival - Damage windows
+     protected boolean jumping;

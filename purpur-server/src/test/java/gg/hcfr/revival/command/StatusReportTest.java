@@ -60,7 +60,7 @@ class StatusReportTest {
     void everySectionInOrder() {
         final List<String> headings = StatusReport.lines(RevivalSettings.DEFAULTS, runtime(NO_OBFUSCATOR, NO_GATE), EnumSet.allOf(StatusReport.Section.class)).stream()
             .filter(StatusReport.Line::heading).map(StatusReport.Line::text).toList();
-        assertEquals(List.of("Server", "Legacy combat (world-settings.default)", "Player obfuscator", "Perception gate"), headings);
+        assertEquals(List.of("Server", "Legacy combat (world-settings.default)", "Player obfuscator", "Perception gate", "Performance"), headings);
     }
 
     @Test
@@ -68,7 +68,20 @@ class StatusReportTest {
         final List<StatusReport.Line> lines = StatusReport.lines(RevivalSettings.DEFAULTS, runtime(NO_OBFUSCATOR, NO_GATE), EnumSet.of(StatusReport.Section.GATE));
         assertEquals("Perception gate", lines.getFirst().text());
         assertEquals(1, lines.stream().filter(StatusReport.Line::heading).count());
-        assertEquals(List.of("server", "combat", "obfuscator", "gate"), StatusReport.SECTION_KEYS);
+        assertEquals(List.of("server", "combat", "obfuscator", "gate", "performance"), StatusReport.SECTION_KEYS);
+    }
+
+    @Test
+    void performanceShowsWhatIsRunningAndWhenTheFileDiffers() {
+        final gg.hcfr.revival.config.PerformanceSettings off = RevivalSettings.DEFAULTS.performance();
+        final gg.hcfr.revival.config.PerformanceSettings on = new gg.hcfr.revival.config.PerformanceSettings(true, false, true, false, off.spawnThrottles());
+        final List<StatusReport.Line> same = new java.util.ArrayList<>();
+        StatusReport.performance(same, on, on);
+        assertEquals(List.of("Performance", "On: async-mob-spawning, optimize-mob-despawn", "Off: optimize-mob-spawning, throttle-mob-spawning"), same.stream().map(StatusReport.Line::text).toList());
+        final List<StatusReport.Line> changed = new java.util.ArrayList<>();
+        StatusReport.performance(changed, on, off);
+        assertEquals("On: none", changed.get(1).text());
+        assertTrue(changed.getLast().text().contains("restart"), changed.getLast().text());
     }
 
     @Test

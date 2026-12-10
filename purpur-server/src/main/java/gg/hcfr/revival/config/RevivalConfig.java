@@ -46,6 +46,9 @@ public final class RevivalConfig {
         "Apply changes with /revival reload. If the file has a mistake, the reload is refused and the",
         "previous settings stay live; the console says what is wrong.",
         "",
+        "The performance section holds optimisations ported from Leaf. Every switch is off by default, and the",
+        "section is only read at startup: restart the server to change it.",
+        "",
         "Docs: https://github.com/hcfrevival/RevivalPaper/tree/ver/26.4/docs/revival"
     );
 
@@ -78,6 +81,7 @@ public final class RevivalConfig {
         final Loaded loaded = load(file);
         settings = loaded.settings();
         loaded(loaded, false);
+        gg.hcfr.revival.perf.Perf.apply(loaded.settings().performance());
         gg.hcfr.revival.Revival.startApi();
     }
 
@@ -103,6 +107,11 @@ public final class RevivalConfig {
             failedReloadAtMillis = System.currentTimeMillis();
             return new Reload(false, List.of());
         }
+    }
+
+    /** Whether revival.yml now asks for performance settings other than the ones this server started with. */
+    public static boolean performanceRestartNeeded() {
+        return !settings().performance().equals(gg.hcfr.revival.perf.Perf.applied());
     }
 
     /**
@@ -223,7 +232,8 @@ public final class RevivalConfig {
             SwordBlockingSettings.read(reader),
             PlayerObfuscatorSettings.read(reader),
             EquipmentSettings.read(reader),
-            PerceptionGateSettings.read(reader)
+            PerceptionGateSettings.read(reader),
+            PerformanceSettings.read(reader)
         );
     }
 

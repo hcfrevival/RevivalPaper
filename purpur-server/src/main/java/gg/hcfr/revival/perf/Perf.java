@@ -1,0 +1,65 @@
+package gg.hcfr.revival.perf;
+
+import gg.hcfr.revival.config.PerformanceSettings;
+import gg.hcfr.revival.config.RevivalSettings;
+import java.util.Arrays;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.MobCategory;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The {@code performance} section of revival.yml as plain statics, which is what the code ported from Leaf reads on its
+ * hot paths. They are set once, at startup, before any world loads: several of them size or pick data structures that
+ * live as long as a world does, so {@code /revival reload} does not touch them.
+ */
+public final class Perf {
+
+    private static final Logger LOGGER = LogManager.getLogger("RevivalPaper");
+    private static @Nullable PerformanceSettings applied;
+
+    public static boolean asyncMobSpawning;
+    public static boolean optimizeMobSpawning;
+    public static boolean optimizeMobDespawn;
+    public static boolean throttleMobSpawning;
+    /** By {@link MobCategory} ordinal: failed attempts in a row before a chunk is throttled, -1 for never. */
+    public static long[] throttleMinFailed = new long[MobCategory.values().length];
+    /** By {@link MobCategory} ordinal: the share of attempts a throttled chunk still makes, as a fraction of {@link Integer#MAX_VALUE}. */
+    public static int[] throttleSpawnChance = new int[MobCategory.values().length];
+
+    private Perf() {
+    }
+
+    public static void apply(final PerformanceSettings settings) {
+        applied = settings;
+        asyncMobSpawning = settings.asyncMobSpawning();
+        optimizeMobSpawning = settings.optimizeMobSpawning();
+        optimizeMobDespawn = settings.optimizeMobDespawn();
+        throttleMobSpawning = settings.throttleMobSpawning();
+        Arrays.fill(throttleMinFailed, -1L);
+        settings.spawnThrottles().forEach((category, throttle) -> {
+            throttleMinFailed[category.ordinal()] = throttle.minFailed();
+            throttleSpawnChance[category.ordinal()] = (int) Math.round(throttle.spawnChance() / 100.0 * Integer.MAX_VALUE);
+        });
+    }
+
+    /** The settings the server is running with, which differ from revival.yml when the file changed since startup. */
+    public static PerformanceSettings applied() {
+        final PerformanceSettings live = applied;
+        return live != null ? live : RevivalSettings.DEFAULTS.performance();
+    }
+
+    /** Called once every world has loaded: says which switches are on, and which of them a world's own settings defeat. */
+    public static void serverStarted(final MinecraftServer server) {
+        final String on = String.join(", ", applied().switches().entrySet().stream().filter(java.util.Map.Entry::getValue).map(java.util.Map.Entry::getKey).toList());
+        LOGGER.info("Performance switches on: {}", on.isEmpty() ? "none" : on);
+        for (final ServerLevel level : server.getAllLevels()) {
+            if (asyncMobSpawning && !level.paperConfig().entities.spawning.perPlayerMobSpawns) {
+                LOGGER.warn("performance.async-mob-spawning is on, but world '{}' has per-player-mob-spawns off in Paper's config, so its mobs are still counted on the main thread",
+                    level.getWorld().getName());
+            }
+        }
+    }
+}

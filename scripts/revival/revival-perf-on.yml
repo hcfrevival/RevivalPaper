@@ -1,0 +1,11 @@
+# revival.yml with every performance switch on. CI boots the server with this file and runs the performance
+# smoke test on it (live-tests.py --suite perf). A PR that adds a switch adds it here: the smoke test fails
+# when one is left off.
+config-version: 1
+performance:
+  async-mob-spawning:
+    enabled: true
+  optimize-mob-spawning: true
+  optimize-mob-despawn: true
+  throttle-mob-spawning:
+    enabled: true

@@ -37,7 +37,7 @@ final class StatusReport {
 
     /** The parts of the page, in the order they are shown; {@code /revival status <section>} shows one. */
     enum Section {
-        SERVER, COMBAT, OBFUSCATOR, GATE;
+        SERVER, COMBAT, OBFUSCATOR, GATE, PERFORMANCE;
 
         String key() {
             return this.name().toLowerCase(Locale.ROOT);
@@ -86,6 +86,7 @@ final class StatusReport {
                     case COMBAT -> combat(lines, settings, runtime);
                     case OBFUSCATOR -> obfuscator(lines, settings, runtime);
                     case GATE -> gate(lines, settings.perceptionGate(), runtime.gate());
+                    case PERFORMANCE -> performance(lines, settings.performance(), gg.hcfr.revival.perf.Perf.applied());
                 }
             }
         }
@@ -318,6 +319,19 @@ final class StatusReport {
     private static void differs(final List<String> out, final String label, final double base, final double world) {
         if (Double.compare(base, world) != 0) {
             out.add(label + num(world));
+        }
+    }
+
+    /** The switches the server started with; {@code file} is what revival.yml says now. */
+    static void performance(final List<Line> lines, final gg.hcfr.revival.config.PerformanceSettings file, final gg.hcfr.revival.config.PerformanceSettings running) {
+        lines.add(heading("Performance"));
+        final List<String> on = new ArrayList<>();
+        final List<String> off = new ArrayList<>();
+        running.switches().forEach((key, enabled) -> (enabled ? on : off).add(key));
+        lines.add(line("On: " + (on.isEmpty() ? "none" : String.join(", ", on))));
+        lines.add(line("Off: " + (off.isEmpty() ? "none" : String.join(", ", off))));
+        if (!file.equals(running)) {
+            lines.add(line("revival.yml now differs from this. The section is only read at startup, so restart to apply it."));
         }
     }
 

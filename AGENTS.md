@@ -27,6 +27,7 @@ Every value lives in `revival.yml`, next to `paper-global.yml` and `purpur.yml`.
 | Tests | `purpur-server/src/test/java/gg/hcfr/revival/**` |
 | Hooks into Minecraft code | `purpur-server/minecraft-patches/features/1000-*.patch` and up |
 | Hooks into Paper/CraftBukkit code | `purpur-server/paper-patches/features/1000-*.patch` and up |
+| Patches ported from Leaf | the same `features/` folders, `1100-*.patch` and up; helpers in `gg.hcfr.revival.perf` |
 | Plugin API (`RevivalCombat`, events) | `purpur-api/src/main/java/gg/hcfr/revival/api/**` (plain source, like Purpur's `org.purpurmc.purpur.event`) |
 | Changes to existing Bukkit API classes | `purpur-api/paper-patches/features/1000-*.patch` and up |
 | Build additions (test task, jar branding) | `gradle/revival.gradle.kts` |
@@ -61,6 +62,43 @@ Purpur's own patches (`0001`–`0999` and the per-file patches under `sources/` 
 6. **Opt in per hit.** A legacy rule applies only when the hit qualifies (legacy weapon, projectile
    toggle). Every other code path keeps vanilla 26.x behaviour.
 
+## Leaf ports (1100 and up)
+
+Leaf's performance patches are ported, not rewritten. `docs/revival/leaf-ports.md` lists every Leaf 26.3 patch with
+its group, or the reason it is skipped.
+
+- **Number = 1100 + Leaf's 26.3 number**, in Leaf's order, so each patch meets the code its author wrote it against.
+- **Hunks stay as their authors wrote them**: their `// Leaf - ...` and `// Gale - ...` comments, the `From:` author
+  and the license header. Rules 1 and 3 above don't apply to them, and they get no `// Revival` markers. Change a
+  hunk only where 26.4 differs from 26.3, and keep the author's comment on the line.
+- Two rewrites, done by the tool: Leaf's helper packages `org.dreeam.leaf.{world,util,async}` become
+  `gg.hcfr.revival.perf.*` (copied as plain source; vendored third-party helpers keep their own packages), and a
+  Leaf config reference becomes a static on `gg.hcfr.revival.perf.Perf`.
+- **Access.** Where Leaf widened a member with an access transformer (`leaf.at`), widen it in the patch that needs
+  it, with `// Leaf - <patch> - public, as leaf.at has it`. Leave `build-data/purpur.at` alone: it is Purpur's and
+  generated.
+- **Switches** live under `performance` in `revival.yml` with Leaf's key names, default off, and are read once at
+  startup into `Perf` (a reload leaves them alone and says so). A PR that adds one adds it to
+  `PerformanceSettings.switches()`, the README table and `scripts/revival/revival-perf-on.yml`; the performance smoke
+  test fails when the last is missed. A Leaf patch with no switch on Leaf has none here.
+- **Threads.** A ported feature may use another thread only as Leaf does and only behind its switch (async mob
+  spawning counts mobs off the main thread). Everything under "Performance, threading, compatibility" still holds
+  for our own code.
+- `scripts/revival/markers.txt` has one generated line per ported patch, so a port dropped by a rebase fails CI.
+
+`scripts/revival/patches.py` does the work:
+
+```bash
+python3 scripts/revival/patches.py leaf-import <side> <bare clone of Leaf's applied repo>  # once per applyAllPatches
+python3 scripts/revival/patches.py leaf-port <group>      # cherry-picks the group in number order; stops on conflicts
+python3 scripts/revival/patches.py leaf-helpers <leaf checkout>   # copies the helper classes the ports reference
+python3 scripts/revival/patches.py export                 # every commit of ours -> its numbered patch file
+python3 scripts/revival/patches.py leaf-markers           # regenerates the Leaf block of markers.txt
+```
+
+`leaf-import` needs Leaf's own applied sources (`./gradlew applyAllPatches` in a Leaf checkout), because the blob
+ids in Leaf's patch files are stale and `git am -3` can't use them.
+
 ## revival.yml
 
 - `gg.hcfr.revival.config.RevivalConfig` loads it; `ConfigReader` reads typed values and records
@@ -83,20 +121,25 @@ python3 scripts/revival/check-markers.py   # every hook survived patching
 ./gradlew :purpur-server:runRevivalTests   # every @RevivalTest under gg.hcfr.revival
 ./gradlew createPaperclipJar               # purpur-server/build/libs/purpur-paperclip-26.4*.jar
 ./gradlew :purpur-server:revivalLiveTestPlugin && python3 scripts/revival/live-tests.py   # live-server tests
+python3 scripts/revival/live-tests.py --suite perf   # performance smoke test, switches off and then on
 python3 scripts/revival/core-contract.py --core <built core checkout>                     # core's harnesses on the fork
 ```
 
 - Live-server tests live in `purpur-server/src/revivalLiveTest/java` as a plugin. Two fake players on recording
   connections fight through the real packet handlers. Add a scenario there for every behaviour that only shows
   on a running server (packets, events, ticks). They fail until #3 lands the hooks.
+- `--suite perf` is the performance smoke test: one fake player among mobs at night, run with the stock
+  `revival.yml` and again with `scripts/revival/revival-perf-on.yml`. None of the ported code runs on an empty
+  server, so add a check there for every ported feature a boot can't reach.
 - `docs/revival/grimac-checklist.md` lists the anticheat checks that need a real client before a cutover.
 
 - Tag tests with `@gg.hcfr.revival.RevivalTest`. Math and config tests are plain JUnit; tests that
   need registries add Paper's test extensions.
 - Give every formula a golden-value test against numbers derived from 1.7.10, with the source line in a
   comment.
-- `.github/workflows/revival-ci.yml` runs the first four steps and a boot check on every PR and on pushes to
-  `ver/26.4`, and uploads the jar. The live-server and core contract steps are switched off until #3. CI is
+- `.github/workflows/revival-ci.yml` runs the first four steps, a boot check (stock, then every performance switch
+  on) and the performance smoke test on every PR and on pushes to `ver/26.4`, and uploads the jar. The combat
+  live-server and core contract steps are switched off until #3. CI is
   the build of record: if you can't build locally, say so in the PR rather than claiming it compiles.
 
 ## Changing a hook
@@ -108,11 +151,14 @@ The applied sources are git repositories: `purpur-server/src/minecraft/java` (Mi
 2. Commit it in that repository, as a new commit for a new mechanic, or amend the existing
    `RevivalPaper ...` commit (`git rebase -i` when it is not the last one).
 3. Export our commits into the matching `features/` folder with their `1000+` numbers, and commit the patch
-   files in this repository:
+   files in this repository. A new patch gets its number once, by hand:
 
    ```bash
    git format-patch --zero-commit --full-index --no-signature --no-stat -N --start-number 1000 -o <features dir> -1 <commit>
    ```
+
+   After that, `python3 scripts/revival/patches.py export` rewrites every patch file of ours from its commit
+   (matched by subject), which is what you want after a rebase touched several.
 
    Don't use `rebuild*FeaturePatches` for this. It renumbers our patches to follow Purpur's (`0022-...`) and
    rewrites Purpur's own patch files.

@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hayanesuru <hayanesuru@outlook.jp>
+Date: Wed, 4 Jun 2025 20:54:03 +0900
+Subject: [PATCH] throttle mob spawning
+
+
+diff --git a/net/minecraft/world/level/NaturalSpawner.java b/net/minecraft/world/level/NaturalSpawner.java
+index aff148dfe3812068e2d9948a4ab4e8228b43bd7d..bd37eb01bc97bf497d5881cd1dda321747ba568c 100644
+--- a/net/minecraft/world/level/NaturalSpawner.java
++++ b/net/minecraft/world/level/NaturalSpawner.java
+@@ -221,6 +221,17 @@ public final class NaturalSpawner {
+             // Paper start - Optional per player mob spawns
+             final boolean canSpawn;
+             int maxSpawns = Integer.MAX_VALUE;
++            // Leaf start - throttle mob spawning
++            if (gg.hcfr.revival.perf.Perf.throttleMobSpawning) {
++                int spawnChance = gg.hcfr.revival.perf.Perf.throttleSpawnChance[mobCategory.ordinal()];
++                long failedAttempt = gg.hcfr.revival.perf.Perf.throttleMinFailed[mobCategory.ordinal()];
++                if (failedAttempt >= 0L
++                    && chunk.failedSpawnAttempts[mobCategory.ordinal()] >= failedAttempt
++                    && (level.random.nextInt() & Integer.MAX_VALUE) >= spawnChance) {
++                    continue;
++                }
++            }
++            // Leaf end - throttle mob spawning
+             if (level.paperConfig().entities.spawning.perPlayerMobSpawns) {
+                 // Copied from getFilteredSpawningCategories
+                 int limit = mobCategory.getMaxInstancesPerChunk();
