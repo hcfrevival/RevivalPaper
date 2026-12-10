@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Mon, 12 Oct 2026 14:55:02 -0700
+Subject: [PATCH] Sprint
+
+A legacy hit's sprint knock comes from the attacker's SprintLedger (one
+per sprint start, re-armed by a w-tap) and never clears the attacker's
+sprint flag. The logic lives in gg.hcfr.revival.combat; this patch
+only calls into it.
+
+diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
+index 2f5af5ce22df476dadf4dc4929c2adf43f732b1b..c57faf824f4ec84e4889668b10e41cd01984a6ff 100644
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -218,6 +218,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+     private static final Logger LOGGER = LogUtils.getLogger();
+     public long lastSave = MinecraftServer.currentTick; // Paper - Incremental chunk and player saving
+     public final gg.hcfr.revival.combat.MotionShadow revivalMotionShadow = new gg.hcfr.revival.combat.MotionShadow(); // Revival - Consistent knockback
++    public final gg.hcfr.revival.combat.SprintLedger revivalSprintLedger = new gg.hcfr.revival.combat.SprintLedger(); // Revival - Sprint
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_XZ = 32;
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_Y = 10;
+     private static final int FLY_STAT_RECORDING_SPEED = 25;
+diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+index cbdbc5342ec76e6d65fcb8047a6e58fd0a88cd0a..80d5ead8f304c5b74aa8f339585ee1e960fe1126 100644
+--- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+@@ -2878,9 +2878,11 @@ public class ServerGamePacketListenerImpl
+             switch (packet.getAction()) {
+                 case START_SPRINTING:
+                     this.player.setSprinting(true);
++                    this.player.revivalSprintLedger.start(this.player.onGround()); // Revival - Sprint
+                     break;
+                 case STOP_SPRINTING:
+                     this.player.setSprinting(false);
++                    this.player.revivalSprintLedger.stop(); // Revival - Sprint
+                     break;
+                 case STOP_SLEEPING:
+                     if (this.player.isSleeping()) {
+diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
+index 8f3b2fe0193392f5facbb89eea8582a73eff0be3..8ec707d9f2f08884573a4c304c42915e27183dbc 100644
+--- a/net/minecraft/world/entity/player/Player.java
++++ b/net/minecraft/world/entity/player/Player.java
+@@ -1146,7 +1146,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+                 if (baseDamage > 0.0F || magicBoost > 0.0F) {
+                     boolean fullStrengthAttack = attackStrengthScale > 0.9F;
+                     boolean knockbackAttack;
+-                    if (this.isSprinting() && (fullStrengthAttack || legacyCombat != null)) { // Revival - Knockback engine
++                    if (legacyCombat != null ? gg.hcfr.revival.combat.LegacyKnockback.sprintLevel(this, legacyCombat.knockback()) > 0.0 : this.isSprinting() && fullStrengthAttack) { // Revival - Sprint
+                         this.playServerSideSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK);
+                         knockbackAttack = true;
+                     } else {
+@@ -1325,10 +1325,10 @@ public abstract class Player extends Avatar implements ContainerUser {
+                 entity.push(-Mth.sin(this.getYRot() * Mth.DEG_TO_RAD) * knockbackAmount, 0.1, Mth.cos(this.getYRot() * Mth.DEG_TO_RAD) * knockbackAmount, this); // Paper - Add EntityKnockbackByEntityEvent and EntityPushedByEntityAttackEvent
+             }
+ 
+-            final double attackerSlowdown = gg.hcfr.revival.combat.LegacyKnockback.onExtraKnock(this, damageSource); // Revival - Knockback engine
++            final double attackerSlowdown = gg.hcfr.revival.combat.LegacyKnockback.onExtraKnock(this, damageSource); // Revival - Sprint
+             this.setDeltaMovement(this.getDeltaMovement().multiply(attackerSlowdown, 1.0, attackerSlowdown)); // Revival - Knockback engine
+             // Paper start - Configurable sprint interruption on attack
+-            if (!this.level().paperConfig().misc.disableSprintInterruptionOnAttack) {
++            if (!this.level().paperConfig().misc.disableSprintInterruptionOnAttack && gg.hcfr.revival.combat.LegacyKnockback.profile(this, damageSource) == null) { // Revival - Sprint: a legacy hit never clears sprint; 1.21.2+ clients latch it off
+             this.setSprinting(false);
+             }
+             // Paper end - Configurable sprint interruption on attack
