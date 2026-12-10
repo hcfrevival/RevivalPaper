@@ -21,14 +21,13 @@ index b984a98e9dec69cd7e80fdab67cc211e6b2c8e21..1c69acae0f6b6be77490720c9801cdbd
  
      // CraftBukkit start - recursion-safe executor for Chunk loadCallback() and unloadCallback()
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index c57faf824f4ec84e4889668b10e41cd01984a6ff..ed932c84865c250faf8092767893e6b1acb2583f 100644
+index 8ff2b6a4b78a876ebaf4a610526341c543dc7eff..ed932c84865c250faf8092767893e6b1acb2583f 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -219,6 +219,10 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
-     public long lastSave = MinecraftServer.currentTick; // Paper - Incremental chunk and player saving
+@@ -220,6 +220,9 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      public final gg.hcfr.revival.combat.MotionShadow revivalMotionShadow = new gg.hcfr.revival.combat.MotionShadow(); // Revival - Consistent knockback
      public final gg.hcfr.revival.combat.SprintLedger revivalSprintLedger = new gg.hcfr.revival.combat.SprintLedger(); // Revival - Sprint
-+    public net.minecraft.world.entity.@org.jspecify.annotations.Nullable Entity revivalBaseKnockTarget; // Revival - Damage immunity
+     public net.minecraft.world.entity.@org.jspecify.annotations.Nullable Entity revivalBaseKnockTarget; // Revival - Damage immunity
 +    public final gg.hcfr.revival.combat.LegacyHitRegistration revivalHitRegistration = new gg.hcfr.revival.combat.LegacyHitRegistration(); // Revival - Hit registration
 +    public @org.jspecify.annotations.Nullable String revivalKnockbackProfile; // Revival - Live profiles
 +    public final gg.hcfr.revival.obfuscator.ObfuscatorState revivalObfuscator = new gg.hcfr.revival.obfuscator.ObfuscatorState(); // Revival - Player obfuscator
@@ -48,7 +47,7 @@ index d4bbf2ba972dac2ae86ac14b17d97e8c1df8f097..b95f1181e961205d60671444653e1ec6
      public boolean generation;
      public int maxAirTicks = this.getDefaultMaxAirSupply(); // CraftBukkit - SPIGOT-6907: re-implement LivingEntity#setMaximumAir()
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 1b563e913ca9511c5aa10fb1b3c890ad480edf3c..74fe38ebd9c611a6c365cc49dfb6b3e33b80854f 100644
+index 2380956bb79321fc2fb37f985cf45d1160bcce50..93613014b71280ad0812e33c097c4a0e7de4da65 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -256,6 +256,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin

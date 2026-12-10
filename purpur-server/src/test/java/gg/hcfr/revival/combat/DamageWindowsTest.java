@@ -3,8 +3,6 @@ package gg.hcfr.revival.combat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -49,12 +47,9 @@ class DamageWindowsTest {
         return entity;
     }
 
-    /** A mocked victim with real damage-window accessors: 26.4 made {@code invulnerableTime} private. */
+    /** A mocked victim: the damage window is the plain fields {@code damageCooldownTime}, {@code lastHurt} and {@code invulnerableDuration}. */
     private static LivingEntity victim() {
-        final LivingEntity victim = mock(LivingEntity.class);
-        when(victim.getInvulnerableTime()).thenCallRealMethod();
-        doCallRealMethod().when(victim).setInvulnerableTime(anyInt());
-        return victim;
+        return mock(LivingEntity.class);
     }
 
     private static int channel(final ResourceKey<DamageType> type, final @Nullable Entity direct, final @Nullable Entity causing) {
@@ -104,35 +99,35 @@ class DamageWindowsTest {
         final DamageWindows windows = new DamageWindows();
         // A sword hit at tick 100 opened the real (melee) window
         victim.invulnerableDuration = 18;
-        victim.setInvulnerableTime(18);
+        victim.damageCooldownTime = 18;
         victim.lastHurt = 7.0F;
 
         // A fire tick at 103 sees an empty window
         windows.switchTo(victim, DamageWindows.OTHER, 18, 103);
-        assertEquals(0, victim.getInvulnerableTime());
+        assertEquals(0, victim.damageCooldownTime);
         assertEquals(0.0F, victim.lastHurt);
-        victim.setInvulnerableTime(18); // hurtServer opens the fire window
+        victim.damageCooldownTime = 18; // hurtServer opens the fire window
         victim.lastHurt = 1.0F;
         windows.switchTo(victim, DamageWindows.MELEE, 18, 103);
-        assertEquals(18, victim.getInvulnerableTime()); // the sword window is untouched
+        assertEquals(18, victim.damageCooldownTime); // the sword window is untouched
         assertEquals(7.0F, victim.lastHurt);
 
         // An arrow at 104 with a 10-tick projectile window
         windows.switchTo(victim, DamageWindows.PROJECTILE, 10, 104);
         assertEquals(10, victim.invulnerableDuration);
-        assertEquals(0, victim.getInvulnerableTime());
-        victim.setInvulnerableTime(10);
+        assertEquals(0, victim.damageCooldownTime);
+        victim.damageCooldownTime = 10;
         victim.lastHurt = 4.0F;
         windows.switchTo(victim, DamageWindows.MELEE, 18, 104);
         assertEquals(18, victim.invulnerableDuration);
 
         // Each slot runs down with server ticks, without a per-tick decrement
         windows.switchTo(victim, DamageWindows.OTHER, 18, 110);
-        assertEquals(11, victim.getInvulnerableTime());
+        assertEquals(11, victim.damageCooldownTime);
         assertEquals(1.0F, victim.lastHurt);
         windows.switchTo(victim, DamageWindows.MELEE, 18, 110);
         windows.switchTo(victim, DamageWindows.PROJECTILE, 10, 120);
-        assertEquals(0, victim.getInvulnerableTime()); // ended at 114
+        assertEquals(0, victim.damageCooldownTime); // ended at 114
         assertEquals(4.0F, victim.lastHurt);
     }
 
@@ -142,7 +137,7 @@ class DamageWindowsTest {
         final DamageWindows windows = new DamageWindows();
         // A sword hit at tick 100 opened a 20-tick window; 1.7.10 dropped lesser damage until tick 110
         victim.invulnerableDuration = 20;
-        victim.setInvulnerableTime(17);
+        victim.damageCooldownTime = 17;
         victim.lastHurt = 7.0F;
 
         windows.switchTo(victim, DamageWindows.OTHER, 20, 103); // a poison tick 3 ticks into the knock
@@ -151,21 +146,21 @@ class DamageWindowsTest {
         assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.NEVER));
         windows.switchTo(victim, DamageWindows.MELEE, 20, 103);
 
-        victim.setInvulnerableTime(11); // the entity ticks its real (melee) window down itself
+        victim.damageCooldownTime = 11; // the entity ticks its real (melee) window down itself
         windows.switchTo(victim, DamageWindows.OTHER, 20, 109); // 11 ticks left: still the first half
         assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY));
         windows.switchTo(victim, DamageWindows.MELEE, 20, 109);
 
-        victim.setInvulnerableTime(10);
+        victim.damageCooldownTime = 10;
         windows.switchTo(victim, DamageWindows.OTHER, 20, 110); // 10 left: 1.7.10 took this as a fresh hit and sent it
         assertTrue(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY));
         assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.NEVER));
         windows.switchTo(victim, DamageWindows.MELEE, 20, 110);
 
         // An arrow's window holds it back too: 1.7.10 had one window for everything
-        victim.setInvulnerableTime(0);
+        victim.damageCooldownTime = 0;
         windows.switchTo(victim, DamageWindows.PROJECTILE, 20, 130);
-        victim.setInvulnerableTime(20);
+        victim.damageCooldownTime = 20;
         windows.switchTo(victim, DamageWindows.MELEE, 20, 130);
         windows.switchTo(victim, DamageWindows.OTHER, 20, 132);
         assertFalse(windows.sendsVelocity(DamageWindowSettings.EnvironmentVelocity.LEGACY));
@@ -176,19 +171,19 @@ class DamageWindowsTest {
         final LivingEntity victim = victim();
         final DamageWindows windows = new DamageWindows();
         victim.invulnerableDuration = 18;
-        victim.setInvulnerableTime(12);
+        victim.damageCooldownTime = 12;
         victim.lastHurt = 7.0F;
 
         windows.switchTo(victim, DamageWindows.OTHER, 18, 50); // fire
-        victim.setInvulnerableTime(18);
+        victim.damageCooldownTime = 18;
         victim.lastHurt = 1.0F;
         windows.switchTo(victim, DamageWindows.PROJECTILE, 18, 50); // a plugin damages with an arrow inside the fire event
-        victim.setInvulnerableTime(18);
+        victim.damageCooldownTime = 18;
         victim.lastHurt = 5.0F;
         windows.switchTo(victim, DamageWindows.OTHER, 18, 50);
         assertEquals(1.0F, victim.lastHurt);
         windows.switchTo(victim, DamageWindows.MELEE, 18, 50);
-        assertEquals(12, victim.getInvulnerableTime());
+        assertEquals(12, victim.damageCooldownTime);
         assertEquals(7.0F, victim.lastHurt);
     }
 }
