@@ -46,8 +46,8 @@ jobs:
         run: python3 scripts/revival/check-markers.py
       - name: Run RevivalPaper tests
         run: ./gradlew :purpur-server:runRevivalTests --stacktrace --no-daemon
-      - name: Create Paperclip jar
-        run: ./gradlew createPaperclipJar --stacktrace --no-daemon
+      - name: Create Paperclip and API jars
+        run: ./gradlew createPaperclipJar :purpur-api:jar --stacktrace --no-daemon
       - name: Build the live-test plugin
         run: ./gradlew :purpur-server:revivalLiveTestPlugin --stacktrace --no-daemon
 
@@ -91,18 +91,25 @@ jobs:
         # Reports without blocking until core's Rogue harness uses RevivalPaper's numbers (core PR C1)
         continue-on-error: true
         run: |
-          ./gradlew :purpur-api:jar --stacktrace --no-daemon
           (cd core && chmod +x mvnw && ./mvnw -q -B -pl classes,essentials,events,factions,arena -am package -DskipTests)
           python3 scripts/revival/core-contract.py --core core
 
-      - name: Rename Paperclip jar
+      - name: Rename the jars
         run: |
           mv purpur-server/build/libs/purpur-paperclip-${{ env.MC_VERSION }}*.jar ./revivalpaper-${{ env.MC_VERSION }}.jar
+          cp purpur-api/build/libs/purpur-api-*.jar ./revivalpaper-api-${{ env.MC_VERSION }}.jar
 
       - name: Upload RevivalPaper
         uses: actions/upload-artifact@v7
         with:
           path: ./revivalpaper-${{ env.MC_VERSION }}.jar
+          archive: false
+
+      # The plugin API (gg.hcfr.revival.api), attached to each release next to the server jar
+      - name: Upload RevivalPaper API
+        uses: actions/upload-artifact@v7
+        with:
+          path: ./revivalpaper-api-${{ env.MC_VERSION }}.jar
           archive: false
 
       - name: Upload test reports

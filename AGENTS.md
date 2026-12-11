@@ -7,7 +7,8 @@ Guidance for anyone, human or agent, changing RevivalPaper.
 RevivalPaper is HCF Revival's server fork of [Purpur](https://github.com/PurpurMC/Purpur)
 (Paper → Purpur), on Minecraft 26.4, Java 25. It replaced the Leaf-based fork, now
 [RevivalPaper-Legacy](https://github.com/hcfrevival/RevivalPaper-Legacy) (Minecraft 26.2). The port is
-tracked in issues #1 to #5: the combat and masking hooks (#3) and ender pearl momentum (#4) are in.
+tracked in issues #1 to #5: the combat and masking hooks (#3), ender pearl momentum (#4) and the Leaf ports (#2) are
+in, and #5 is the test pass and first release. Releases are cut by hand from a green CI run (README, "Releases").
 
 Its job is 1.7.10 PvP on a modern server:
 
@@ -146,8 +147,9 @@ python3 scripts/revival/core-contract.py --core <built core checkout>           
   comment.
 - `.github/workflows/revival-ci.yml` runs the first four steps, a boot check (stock, then every performance switch
   on), the performance smoke test and the combat live-server tests on every PR and on pushes to `ver/26.4`, and
-  uploads the jar. The core contract step runs only when the `CORE_READ_TOKEN` secret is set, and reports without
-  blocking. CI is the build of record: if you can't build locally, say so in the PR rather than claiming it compiles.
+  uploads the server jar and the API jar. The core contract step runs only when the `CORE_READ_TOKEN` secret is set,
+  and reports without blocking. CI is the build of record: if you can't build locally, say so in the PR rather than
+  claiming it compiles.
 
 ## Changing a hook
 
