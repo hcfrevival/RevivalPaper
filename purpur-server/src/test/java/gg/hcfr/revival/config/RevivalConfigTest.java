@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import gg.hcfr.revival.RevivalTest;
 import java.io.File;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.BeforeEach;
@@ -80,6 +82,39 @@ class RevivalConfigTest {
         RevivalConfig.init(this.file);
 
         assertEquals("lunar", YamlConfiguration.loadConfiguration(this.file).getString("world-settings.default.legacy-combat.knockback-profile"));
+    }
+
+    @Test
+    void legacyWrittenFileUpgrades() throws Exception {
+        // The fixture is revival.yml as RevivalPaper-Legacy 26.2-bc64ee3 wrote it, after /revival kb create, set, use and save
+        try (InputStream in = RevivalConfigTest.class.getResourceAsStream("/revival/legacy-26.2-revival.yml")) {
+            Files.copy(in, this.file.toPath());
+        }
+        final YamlConfiguration legacy = YamlConfiguration.loadConfiguration(this.file);
+        final File fresh = this.dir.resolve("fresh.yml").toFile();
+        RevivalConfig.init(fresh);
+        final YamlConfiguration known = YamlConfiguration.loadConfiguration(fresh);
+
+        RevivalConfig.init(this.file);
+
+        final YamlConfiguration saved = YamlConfiguration.loadConfiguration(this.file);
+        assertEquals(RevivalConfig.CURRENT_VERSION, saved.getInt("config-version"));
+        assertEquals(0, RevivalConfig.loadInfo().problems());
+        for (final String key : legacy.getKeys(true)) {
+            if (legacy.isConfigurationSection(key) || key.equals("config-version")) {
+                continue;
+            }
+            assertEquals(legacy.get(key), saved.get(key), key + " changed");
+            if (!key.startsWith(KnockbackProfile.PROFILES + ".")) {
+                assertTrue(known.contains(key.replaceFirst("^world-settings\\.[^.]+\\.", "world-settings.default.")), key + " is no longer read");
+            }
+        }
+        final RevivalSettings live = RevivalConfig.settings();
+        for (final String profile : List.of("upgrade-test", "lunar")) { // a custom profile and an edited preset
+            assertEquals(legacy.getConfigurationSection(KnockbackProfile.PROFILES + "." + profile).getValues(false), live.knockbackProfiles().get(profile).values());
+        }
+        assertEquals("upgrade-test", live.legacyCombat(ConfigReader.DEFAULT_WORLD).knockbackProfileName());
+        assertEquals("lunar", live.legacyCombat("world_nether").knockbackProfileName());
     }
 
     @Test

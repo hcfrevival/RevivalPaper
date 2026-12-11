@@ -13,18 +13,16 @@ plugin API) stays vanilla 26.x. All of it is configured in one file, `revival.ym
 | Java | 25 |
 | Branch | `ver/26.4` |
 | Upstream | Purpur `ver/26.4` at [`5b02f8e7`](https://github.com/PurpurMC/Purpur/commit/5b02f8e772932c6f9c37543ce15d8c9dc60f621d), on Paper [`d4dd350f`](https://github.com/PaperMC/Paper/commit/d4dd350f66a5873a8105dacbf086fcec0021d44c) |
-| Downloads | No 26.4 release yet. 26.2 jars are on [RevivalPaper-Legacy](https://github.com/hcfrevival/RevivalPaper-Legacy/releases) |
+| Downloads | [Releases](https://github.com/hcfrevival/RevivalPaper/releases) (`revivalpaper-26.4-<commit>.jar`). 26.2 jars are on [RevivalPaper-Legacy](https://github.com/hcfrevival/RevivalPaper-Legacy/releases) |
 | Brand | `hcfrevival:revivalpaper` (`Bukkit.getName()` is `RevivalPaper`) |
 
 > [!IMPORTANT]
-> **The port to 26.4 is in progress.** This repository replaced the Leaf-based fork, now
+> This repository replaced the Leaf-based fork, now
 > [RevivalPaper-Legacy](https://github.com/hcfrevival/RevivalPaper-Legacy) (Minecraft 26.2), because Leaf has no
-> 26.4 build. The combat and masking hooks described below are in
-> ([#3](https://github.com/hcfrevival/RevivalPaper/issues/3)), and so is ender pearl momentum
-> ([#4](https://github.com/hcfrevival/RevivalPaper/issues/4)), with `revival.yml`, `/revival` and the switches under
-> [`performance`](#performance). Still to come: the rest of Leaf's performance work
-> ([#2](https://github.com/hcfrevival/RevivalPaper/issues/2)) and the test pass with real clients before a first
-> release ([#5](https://github.com/hcfrevival/RevivalPaper/issues/5)).
+> 26.4 build. Legacy's combat and masking hooks are all here, with `revival.yml` and `/revival`, ender pearl
+> momentum, and Leaf's performance work as switches under [`performance`](#performance). Moving a server from
+> Legacy? Read [Upgrading from RevivalPaper-Legacy](#upgrading-from-revivalpaper-legacy) first: a world opened on
+> 26.4 cannot be opened on 26.2 again.
 
 > [!NOTE]
 > Upstream is pinned to the commits in the table. We merge Purpur `ver/26.4` by hand, about once a week, and
@@ -39,6 +37,7 @@ plugin API) stays vanilla 26.x. All of it is configured in one file, `revival.ym
 - [Plugin API](#plugin-api)
 - [Project setup](#project-setup)
 - [Releases](#releases)
+- [Upgrading from RevivalPaper-Legacy](#upgrading-from-revivalpaper-legacy)
 - [Repository layout](#repository-layout)
 - [Contributing](#contributing)
 - [Credits and license](#credits-and-license)
@@ -474,8 +473,10 @@ The API ships in `purpur-api` under `gg.hcfr.revival.api`. Check for the fork wi
   `EntityKnockbackEvent` fires first and can still change or cancel the knock.
 - `SprintArmEvent` / `SprintConsumeEvent`: a sprint start armed the next sprint knock / a hit used it up.
 
-The API isn't published to a Maven repository. Build it with `./gradlew :purpur-api:jar` and depend on the jar,
-or compile against Paper's API and reach the fork through reflection.
+The API isn't in a Maven repository. Each [release](#releases) carries it as
+`revivalpaper-api-26.4-<short commit>.jar`, the jar `./gradlew :purpur-api:jar` builds. Add that jar to your
+plugin's compile classpath next to Paper's API, or compile against Paper's API alone and reach the fork through
+reflection.
 
 ## Project setup
 
@@ -523,14 +524,82 @@ real client before a server moves to a new build.
 `ver/26.4`: apply patches, marker check, unit tests, Paperclip jar, a boot check (the server starts, writes
 `revival.yml` and answers `/revival`; then again with every performance switch on), the performance smoke test and
 the combat live-server tests. The core contract tests run only when the `CORE_READ_TOKEN` secret is set, and report
-without blocking. It uploads `revivalpaper-26.4.jar` as an artifact. CI is the build of record.
+without blocking. It uploads `revivalpaper-26.4.jar` and the plugin API, `revivalpaper-api-26.4.jar`, as artifacts.
+CI is the build of record.
 
 ## Releases
 
-There is no 26.4 release yet; the first comes with [#5](https://github.com/hcfrevival/RevivalPaper/issues/5).
-Each release is a GitHub pre-release tagged `26.4-<short commit>` holding `revivalpaper-26.4-<short commit>.jar`
-from a green CI run on `ver/26.4`, with its sha256 in the notes. Servers pin a release by URL and sha256, so a
-new build reaches them only when that pin is bumped.
+Each [release](https://github.com/hcfrevival/RevivalPaper/releases) is a GitHub pre-release tagged
+`26.4-<short commit>`. It holds `revivalpaper-26.4-<short commit>.jar` and the plugin API,
+`revivalpaper-api-26.4-<short commit>.jar`, both from a green CI run on `ver/26.4`, with their sha256 in the notes.
+Servers pin a release by URL and sha256, so a new build reaches them only when that pin is bumped.
+
+## Upgrading from RevivalPaper-Legacy
+
+For a server moving from a `26.2-*` jar ([RevivalPaper-Legacy](https://github.com/hcfrevival/RevivalPaper-Legacy),
+on Leaf) to a `26.4-*` jar from this repository.
+
+> [!WARNING]
+> **Back up your worlds before the first boot.** A world opened on 26.4 cannot be opened on 26.2 again.
+
+### What carries over
+
+- **`revival.yml`, as it is.** The first boot stamps it `config-version: 2`, keeps every value and adds the new
+  keys with their defaults: [`performance`](#performance), `ender-pearl.keep-momentum` and
+  `projectiles.ice-ball.enabled`. No key was renamed or removed. A unit test loads a file that Legacy
+  `26.2-bc64ee3` wrote and checks this.
+- **Knockback profiles saved with `/revival kb save`.** The file holds all 17 values of a saved profile, so the
+  numbers are the same. A world that named no profile keeps `legacy-1.7`: the upgrade writes it in.
+- Every mechanic in [the table above](#what-revivalpaper-changes), `/revival` and its permissions, and the brand
+  (`hcfrevival:revivalpaper`).
+
+### What changes
+
+- **The `hcfr` preset has new numbers:** what the live server runs, in place of core's old `mechanics.yml` values.
+  A world that says `knockback-profile: hcfr` gets them, unless the file has its own `knockback-profiles.hcfr`.
+  To keep Legacy's `hcfr`, add this:
+
+  ```yaml
+  knockback-profiles:
+    hcfr:
+      friction: 2.0
+      friction-vertical: 2.0
+      horizontal: 0.32
+      vertical: 0.38
+      vertical-cap: 0.36
+      extra-horizontal: 0.5
+      motion-model: sportbukkit
+      sprint-armed-level: 1.3
+      sprint-held-level: 0.8
+      sprint-arm-requires-ground: true
+      jump-horizontal: 1.0
+  ```
+
+- A `knockback-profile` that names a profile which doesn't exist now falls back to `hcfr` instead of `legacy-1.7`.
+  The console and `/revival reload` report it, as before.
+- **The base is Purpur, not Leaf.** `config/leaf-global.yml` and Gale's `config/gale-*.yml` are no longer read, and
+  `-DLeaf.*` JVM flags do nothing.
+- **Leaf's performance settings are under [`performance`](#performance) in `revival.yml`**, with Leaf's key names.
+  Every switch is off until you turn it on, including the ones Leaf has on by default (`optimize-player-movement`,
+  `optimize-block-entities`, `faster-structure-gen-future-sequencing`), and Gale's intervals are at vanilla's
+  values (production ran `check-stuck-in-wall: 10`). Three Leaf JVM flags have a `-Drevival.*` form, listed there.
+- **Region files must be Anvil (`.mca`).** Purpur can't read Leaf's other region formats, so a server that changed
+  `misc.region-format` on Leaf has to convert its worlds back before the move.
+- **Plugins:** the API package is `gg.hcfr.revival.api` (Legacy: `gg.hcfrevival.revival.api`), so a plugin that
+  imports it needs the new import and a rebuild against the [API jar](#plugin-api). The server answers as
+  Paper- and Purpur-compatible, and no longer as Leaf-compatible.
+
+### What didn't come over from Leaf
+
+[`docs/revival/leaf-ports.md`](docs/revival/leaf-ports.md) lists every Leaf patch with its group, or the reason it
+was skipped.
+
+- **Leaf's performance patches are ported**, except the ones the list gives a reason for: code that 26.4 rewrote
+  or already fixed, features production had switched off (the async entity tracker, parallel world ticking), and
+  patches that need a JVM feature we don't run (SIMD, virtual threads).
+- **The rest of Leaf is not here:** its gameplay and admin features (secure seed, smooth teleports, spawner
+  settings, the region format option, the 5-second TPS average and others), its bug fixes that aren't about
+  performance, its logging options and its commands.
 
 ## Repository layout
 
