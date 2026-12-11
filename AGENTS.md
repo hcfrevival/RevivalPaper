@@ -7,7 +7,7 @@ Guidance for anyone, human or agent, changing RevivalPaper.
 RevivalPaper is HCF Revival's server fork of [Purpur](https://github.com/PurpurMC/Purpur)
 (Paper → Purpur), on Minecraft 26.4, Java 25. It replaced the Leaf-based fork, now
 [RevivalPaper-Legacy](https://github.com/hcfrevival/RevivalPaper-Legacy) (Minecraft 26.2). The port is
-tracked in issues #1 to #5: the combat and masking hooks (#3) are in, and ender pearl momentum (#4) is not yet.
+tracked in issues #1 to #5: the combat and masking hooks (#3) and ender pearl momentum (#4) are in.
 
 Its job is 1.7.10 PvP on a modern server:
 
