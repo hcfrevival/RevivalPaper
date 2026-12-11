@@ -20,10 +20,10 @@ plugin API) stays vanilla 26.x. All of it is configured in one file, `revival.ym
 > **The port to 26.4 is in progress.** This repository replaced the Leaf-based fork, now
 > [RevivalPaper-Legacy](https://github.com/hcfrevival/RevivalPaper-Legacy) (Minecraft 26.2), because Leaf has no
 > 26.4 build. The combat and masking hooks described below are in
-> ([#3](https://github.com/hcfrevival/RevivalPaper/issues/3)), with `revival.yml`, `/revival` and the switches under
+> ([#3](https://github.com/hcfrevival/RevivalPaper/issues/3)), and so is ender pearl momentum
+> ([#4](https://github.com/hcfrevival/RevivalPaper/issues/4)), with `revival.yml`, `/revival` and the switches under
 > [`performance`](#performance). Still to come: the rest of Leaf's performance work
-> ([#2](https://github.com/hcfrevival/RevivalPaper/issues/2)), ender pearl momentum
-> ([#4](https://github.com/hcfrevival/RevivalPaper/issues/4)) and the test pass with real clients before a first
+> ([#2](https://github.com/hcfrevival/RevivalPaper/issues/2)) and the test pass with real clients before a first
 > release ([#5](https://github.com/hcfrevival/RevivalPaper/issues/5)).
 
 > [!NOTE]
@@ -67,6 +67,7 @@ call into plain Java under `gg.hcfr.revival`, where the logic is unit tested.
 | Perception gate | Optional, off by default: a totem pop, eating and drinking, a thrown or splashing potion and a potion pickup are shown only to players who could see the player (or the splash) at that moment: within 8 blocks, or turned toward it (inside a 120 degree view) with a line of sight by the same test as the player obfuscator. Everyone else who would hear it still hears the sound, from a nearby point that doesn't follow the player, so it can't be traced to them. Anyone who can see it gets exactly the packets they got before. | `1014-Perception-gate` |
 | Gated entities | With the perception gate on, a thrown potion and a dropped potion are sent only to players who could see them (a thrown potion as soon as it would come into view), and a thrown potion names its thrower only to players who could see the thrower. Anyone who can see them gets them as before. | `1015-Gated-entities` |
 | Frozen view | Optional, off by default, with the perception gate on: for a player who can't see another player, that player's potions, golden apples and totem losses in hand, its eating or drinking pose and its effect particles stop updating, and are brought up to date just before the player comes into view, or just after the viewer turns toward it. Anyone who can see the player gets exactly what they got before. | `1016-Frozen-view` |
+| Ender pearl momentum | Optional, off by default: an ender pearl's owner keeps their velocity through the teleport, as before Minecraft 26.3, instead of stopping dead. The teleport packet tells the client, so no client mod is needed. | `1017-Ender-pearl-momentum` |
 
 Paper-side hooks are in `purpur-server/paper-patches/features/1000-RevivalPaper-config.patch` (the
 `--revival-settings` startup option, `/reload` support, branding that still passes Purpur brand checks) and
@@ -115,6 +116,7 @@ every value it has and is stamped `2`: it gains the new keys with their defaults
 | `randomize-protection` | `true` | Roll each hit's Protection between half and all of it, as 1.7.10 did. |
 | `hide-cooldown-indicator` | `true` | No cooldown bar while a legacy weapon is held. |
 | `max-attacks-per-tick` | `0` | Legacy attacks a player may land per tick; `0` is unlimited, as in 1.7.10. |
+| `ender-pearl.keep-momentum` | `false` | An ender pearl's owner keeps their velocity through the teleport, as before Minecraft 26.3. Off is 26.4: the teleport resets it. Applies to every pearl that lands in the world, whatever its owner holds. |
 
 ### `world-settings.<world>.legacy-combat.projectiles`
 

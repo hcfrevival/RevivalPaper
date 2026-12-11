@@ -160,6 +160,19 @@ class StatusReportTest {
     }
 
     @Test
+    void pearlMomentum() throws Exception {
+        final List<String> lines = page(read("""
+            world-settings:
+              arena:
+                legacy-combat:
+                  ender-pearl:
+                    keep-momentum: true
+            """), runtime(NO_OBFUSCATOR, NO_GATE));
+        assertEquals("Ender pearls: momentum reset, as in 26.4", find(lines, "Ender pearls:"));
+        assertEquals("World arena: ender pearls momentum kept, as before 26.3", find(lines, "World arena"));
+    }
+
+    @Test
     void knockbackProfileKind() throws Exception {
         assertEquals("kohi (preset, " + KnockbackProfile.PRESETS.get("kohi").values().get("motion-model") + " motion)", StatusReport.profile(RevivalSettings.DEFAULTS, "kohi"));
         final RevivalSettings vanilla = RevivalSettings.DEFAULTS.withProfile("legacy-1.7", KnockbackProfile.LEGACY_1_7.with("motion-model", "vanilla-1.7"));

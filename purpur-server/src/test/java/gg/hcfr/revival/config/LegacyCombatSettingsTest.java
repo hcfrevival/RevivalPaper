@@ -158,6 +158,27 @@ class LegacyCombatSettingsTest {
     }
 
     @Test
+    void pearlMomentumDefaultsToVanillaAndIsPerWorld() throws InvalidConfigurationException {
+        final ConfigReader reader = reader("""
+            world-settings:
+              arena:
+                legacy-combat:
+                  ender-pearl:
+                    keep-momentum: true
+            """);
+        final RevivalSettings settings = RevivalConfig.read(reader);
+
+        assertFalse(settings.legacyCombat().keepPearlMomentum(), "a stock jar resets momentum, as 26.4 does");
+        assertTrue(settings.legacyCombat("arena").keepPearlMomentum());
+        assertFalse(settings.legacyCombat("world_nether").keepPearlMomentum());
+        reader.config().options().copyDefaults(true);
+        final YamlConfiguration saved = new YamlConfiguration();
+        saved.loadFromString(reader.config().saveToString());
+        assertTrue(saved.isBoolean("world-settings.default.legacy-combat.ender-pearl.keep-momentum"), "the key is written back");
+        assertTrue(reader.problems().isEmpty());
+    }
+
+    @Test
     void emptyWeaponListTurnsLegacyCombatOff() throws InvalidConfigurationException {
         final RevivalSettings settings = RevivalConfig.read(reader("""
             world-settings:

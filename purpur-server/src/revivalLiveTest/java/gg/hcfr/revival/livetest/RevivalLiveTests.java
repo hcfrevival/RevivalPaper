@@ -56,12 +56,14 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import gg.hcfr.revival.obfuscator.LineOfSight;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.IceBall;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -241,6 +243,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.after(2, "snowball knocks away from the thrower (packet)", this::snowballPacket);
         this.after(25, "one decision for a 0-damage snowball: zero-damage-hits when it is legacy, 26.x's item tag when not", this::snowballDecision);
         this.after(25, "an ice ball knocks like a legacy snowball and keeps its damage", this::iceBallHit);
+        this.after(25, "an ender pearl resets its owner's velocity, or keeps it with ender-pearl.keep-momentum on", this::pearlMomentum);
         this.after(25, "a hit on a player who jumped has its push scaled by jump-horizontal", this::jumperHit);
         this.after(25, "a player knocked off the ground is not a jumper", this::knockedUpHit);
         this.after(1, "/revival reload asks before it drops unsaved /revival kb edits", this::reloadGuard);
@@ -528,6 +531,55 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     private <T extends net.minecraft.world.entity.projectile.Projectile> T sideways(final T projectile) {
         projectile.setDeltaMovement(1.5, 0.0, 0.0);
         return projectile;
+    }
+
+    // Ender pearl momentum (legacy-combat.ender-pearl.keep-momentum): 26.3 made the teleport reset the owner's velocity
+
+    private void pearlMomentum() {
+        final String key = "world-settings.default.legacy-combat.ender-pearl.keep-momentum";
+        final Vec3 moving = new Vec3(0.0, 0.42, 0.28); // a sprint jump
+        final Vec3 shadow = new Vec3(0.0, 0.3, 0.2);
+        for (final boolean keep : new boolean[] {true, false}) {
+            final String with = "keep-momentum " + (keep ? "on" : "off") + ": ";
+            this.revivalYml(key, keep);
+            this.reset(Items.DIAMOND_SWORD, 20);
+            this.victim.setKnownMovement(moving); // what the player's movement packets last told the server
+            this.victim.revivalMotionShadow.set(shadow);
+            Vec3 landing = this.landPearl(this.victim);
+            final Vec3 velocity = this.victim.getDeltaMovement();
+            this.check(this.victim.position().distanceTo(landing) < 1.0, with + "the pearl takes the player who threw it to where it landed");
+            this.check(keep ? near(velocity, moving.x, moving.y, moving.z) : near(velocity, 0.0, 0.0, 0.0),
+                with + "the server's motion for the player is " + (keep ? "the movement their client reported" : "zero, as in 26.4") + ": " + velocity);
+            final List<ClientboundPlayerPositionPacket> teleports = this.victimConnection.sent.stream()
+                .filter(ClientboundPlayerPositionPacket.class::isInstance).map(ClientboundPlayerPositionPacket.class::cast).toList();
+            this.check(teleports.size() == 1 && teleports.getFirst().relatives().containsAll(Relative.ROTATION)
+                    && teleports.getFirst().relatives().containsAll(Relative.DELTA) == keep && near(teleports.getFirst().change().deltaMovement(), 0.0, 0.0, 0.0),
+                with + "the teleport packet's zero velocity is " + (keep ? "relative, so the client keeps its own" : "absolute, so the client stops") + ": " + teleports);
+            this.check(near(this.victim.revivalMotionShadow.motion(), shadow.x, shadow.y, shadow.z),
+                with + "the pearl leaves the player's 1.7 server motion alone: " + this.victim.revivalMotionShadow.motion());
+
+            final Zombie zombie = new Zombie(this.level);
+            zombie.setNoAi(true);
+            zombie.snapTo(this.spawn.getX() + 4.0, this.spawn.getY(), this.spawn.getZ());
+            this.level.addFreshEntity(zombie);
+            zombie.setDeltaMovement(moving);
+            landing = this.landPearl(zombie);
+            final Vec3 mobVelocity = zombie.getDeltaMovement();
+            this.check(zombie.position().distanceTo(landing) < 1.0 && (keep ? near(mobVelocity, moving.x, moving.y, moving.z) : near(mobVelocity, 0.0, 0.0, 0.0)),
+                with + "a mob's pearl takes it there with its velocity " + (keep ? "kept" : "reset") + ": " + mobVelocity);
+            zombie.discard();
+        }
+        this.victim.setKnownMovement(Vec3.ZERO);
+    }
+
+    // A pearl of this owner's lands in this call, six blocks from them; returns the spot it fell from
+    private Vec3 landPearl(final net.minecraft.world.entity.LivingEntity owner) {
+        final ThrownEnderpearl pearl = new ThrownEnderpearl(this.level, owner, new ItemStack(Items.ENDER_PEARL));
+        final Vec3 above = new Vec3(owner.getX(), this.spawn.getY() + 0.5, owner.getZ() + 6.0);
+        pearl.snapTo(above);
+        pearl.setDeltaMovement(0.0, -1.0, 0.0);
+        pearl.tick();
+        return above;
     }
 
     private void swordBlock() {

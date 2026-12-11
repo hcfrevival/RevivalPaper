@@ -36,6 +36,7 @@ import org.jspecify.annotations.Nullable;
  * @param maxAttacksPerTick legacy attacks a player may land per tick; 0 is unlimited, as in 1.7.10
  * @param projectiles which projectiles hit and knock like 1.7.10
  * @param damageWindows separate damage windows for melee, projectile, mob and other damage
+ * @param keepPearlMomentum an ender pearl's owner keeps their velocity through the teleport, as before Minecraft 26.3
  */
 public record LegacyCombatSettings(
     Set<Identifier> weaponItems,
@@ -54,7 +55,8 @@ public record LegacyCombatSettings(
     boolean hideCooldownIndicator,
     int maxAttacksPerTick,
     LegacyProjectileSettings projectiles,
-    DamageWindowSettings damageWindows
+    DamageWindowSettings damageWindows,
+    boolean keepPearlMomentum
 ) {
 
     static final String PATH = "legacy-combat.";
@@ -80,7 +82,7 @@ public record LegacyCombatSettings(
     LegacyCombatSettings withKnockback(final String name, final KnockbackProfile profile) {
         return new LegacyCombatSettings(this.weaponItems, this.weaponTags, this.weaponDamage, this.strengthPerLevel, this.weaknessPerLevel,
             this.sharpnessPerLevel, this.criticalMultiplier, this.sweepAttack, name, profile, this.legacyArmor, this.legacyEnchantProtection,
-            this.randomizeProtection, this.hideCooldownIndicator, this.maxAttacksPerTick, this.projectiles, this.damageWindows);
+            this.randomizeProtection, this.hideCooldownIndicator, this.maxAttacksPerTick, this.projectiles, this.damageWindows, this.keepPearlMomentum);
     }
 
     /** Whether any weapon is a legacy weapon in this world; {@code weapons: []} turns legacy combat off. */
@@ -138,7 +140,8 @@ public record LegacyCombatSettings(
             reader.getWorldBoolean(world, PATH + "hide-cooldown-indicator", true),
             reader.getWorldInt(world, PATH + "max-attacks-per-tick", 0),
             LegacyProjectileSettings.read(reader, world),
-            DamageWindowSettings.read(reader, world)
+            DamageWindowSettings.read(reader, world),
+            reader.getWorldBoolean(world, PATH + "ender-pearl.keep-momentum", false)
         );
     }
 

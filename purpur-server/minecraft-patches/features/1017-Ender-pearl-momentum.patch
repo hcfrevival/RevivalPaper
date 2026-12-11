@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Thu, 10 Dec 2026 16:40:23 -0800
+Subject: [PATCH] Ender pearl momentum
+
+Minecraft 26.3 made an ender pearl's teleport reset its owner's velocity. The two
+teleport lines in ThrownEnderpearl.onHit ask EnderPearlMomentum instead: with
+legacy-combat.ender-pearl.keep-momentum on in the world the pearl lands in, a
+player's teleport carries the DELTA flags and another owner's carries its own
+velocity, as both did on 26.2. With it off both lines are 26.4's.
+
+diff --git a/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java b/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
+index 3583087ec905bb9430034b4eb9437a7bdfd6b5c3..6d27cee2c3a30b3854aa090dcf0a474f87f1fbaa 100644
+--- a/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
++++ b/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
+@@ -110,7 +110,7 @@ public class ThrownEnderpearl extends ThrowableItemProjectile {
+                         final double preTeleportX = player.getX(), preTeleportY = player.getY(), preTeleportZ = player.getZ();
+                         final float preTeleportYRot = player.getYRot(), preTeleportXRot = player.getXRot();
+                         ServerPlayer newOwner = player.teleport(new TeleportTransition(
+-                            level, teleportPos, Vec3.ZERO, 0.0F, 0.0F, Relative.ROTATION, TeleportTransition.DO_NOTHING).withCause(org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.ENDER_PEARL));
++                            level, teleportPos, Vec3.ZERO, 0.0F, 0.0F, gg.hcfr.revival.combat.EnderPearlMomentum.relatives(level), TeleportTransition.DO_NOTHING).withCause(org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.ENDER_PEARL)); // Revival - Ender pearl momentum
+                         if (newOwner == null) {
+                             this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.HIT);
+                             return;
+@@ -144,7 +144,7 @@ public class ThrownEnderpearl extends ThrowableItemProjectile {
+                     }
+                 } else {
+                     Entity newOwner = owner.teleport(
+-                        new TeleportTransition(level, teleportPos, Vec3.ZERO, owner.getYRot(), owner.getXRot(), TeleportTransition.DO_NOTHING)
++                        new TeleportTransition(level, teleportPos, gg.hcfr.revival.combat.EnderPearlMomentum.velocity(level, owner), owner.getYRot(), owner.getXRot(), TeleportTransition.DO_NOTHING) // Revival - Ender pearl momentum
+                     );
+                     if (newOwner != null) {
+                         newOwner.resetFallDistance();

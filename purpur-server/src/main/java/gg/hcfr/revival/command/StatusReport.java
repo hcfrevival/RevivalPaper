@@ -123,6 +123,7 @@ final class StatusReport {
             + SEP + "cooldown bar " + (combat.hideCooldownIndicator() ? "hidden" : "shown")));
         lines.add(line("Damage windows: " + damageWindows(combat.damageWindows())));
         lines.add(line("Projectiles: " + projectiles(combat.projectiles())));
+        lines.add(line("Ender pearls: " + pearlMomentum(combat.keepPearlMomentum())));
         lines.add(line("Sword blocking: " + swordBlocking(settings.swordBlocking())));
         if (settings.worldLegacyCombat().isEmpty()) {
             lines.add(line("World overrides: none"));
@@ -265,6 +266,10 @@ final class StatusReport {
             + ", 0-damage hits " + onOff(projectiles.zeroDamageHits());
     }
 
+    static String pearlMomentum(final boolean keep) {
+        return keep ? "momentum kept, as before 26.3" : "momentum reset, as in 26.4";
+    }
+
     static String swordBlocking(final SwordBlockingSettings blocking) {
         if (!blocking.enabled()) {
             return "off";
@@ -315,6 +320,9 @@ final class StatusReport {
         }
         if (!base.projectiles().equals(world.projectiles())) {
             out.add("projectiles " + projectiles(world.projectiles()));
+        }
+        if (base.keepPearlMomentum() != world.keepPearlMomentum()) {
+            out.add("ender pearls " + pearlMomentum(world.keepPearlMomentum()));
         }
         return out;
     }
