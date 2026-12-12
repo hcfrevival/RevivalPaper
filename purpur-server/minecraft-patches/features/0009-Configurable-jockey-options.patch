@@ -32,6 +32,34 @@ index 7ab72eed35493c3dd243e778d4d8a5335f97925a..a67e4095430077d5122028fb12fb0f06
      @Override
      protected void addBehaviourGoals() {
          this.goalSelector.addGoal(1, new Drowned.DrownedGoToWaterGoal(this, 1.0));
+diff --git a/net/minecraft/world/entity/monster/zombie/Frostbite.java b/net/minecraft/world/entity/monster/zombie/Frostbite.java
+index f142ba48067eeb705bb70b17591c1fea337c5cba..d4f0d2417cfa20c38864a23bc0a610a0eb8e30fa 100644
+--- a/net/minecraft/world/entity/monster/zombie/Frostbite.java
++++ b/net/minecraft/world/entity/monster/zombie/Frostbite.java
+@@ -61,6 +61,23 @@ public class Frostbite extends RangedZombie {
+     }
+     // Purpur end - Configurable entity base attributes
+ 
++    // Purpur start - Configurable jockey options
++    @Override
++    public boolean jockeyOnlyBaby() {
++        return level().purpurConfig.frostbiteJockeyOnlyBaby;
++    }
++
++    @Override
++    public double jockeyChance() {
++        return level().purpurConfig.frostbiteJockeyChance;
++    }
++
++    @Override
++    public boolean jockeyTryExistingChickens() {
++        return level().purpurConfig.frostbiteJockeyTryExistingChickens;
++    }
++    // Purpur end - Configurable jockey options
++
+     @Override
+     protected void addBehaviourGoals() {
+         this.goalSelector
 diff --git a/net/minecraft/world/entity/monster/zombie/Husk.java b/net/minecraft/world/entity/monster/zombie/Husk.java
 index ac9f748ed196619edf0682e64f26e6a3ef5f209e..beceee6c158d3af7ec1c4c46c7b114199760a31c 100644
 --- a/net/minecraft/world/entity/monster/zombie/Husk.java

@@ -18,7 +18,7 @@ index 492b045d5f8fccbbcfbba63940b42ecca9902327..e685b4b6a87620874245ab9e5b492a81
              public boolean isClientAuthoritative() {
                  return false;
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 6e5f1a2127fcc1362359bff247229554ad978840..a51a5c067669e21078bc9e1026267d816b8ac28c 100644
+index d67e4312e8233ae38214c4a95e201b6866a39816..01f29a34cf901c89d95f5d82192bf1e91c152312 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -1833,6 +1833,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -30,7 +30,7 @@ index 6e5f1a2127fcc1362359bff247229554ad978840..a51a5c067669e21078bc9e1026267d81
              net.minecraft.world.level.block.entity.HopperBlockEntity.skipHopperEvents = level.paperConfig().hopper.disableMoveEvent || org.bukkit.event.inventory.InventoryMoveItemEvent.getHandlerList().getRegisteredListeners().length == 0; // Paper - Perf: Optimize Hoppers
              profiler.push(() -> level + " " + level.dimension().identifier());
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 6eb016c0ec584d3fedc794602449834f0beb0d2b..8eff57f8cfda9a69f42b2b037f86aa29eb65720d 100644
+index 8175df65af913f018c714cf46646c89afc62afba..741b717df79dbdd85a7d37bf075311a0faceeea9 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -239,6 +239,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -42,7 +42,7 @@ index 6eb016c0ec584d3fedc794602449834f0beb0d2b..8eff57f8cfda9a69f42b2b037f86aa29
      @Override
      public @Nullable LevelChunk getChunkIfLoaded(int x, int z) {
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 5203569a00b48ed7f434262573535b7638c277ac..56b798bbc9eeea2c70ea210afc71254d5583cf28 100644
+index ecb0ae1bff1ac0fb63e409c6950db1ff1e3dfa85..509c6cb4e3346c49dd6c0029e968fb6379e7cbea 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -832,6 +832,15 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -62,7 +62,7 @@ index 5203569a00b48ed7f434262573535b7638c277ac..56b798bbc9eeea2c70ea210afc71254d
  
      private void updatePlayerAttributes() {
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index c102f4a38aa8f942698f41f49a0465170043b652..72b4296d0af2f5e2b68fb0081eae3e2b951064d6 100644
+index 053c2a1c3989887e136741d75f441abecbef5fac..ff5d1b02f40149a9fadd9442732d5c8422c77569 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -3062,6 +3062,8 @@ public class ServerGamePacketListenerImpl
@@ -1374,7 +1374,7 @@ index 36fe943e7b421c4ff0b83a3dd54bee3d3c253089..c56b875251f92eabd83172744268ac69
          if (this.isTame()) {
              if (this.isOwnedBy(player)) {
 diff --git a/net/minecraft/world/entity/animal/feline/Ocelot.java b/net/minecraft/world/entity/animal/feline/Ocelot.java
-index ae356ca97b75322955c7b2d9f8f2556492611a87..0110a15d298c70b8a1b0facc706300e8c2c9e412 100644
+index f56f336012bfa71091054b3d1a2ca031dc5056ab..cb5e1caf18b076fc0c403fda31b8dbf75fced747 100644
 --- a/net/minecraft/world/entity/animal/feline/Ocelot.java
 +++ b/net/minecraft/world/entity/animal/feline/Ocelot.java
 @@ -73,6 +73,23 @@ public class Ocelot extends Animal {
@@ -5292,10 +5292,10 @@ index 3cbf25a3e35d40b7167d24111a18c8323f027e25..025a334160f1ab716ebf17b5ea4ec5c0
                  if (this.level().purpurConfig.wanderingTraderAllowTrading) { // Purpur - Add config for villager trading
                  this.setTradingPlayer(player);
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 70a9fd58c364f76effd582bc2df3a61e54b96663..1543b983b1763f095e55289629b8490292406bb3 100644
+index 8ab933ca7d7ed57f2916746c1232b7d02bede17c..53646d3f8393d77f216f402039190be1612c5cca 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
-@@ -204,6 +204,19 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -206,6 +206,19 @@ public abstract class Player extends Avatar implements ContainerUser {
      }
      // CraftBukkit end
  
