@@ -1039,7 +1039,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     private void itemObfuscation(final boolean enabled) {
         final io.papermc.paper.configuration.GlobalConfiguration.Anticheat.Obfuscation.Items items = io.papermc.paper.configuration.GlobalConfiguration.get().anticheat.obfuscation.items;
         items.enableItemObfuscation = enabled;
-        items.bindDataSanitizer();
+        items.binding = new io.papermc.paper.util.sanitizer.ItemObfuscationBinding(items, this.server.registryAccess());
     }
 
     private static int equipmentPackets(final RecordingConnection connection, final ServerPlayer player, final EquipmentSlot slot) {

@@ -58,11 +58,11 @@ class EquipmentUpdatesTest {
         final ItemObfuscationBinding.AssetObfuscationConfiguration all = items.allModels;
         try {
             items.allModels = new ItemObfuscationBinding.AssetObfuscationConfiguration(false, all.dontObfuscate(), all.alsoObfuscate());
-            items.bindDataSanitizer();
+            items.binding = new ItemObfuscationBinding(items, registries());
             assertFalse(skips(new ItemStack(Items.ENDER_PEARL, 16), new ItemStack(Items.ENDER_PEARL, 15)), "sanitize-count false sends counts");
         } finally {
             items.allModels = all;
-            items.bindDataSanitizer();
+            items.binding = new ItemObfuscationBinding(items, registries());
         }
     }
 
