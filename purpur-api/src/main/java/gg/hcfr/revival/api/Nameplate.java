@@ -8,8 +8,8 @@ import org.jspecify.annotations.NullMarked;
 /**
  * What one viewer sees above one player. See {@link RevivalNameplates}.
  *
- * @param lines the text, one entry per line: the first sits where a vanilla name tag sits and each further one stacks
- *     above it. No lines means no plate
+ * @param lines the text, one entry per line: the first sits where a vanilla name tag sits and each further one is
+ *     drawn above it as a tag of its own, as wide as its own text. No lines means no plate
  * @param style how the plate is drawn
  * @param anonymous whether this viewer is sent the player under the mask name with the default skin, so nothing on
  *     their client says who it is. The tab list keeps the player's real name

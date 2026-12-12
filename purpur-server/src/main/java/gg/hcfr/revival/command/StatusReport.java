@@ -197,7 +197,7 @@ final class StatusReport {
             return;
         }
         lines.add(line("On" + SEP + plural(stats.plates(), "plate") + " shown across " + plural(stats.pairs(), "viewer and player pair")
-            + SEP + "first line " + num(settings.height()) + " blocks above the head"));
+            + SEP + "first line " + num(settings.height()) + " blocks above the head, " + num(settings.lineGap()) + " between lines"));
         lines.add(line("Name mask: " + (stats.masking()
             ? "on, other players are sent as \"" + settings.maskName() + "\"" + SEP + plural(stats.revealed(), "invisible ally", "invisible allies") + " sent under their own name"
             : "off, players are sent under their own names")

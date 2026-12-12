@@ -6,6 +6,7 @@ import gg.hcfr.revival.api.NameplateStyle;
 import gg.hcfr.revival.api.RevivalNameplates;
 import gg.hcfr.revival.config.NameplateSettings;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -30,11 +31,12 @@ import org.bukkit.entity.Player;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Server-side nameplates: a text display that exists only in packets and rides each player on the clients that are
- * shown one. The entity tracker owns its life: it is added in the bundle that spawns the player for a viewer and
- * removed by the packet that removes the player, so a plate can neither outlive its player nor go missing. What it
- * says comes from the plugin's {@link RevivalNameplates#provider provider}, asked when a pair forms and after a
- * refresh, and only what changed is sent. Everything here runs on the main thread.
+ * Server-side nameplates: text displays that exist only in packets and ride each player on the clients that are
+ * shown a plate, one display per line so every line has a background as wide as its own text. The entity tracker
+ * owns their life: they are added in the bundle that spawns the player for a viewer and removed by the packet that
+ * removes the player, so a plate can neither outlive its player nor go missing. What it says comes from the plugin's
+ * {@link RevivalNameplates#provider provider}, asked when a pair forms and after a refresh, and only what changed is
+ * sent. Everything here runs on the main thread.
  */
 public final class Nameplates {
 
@@ -92,12 +94,13 @@ public final class Nameplates {
         } else {
             plate = shown(pull(viewer, target));
         }
-        final boolean had = pair.plate != null;
+        final int had = lines(pair.plate);
         pair.plate = plate;
         if (plate != null) {
-            spawn(target, state, plate, out);
-        } else if (had) {
-            out.accept(new ClientboundRemoveEntitiesPacket(state.plateId));
+            spawn(target, state, plate, 0, out);
+        }
+        if (had > lines(plate)) {
+            out.accept(removeLines(state, lines(plate), had));
         }
     }
 
@@ -108,23 +111,31 @@ public final class Nameplates {
             final NameplateState.Pair pair = state.pairs.remove(viewer);
             if (pair != null) {
                 NameMask.unpaired(viewer, target, pair);
-                if (pair.plate != null) {
-                    return new ClientboundRemoveEntitiesPacket(entity.getId(), state.plateId);
-                }
+                return removal(target, pair.plate);
             }
         }
         return new ClientboundRemoveEntitiesPacket(entity.getId());
     }
 
+    /** The packet that takes a player away from a client, along with every line of the plate that client has. */
+    static ClientboundRemoveEntitiesPacket removal(final ServerPlayer target, final @Nullable Nameplate plate) {
+        final int lines = lines(plate);
+        final int[] ids = new int[lines + 1];
+        ids[0] = target.getId();
+        System.arraycopy(target.revivalNameplate.lineIds, 0, ids, 1, lines);
+        return new ClientboundRemoveEntitiesPacket(ids);
+    }
+
     /**
      * {@code ClientboundSetPassengersPacket}: the id array for a vehicle with this many real passengers. A player
-     * that has a plate gets one more slot, already holding the plate's id, so a passenger change never dismounts it.
-     * A client that has no plate for the player ignores the id it does not know.
+     * that has a plate gets a slot more for each of its lines, already holding their ids, so a passenger change never
+     * dismounts them. A client that was not sent one of the lines ignores the id it does not know.
      */
     public static int[] passengerIds(final Entity vehicle, final int passengers) {
-        if (vehicle instanceof final ServerPlayer player && player.revivalNameplate.plateId != 0) {
-            final int[] ids = new int[passengers + 1];
-            ids[passengers] = player.revivalNameplate.plateId;
+        if (vehicle instanceof final ServerPlayer player && player.revivalNameplate.lineIds.length != 0) {
+            final int[] lines = player.revivalNameplate.lineIds;
+            final int[] ids = new int[passengers + lines.length];
+            System.arraycopy(lines, 0, ids, passengers, lines.length);
             return ids;
         }
         return new int[passengers];
@@ -217,56 +228,94 @@ public final class Nameplates {
             return;
         }
         pair.plate = shown;
-        if (shown == null) {
-            viewer.connection.send(new ClientboundRemoveEntitiesPacket(state.plateId));
-        } else if (previous == null) {
-            final List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>(3);
-            spawn(target, state, shown, packets::add);
+        final int had = lines(previous);
+        final int has = lines(shown);
+        final List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>();
+        if (had != 0 && has != 0) {
+            // Lines the viewer keeps: each is sent only what changed about it
+            final NameplateSettings settings = Revival.settings().nameplates();
+            final NameplateStyle style = shown.style();
+            final boolean restyled = !style.equals(previous.style());
+            final boolean rescaled = style.scale() != previous.style().scale();
+            for (int line = 0; line < Math.min(had, has); line++) {
+                final List<DataValue<?>> values = new ArrayList<>();
+                if (!shown.lines().get(line).equals(previous.lines().get(line))) {
+                    values.add(PlateData.text(state.text(shown)[line]));
+                }
+                if (rescaled && line != 0) {
+                    values.add(PlateData.offset(line, style.scale(), settings));
+                }
+                if (restyled) {
+                    PlateData.style(values, style, target.isDiscrete(), settings);
+                }
+                if (!values.isEmpty()) {
+                    packets.add(new ClientboundSetEntityDataPacket(state.lineIds[line], values));
+                }
+            }
+        }
+        if (has > had) {
+            spawn(target, state, shown, had, packets::add);
+        } else if (had > has) {
+            packets.add(removeLines(state, has, had));
+        }
+        if (packets.size() == 1) {
+            viewer.connection.send(packets.getFirst());
+        } else if (!packets.isEmpty()) {
             viewer.connection.send(new ClientboundBundlePacket(packets));
-        } else {
-            final List<DataValue<?>> values = new ArrayList<>();
-            if (!shown.lines().equals(previous.lines())) {
-                values.add(PlateData.text(state.text(shown)));
-            }
-            if (!shown.style().equals(previous.style())) {
-                PlateData.style(values, shown.style(), target.isDiscrete(), Revival.settings().nameplates());
-            }
-            if (!values.isEmpty()) {
-                viewer.connection.send(new ClientboundSetEntityDataPacket(state.plateId, values));
-            }
         }
     }
 
-    /** Re-sends how every viewer's plate is drawn; viewers shown the same style share one packet. */
+    /** Re-sends how every viewer's plate is drawn; viewers shown the same style share one packet for each line. */
     private static void restyle(final ServerPlayer target, final NameplateState state, final boolean sneaking) {
         final NameplateSettings settings = Revival.settings().nameplates();
         NameplateStyle lastStyle = null;
-        ClientboundSetEntityDataPacket lastPacket = null;
+        final List<ClientboundSetEntityDataPacket> shared = new ArrayList<>(2); // by line, for lastStyle
         for (final var entry : state.pairs.reference2ObjectEntrySet()) {
             final Nameplate plate = entry.getValue().plate;
             if (plate == null) {
                 continue;
             }
-            if (lastPacket == null || !plate.style().equals(lastStyle)) {
-                final List<DataValue<?>> values = new ArrayList<>(9);
-                if (placementThisTick) {
-                    PlateData.placement(values, settings);
-                }
-                PlateData.style(values, plate.style(), sneaking, settings);
-                lastStyle = plate.style();
-                lastPacket = new ClientboundSetEntityDataPacket(state.plateId, values);
+            final NameplateStyle style = plate.style();
+            if (!style.equals(lastStyle)) {
+                shared.clear();
+                lastStyle = style;
             }
-            entry.getKey().connection.send(lastPacket);
+            final int lines = plate.lines().size();
+            for (int line = 0; line < lines; line++) {
+                if (line == shared.size()) {
+                    final List<DataValue<?>> values = new ArrayList<>(9);
+                    if (placementThisTick) {
+                        PlateData.placement(values, line, style.scale(), settings);
+                    }
+                    PlateData.style(values, style, sneaking, settings);
+                    shared.add(new ClientboundSetEntityDataPacket(state.lineIds[line], values));
+                }
+                entry.getKey().connection.send(shared.get(line));
+            }
         }
     }
 
-    private static void spawn(final ServerPlayer target, final NameplateState state, final Nameplate plate, final Consumer<Packet<ClientGamePacketListener>> out) {
-        final int id = state.plateId(target);
-        // Spawned where it will ride, so it is never seen anywhere else
-        out.accept(new ClientboundAddEntityPacket(id, state.plateUuid, target.getX(), target.getY() + target.getBbHeight(), target.getZ(),
-            0.0F, 0.0F, EntityTypes.TEXT_DISPLAY, 0, Vec3.ZERO, 0.0));
-        out.accept(new ClientboundSetEntityDataPacket(id, PlateData.spawn(state.text(plate), plate.style(), target.isDiscrete(), Revival.settings().nameplates())));
+    /** Adds the plate's lines from this one up, then seats every line on the player. */
+    private static void spawn(final ServerPlayer target, final NameplateState state, final Nameplate plate, final int from,
+                              final Consumer<Packet<ClientGamePacketListener>> out) {
+        final NameplateSettings settings = Revival.settings().nameplates();
+        final net.minecraft.network.chat.Component[] text = state.text(plate);
+        for (int line = from; line < text.length; line++) {
+            final int id = state.lineId(target, line);
+            // Spawned where it will ride, so it is never seen anywhere else
+            out.accept(new ClientboundAddEntityPacket(id, state.lineUuids[line], target.getX(), target.getY() + target.getBbHeight(), target.getZ(),
+                0.0F, 0.0F, EntityTypes.TEXT_DISPLAY, 0, Vec3.ZERO, 0.0));
+            out.accept(new ClientboundSetEntityDataPacket(id, PlateData.spawn(text[line], line, plate.style(), target.isDiscrete(), settings)));
+        }
         out.accept(new ClientboundSetPassengersPacket(target));
+    }
+
+    private static ClientboundRemoveEntitiesPacket removeLines(final NameplateState state, final int from, final int to) {
+        return new ClientboundRemoveEntitiesPacket(Arrays.copyOfRange(state.lineIds, from, to));
+    }
+
+    private static int lines(final @Nullable Nameplate plate) {
+        return plate == null ? 0 : plate.lines().size();
     }
 
     /** What the provider says the viewer sees of the target; null when there is no provider or it failed. */
@@ -294,7 +343,7 @@ public final class Nameplates {
     }
 
     private static boolean placed(final NameplateSettings a, final NameplateSettings b) {
-        return a.height() == b.height() && a.lineWidth() == b.lineWidth() && a.sneakOpacity() == b.sneakOpacity() && a.sneakViewRange() == b.sneakViewRange();
+        return a.height() == b.height() && a.lineGap() == b.lineGap() && a.lineWidth() == b.lineWidth() && a.sneakOpacity() == b.sneakOpacity() && a.sneakViewRange() == b.sneakViewRange();
     }
 
     // Status ------------------------------------------------------------------------------------------------------

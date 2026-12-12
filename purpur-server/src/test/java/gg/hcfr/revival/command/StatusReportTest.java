@@ -216,7 +216,7 @@ class StatusReportTest {
         final StatusReport.Runtime masking = new StatusReport.Runtime("b", 0L, NOW, new RevivalConfig.LoadInfo(null, NOW, false, 0, 0L, 0L),
             0, 0, Set.of(), "ALL", 0L, 0L, NO_OBFUSCATOR, NO_GATE, new gg.hcfr.revival.nameplate.Nameplates.Stats(true, true, 12, 9, 1, 2));
         final List<String> lines = texts(RevivalSettings.DEFAULTS, masking, EnumSet.of(StatusReport.Section.NAMEPLATES));
-        assertEquals("On · 9 plates shown across 12 viewer and player pairs · first line 0.275 blocks above the head", lines.get(1));
+        assertEquals("On · 9 plates shown across 12 viewer and player pairs · first line 0.275 blocks above the head, 0.05 between lines", lines.get(1));
         assertTrue(lines.get(2).endsWith("1 invisible ally sent under their own name · 2 pairs sent with no name or skin"), lines.get(2));
     }
 

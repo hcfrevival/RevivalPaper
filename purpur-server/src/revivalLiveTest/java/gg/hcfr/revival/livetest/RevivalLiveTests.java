@@ -2931,6 +2931,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     private static final String MASK_NAME = "§kHCFR";
     private final java.util.Map<String, Nameplate> plates = new java.util.HashMap<>();
     private int plateId;
+    private int secondLineId;
     private org.bukkit.scoreboard.Team allies;
 
     // What the test provider shows: a plate set for the pair, else the player's name
@@ -2986,14 +2987,34 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             final Nameplates.Stats stats = Nameplates.stats(this.server);
             this.check(stats.provider() && stats.plates() == 6, "every pair in view has a plate: " + stats);
         });
-        this.after(1, "nameplates: a refresh sends only the text that changed", () -> {
+        this.after(1, "nameplates: a second line is a display of its own above the first", () -> {
             this.plates.put(toAttacker, Nameplate.of(net.kyori.adventure.text.Component.text("RevivalVictim"), net.kyori.adventure.text.Component.text("[Wardens]")));
             this.refreshVictim();
         });
+        this.after(2, "nameplates: a second line is a display of its own above the first (check)", () -> {
+            for (final Packet<?> packet : flat(this.attackerConnection)) {
+                if (packet instanceof final ClientboundSetPassengersPacket passengers && passengers.getVehicle() == this.victim.getId()) {
+                    this.secondLineId = passengers.getPassengers()[passengers.getPassengers().length - 1];
+                }
+            }
+            final List<Packet<?>> bundle = bundleAdding(this.attackerConnection, this.secondLineId);
+            this.check(this.secondLineId != 0 && this.secondLineId != this.plateId && bundle.size() == 3, "the attacker got the new line as one bundle of add, values and passengers: " + bundle);
+            final ClientboundSetEntityDataPacket values = (ClientboundSetEntityDataPacket) bundle.get(1);
+            this.check("[Wardens]".equals(plateValue(values, TextDisplay.REVIVAL_TEXT).getString())
+                && Math.abs(plateValue(values, TextDisplay.REVIVAL_TRANSLATION).y() - 0.575F) < EPSILON, "it holds the second line alone, a line's height and the gap above the first");
+            this.check(bundle.get(2) instanceof final ClientboundSetPassengersPacket passengers
+                && passengers.getPassengers()[passengers.getPassengers().length - 2] == this.plateId, "both lines ride the victim");
+            this.check(this.aboutVictim(this.attackerConnection).size() == 3 && this.aboutVictim(this.bystanderConnection).isEmpty(),
+                "the first line is not sent again, and nothing at all goes to the bystander whose plate is the same: " + this.aboutVictim(this.attackerConnection) + " " + this.aboutVictim(this.bystanderConnection));
+        });
+        this.after(1, "nameplates: a refresh sends only the text that changed", () -> {
+            this.plates.put(toAttacker, Nameplate.of(net.kyori.adventure.text.Component.text("RevivalVictim"), net.kyori.adventure.text.Component.text("[Rangers]")));
+            this.refreshVictim();
+        });
         this.after(2, "nameplates: a refresh sends only the text that changed (check)", () -> {
-            final List<ClientboundSetEntityDataPacket> sent = plateData(this.attackerConnection, this.plateId);
-            this.check(sent.size() == 1 && sent.getFirst().packedItems().size() == 1, "one packet with one value to the viewer whose plate changed: " + sent);
-            this.check("[Wardens]\nRevivalVictim".equals(plateValue(sent.getFirst(), TextDisplay.REVIVAL_TEXT).getString()), "the second line is stacked above the name");
+            final List<ClientboundSetEntityDataPacket> sent = plateData(this.attackerConnection, this.secondLineId);
+            this.check(sent.size() == 1 && sent.getFirst().packedItems().size() == 1 && "[Rangers]".equals(plateValue(sent.getFirst(), TextDisplay.REVIVAL_TEXT).getString()),
+                "one packet with one value, for the line that changed: " + sent);
             this.check(this.aboutVictim(this.attackerConnection).size() == 1 && this.aboutVictim(this.bystanderConnection).isEmpty(),
                 "nothing else to the attacker, nothing at all to the bystander whose plate is the same: " + this.aboutVictim(this.attackerConnection) + " " + this.aboutVictim(this.bystanderConnection));
         });
@@ -3003,11 +3024,13 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         });
         this.after(2, "nameplates: a style change sends the style and not the text (check)", () -> {
             final List<ClientboundSetEntityDataPacket> sent = plateData(this.attackerConnection, this.plateId);
-            this.check(sent.size() == 1 && plateValue(sent.getFirst(), TextDisplay.REVIVAL_TEXT) == null, "one packet without the text: " + sent);
+            this.check(sent.size() == 1 && plateValue(sent.getFirst(), TextDisplay.REVIVAL_TEXT) == null && plateValue(sent.getFirst(), TextDisplay.REVIVAL_TRANSLATION) == null,
+                "the first line gets one packet without the text, and stays where it is: " + sent);
             this.check(plateValue(sent.getFirst(), TextDisplay.REVIVAL_STYLE_FLAGS) == TextDisplay.FLAG_USE_DEFAULT_BACKGROUND
                 && plateValue(sent.getFirst(), TextDisplay.REVIVAL_SCALE).y() == 1.5F, "no see-through, scaled 1.5");
-            this.plates.remove(toAttacker);
-            this.refreshVictim();
+            final List<ClientboundSetEntityDataPacket> above = plateData(this.attackerConnection, this.secondLineId);
+            this.check(above.size() == 1 && plateValue(above.getFirst(), TextDisplay.REVIVAL_TEXT) == null && plateValue(above.getFirst(), TextDisplay.REVIVAL_SCALE).y() == 1.5F
+                && Math.abs(plateValue(above.getFirst(), TextDisplay.REVIVAL_TRANSLATION).y() - 0.725F) < EPSILON, "the second line is scaled too, and moves up to keep its distance: " + above);
         });
         this.after(2, "nameplates: sneaking dims the plate for every viewer", () -> {
             this.clearConnections();
@@ -3020,6 +3043,9 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
                     && plateValue(sent.getFirst(), TextDisplay.REVIVAL_STYLE_FLAGS) == TextDisplay.FLAG_USE_DEFAULT_BACKGROUND
                     && plateValue(sent.getFirst(), TextDisplay.REVIVAL_VIEW_RANGE) == 0.5F, "one packet: opacity 32, no see-through, half the view range: " + sent);
             }
+            final List<ClientboundSetEntityDataPacket> above = plateData(this.attackerConnection, this.secondLineId);
+            this.check(above.size() == 1 && plateValue(above.getFirst(), TextDisplay.REVIVAL_TEXT_OPACITY) == (byte) 32, "the attacker's second line is dimmed with the first: " + above);
+            this.check(plateData(this.bystanderConnection, this.secondLineId).isEmpty(), "the bystander, whose plate has one line, is sent nothing for a second");
             this.clearConnections();
             this.sneak(false);
         });
@@ -3033,7 +3059,8 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.refreshVictim();
         });
         this.after(2, "nameplates: a plate with no lines is removed (check)", () -> {
-            this.check(removedId(this.attackerConnection, this.plateId) && !removed(this.attackerConnection, this.victim), "the attacker lost the plate and kept the player");
+            this.check(removedId(this.attackerConnection, this.plateId) && removedId(this.attackerConnection, this.secondLineId) && !removed(this.attackerConnection, this.victim),
+                "the attacker lost both lines of the plate and kept the player");
             this.check(this.aboutVictim(this.bystanderConnection).isEmpty(), "the bystander's plate is untouched: " + this.aboutVictim(this.bystanderConnection));
             this.plates.remove(toAttacker);
             this.refreshVictim();
@@ -3185,9 +3212,10 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     private List<Packet<?>> aboutVictim(final RecordingConnection connection) {
         final List<Packet<?>> about = new java.util.ArrayList<>();
         for (final Packet<?> packet : flat(connection)) {
-            if (packet instanceof final ClientboundSetEntityDataPacket data && data.id() == this.plateId
-                || packet instanceof final ClientboundAddEntityPacket add && (add.getId() == this.plateId || add.getId() == this.victim.getId())
-                || packet instanceof final ClientboundRemoveEntitiesPacket gone && (gone.entityIds().contains(this.plateId) || gone.entityIds().contains(this.victim.getId()))
+            if (packet instanceof final ClientboundSetEntityDataPacket data && (data.id() == this.plateId || data.id() == this.secondLineId)
+                || packet instanceof final ClientboundAddEntityPacket add && (add.getId() == this.plateId || add.getId() == this.secondLineId || add.getId() == this.victim.getId())
+                || packet instanceof final ClientboundRemoveEntitiesPacket gone
+                    && (gone.entityIds().contains(this.plateId) || gone.entityIds().contains(this.secondLineId) || gone.entityIds().contains(this.victim.getId()))
                 || packet instanceof final ClientboundSetPassengersPacket passengers && passengers.getVehicle() == this.victim.getId()
                 || packet instanceof final ClientboundPlayerInfoRemovePacket unlisted && unlisted.profileIds().contains(this.victim.getUUID())
                 || packet instanceof final ClientboundPlayerInfoUpdatePacket info && info.actions().contains(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER)

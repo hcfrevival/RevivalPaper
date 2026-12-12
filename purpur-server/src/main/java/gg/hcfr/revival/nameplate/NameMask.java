@@ -292,9 +292,7 @@ public final class NameMask {
         }
         packets.add(new ClientboundPlayerInfoRemovePacket(List.of(target.getUUID())));
         if (tracked != null) {
-            packets.add(pair.plate != null
-                ? new ClientboundRemoveEntitiesPacket(target.getId(), target.revivalNameplate.plateId)
-                : new ClientboundRemoveEntitiesPacket(target.getId()));
+            packets.add(Nameplates.removal(target, pair.plate));
             pair.plate = null;
         }
         packets.add(rewrite(viewer, ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(target), viewer)));

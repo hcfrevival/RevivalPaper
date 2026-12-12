@@ -6,6 +6,7 @@ package gg.hcfr.revival.config;
  *
  * @param height how far above the top of the player's hitbox the first line's lower edge sits, in blocks; 0.275 is
  *     where a vanilla name tag is
+ * @param lineGap the space between one line of a plate and the line above it, in blocks, for a plate at scale 1
  * @param lineWidth the width in pixels past which the client would wrap a line; wide enough that it never does
  * @param sneakOpacity the text opacity (4 to 255) of a sneaking player's plate; 32 is a vanilla sneaking name tag
  * @param sneakViewRange what a sneaking player's plate multiplies its view range by; 0.5 is vanilla's 32 blocks
@@ -19,6 +20,7 @@ package gg.hcfr.revival.config;
  */
 public record NameplateSettings(
     double height,
+    double lineGap,
     int lineWidth,
     int sneakOpacity,
     double sneakViewRange,
@@ -63,6 +65,7 @@ public record NameplateSettings(
         }
         return new NameplateSettings(
             reader.getDouble(PATH + "height", 0.275),
+            reader.getDouble(PATH + "line-gap", 0.05),
             lineWidth,
             sneakOpacity,
             sneakViewRange,

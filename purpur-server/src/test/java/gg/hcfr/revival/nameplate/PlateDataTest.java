@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 @RevivalRegistries
 class PlateDataTest {
 
-    private static final NameplateSettings SETTINGS = new NameplateSettings(0.275, 1000, 32, 0.5, false, "mask", true, 10);
+    private static final NameplateSettings SETTINGS = new NameplateSettings(0.275, 0.05, 1000, 32, 0.5, false, "mask", true, 10);
 
     @SuppressWarnings("unchecked")
     private static <T> T value(final List<DataValue<?>> values, final EntityDataAccessor<T> accessor) {
@@ -41,16 +41,26 @@ class PlateDataTest {
         return values;
     }
 
+    private static float offset(final int line, final float scale) {
+        final List<DataValue<?>> values = new ArrayList<>();
+        values.add(PlateData.offset(line, scale, SETTINGS));
+        return value(values, TextDisplay.REVIVAL_TRANSLATION).y();
+    }
+
     @Test
-    void theFirstLineIsTheLowest() {
-        assertEquals("Name", PlateData.text(List.of(Component.text("Name"))).getString());
-        // A text display draws its first line on top, so the lines go in reversed
-        assertEquals("Vanished\n[Wardens]\nName", PlateData.text(List.of(Component.text("Name"), Component.text("[Wardens]"), Component.text("Vanished"))).getString());
+    void eachLineSitsItsOwnHeightAndTheGapAboveTheOneBelow() {
+        assertEquals(0.275F, offset(0, 1.0F));
+        // One line with its background is 0.25 tall, and the gap here is 0.05
+        assertEquals(0.575F, offset(1, 1.0F), 1.0E-6F);
+        assertEquals(0.875F, offset(2, 1.0F), 1.0E-6F);
+        // A scaled plate keeps its first line where it was and spreads the others by the same factor
+        assertEquals(0.275F, offset(0, 2.0F));
+        assertEquals(0.875F, offset(1, 2.0F), 1.0E-6F);
     }
 
     @Test
     void aVanillaPlateSitsAndLooksLikeAVanillaNameTag() {
-        final List<DataValue<?>> values = PlateData.spawn(PlateData.text(List.of(Component.text("Name"))), NameplateStyle.VANILLA, false, SETTINGS);
+        final List<DataValue<?>> values = PlateData.spawn(net.minecraft.network.chat.Component.literal("Name"), 0, NameplateStyle.VANILLA, false, SETTINGS);
         assertEquals("Name", value(values, TextDisplay.REVIVAL_TEXT).getString());
         assertEquals(1000, value(values, TextDisplay.DATA_LINE_WIDTH_ID));
         assertEquals(TextDisplay.REVIVAL_BILLBOARD_CENTER, value(values, TextDisplay.REVIVAL_BILLBOARD));

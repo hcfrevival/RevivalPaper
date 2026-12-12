@@ -316,12 +316,13 @@ player can be frozen for it, so thousands of frozen pairs in a large fight is no
 
 ### `nameplates`
 
-Server-side nameplates, for the plugin that sets a provider (see [Plugin API](#plugin-api)). A plate is a text display
-that exists only in packets and rides the player on each client that is shown one. The entity tracker owns it: it is
-added in the bundle that spawns the player for a viewer, removed by the packet that removes the player, and named in
-every passenger packet for that player, so it cannot be left behind, go missing or be dismounted. The provider is
-asked when a viewer starts seeing a player and after a refresh, and only what changed is sent: a new text is one
-value in one packet. A sneaking player's plate is dimmed and stops showing through walls, as a vanilla name tag does.
+Server-side nameplates, for the plugin that sets a provider (see [Plugin API](#plugin-api)). A plate is one text
+display per line, so each line has a background as wide as its own text. The displays exist only in packets and ride
+the player on each client that is shown the plate. The entity tracker owns them: they are added in the bundle that
+spawns the player for a viewer, removed by the packet that removes the player, and named in every passenger packet
+for that player, so they cannot be left behind, go missing or be dismounted. The provider is asked when a viewer
+starts seeing a player and after a refresh, and only what changed is sent: a new text on one line is one value in one
+packet. A sneaking player's plate is dimmed and stops showing through walls, as a vanilla name tag does.
 With no provider set, none of this runs.
 
 What a plate says and how it is drawn (shadow, see-through, background, opacity, scale, view range, brightness) is the
@@ -330,6 +331,7 @@ plugin's choice per viewer. These keys are what the server fixes for every plate
 | Key | Default | What it does |
 |---|---|---|
 | `height` | `0.275` | How far above the top of the player's hitbox the first line's lower edge sits, in blocks. `0.275` is where a vanilla name tag is. |
+| `line-gap` | `0.05` | The space between one line and the line above it, in blocks, for a plate at scale 1. `0` stacks the backgrounds edge to edge. |
 | `line-width` | `1000` | The width in pixels past which the client would wrap a line. Wide enough that it never does. |
 | `sneak-opacity` | `32` | Text opacity (4 to 255) of a sneaking player's plate; `32` matches a vanilla sneaking name tag. A style that is already fainter stays as it is. |
 | `sneak-view-range` | `0.5` | What a sneaking player's plate multiplies its view range by; `0.5` is vanilla's 32 blocks. |
@@ -544,7 +546,7 @@ The API ships in `purpur-api` under `gg.hcfr.revival.api`. Check for the fork wi
 ```java
 RevivalNameplates.provider((viewer, target) -> Nameplate.of(
     Component.text(target.getName(), NamedTextColor.RED),    // the first line sits where a vanilla name tag sits
-    Component.text("[Wardens]", NamedTextColor.GRAY)));       // each further line stacks above it
+    Component.text("[Wardens]", NamedTextColor.GRAY)));       // each further line is its own tag above it
 RevivalNameplates.refresh(target);                            // when something the provider reads has changed
 ```
 
@@ -558,7 +560,8 @@ RevivalNameplates.refresh(target);                            // when something 
     invisible enemy. `null` is the same with nothing hidden. `provider(null)` turns nameplates off.
   - Hide the vanilla name tag yourself with a scoreboard team (`NAME_TAG_VISIBILITY` `NEVER`), or both are drawn. A
     player sent under the mask name already has it hidden.
-  - An anticheat that exempts a target with any passenger must not count a text display: every player carries one.
+  - An anticheat that exempts a target with any passenger must not count a text display: every player carries one
+    for each line.
 
 The API isn't in a Maven repository. Each [release](#releases) carries it as
 `revivalpaper-api-26.4-<short commit>.jar`, the jar `./gradlew :purpur-api:jar` builds. Add that jar to your
