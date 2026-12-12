@@ -5,7 +5,7 @@ Subject: [PATCH] Optimize checking nearby players for spawning
 
 
 diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
-index e5286503b4ff2cc0ffb0efb288ab9dba50de9659..993c40b50afec97c4ae940f405448e638f966ca2 100644
+index b84f851b375533eeaeb0a217ab601c3d2f605c24..7c9e9e872060fc9540b8fc2e3cda2d75b74e82e4 100644
 --- a/net/minecraft/server/level/ChunkMap.java
 +++ b/net/minecraft/server/level/ChunkMap.java
 @@ -788,7 +788,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP

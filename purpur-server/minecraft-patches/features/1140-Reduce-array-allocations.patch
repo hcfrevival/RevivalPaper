@@ -124,10 +124,10 @@ index 1c55df5ff8056113f0e139134c2e4633c8ea4eda..5389a5c44f9f9d6d0f1641511b505752
      private static final Codec<Object> ARG_CODEC = Codec.either(PRIMITIVE_ARG_CODEC, ComponentSerialization.CODEC)
          .xmap(
 diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index 1a11eed4e574ed32ff48de77380e27d5386ea894..b5aff8c7ec3fa5fdfe1a1a76f4c92bb032ada3e9 100644
+index bdb9fd9cb0a98e0e28c6cc3dac7b8328ece82309..48b77f4328b2d7a357942a6f2becc7f286b0f288 100644
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
-@@ -452,7 +452,7 @@ public class ServerEntity {
+@@ -453,7 +453,7 @@ public class ServerEntity {
          if (this.entity instanceof LivingEntity livingEntity) {
              List<Pair<EquipmentSlot, ItemStack>> slots = new ArrayList<>();
  
@@ -150,10 +150,10 @@ index 746d6b2c5ada2407c56fefcd1f75ca167f8d35f5..2deb5d7dd5e0797b8efdb48e55c67fa2
          return ret;
      }
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index ea045f810024082948df98ef2a159faf7c0b2c9d..fe2db5a8a5250cfbf0308b22da3c53c386415dcd 100644
+index 30d8030b0e98145d6d87fa7ae79fd2ef1ff44b64..fcd6ce55c1ccbfe14c7a77cc965d48919cf4100b 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1301,7 +1301,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1302,7 +1302,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                      this.getInventory().getNonEquipmentItems().set(i, net.minecraft.world.item.ItemStack.EMPTY);
                  }
              }

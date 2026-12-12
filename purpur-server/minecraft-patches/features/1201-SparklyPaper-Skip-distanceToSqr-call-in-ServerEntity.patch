@@ -11,7 +11,7 @@ The "distanceToSqr" call is a bit expensive, so avoiding it is pretty nice, arou
 We could also check if the x,y,z coordinates are equal, but for now, let's just keep the identity check, which also helps us since Minecraft's code does reuse the original delta movement Vec3 object
 
 diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index b5aff8c7ec3fa5fdfe1a1a76f4c92bb032ada3e9..1ed8b7fde0b5d8c5d4997ed17e7372abc97c161c 100644
+index 48b77f4328b2d7a357942a6f2becc7f286b0f288..0c550ca75dbaa0e061f297253d257521be6f1fe6 100644
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
 @@ -187,6 +187,7 @@ public class ServerEntity {

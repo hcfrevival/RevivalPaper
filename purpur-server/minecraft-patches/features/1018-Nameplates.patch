@@ -1,0 +1,96 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Fri, 11 Dec 2026 23:53:22 -0800
+Subject: [PATCH] Nameplates
+
+Server-side nameplates: a packet-only text display that rides each player, with text a
+plugin chooses per viewer (gg.hcfr.revival.api.RevivalNameplates). The entity tracker
+owns it. ServerEntity.sendPairingData ends with Nameplates.pair, which adds the plate to
+the bundle that spawns the player; removePairing sends Nameplates.unpair, one remove
+packet naming the player and the plate; ClientboundSetPassengersPacket takes its id
+array from Nameplates.passengerIds, so every passenger packet for a plated player names
+the plate; ChunkMap.tick calls Nameplates.tick before the tracker runs, for refreshes
+and sneaking. Display.TextDisplay exposes the private data accessors a plate's values
+need, and ServerPlayer carries the per-player state. With no provider set, every hook
+sends what 26.4 would have sent.
+
+diff --git a/net/minecraft/network/protocol/game/ClientboundSetPassengersPacket.java b/net/minecraft/network/protocol/game/ClientboundSetPassengersPacket.java
+index d629aa47eb3f9260fdd78bada8b3249596124109..e4eb5b6da54d8a0e4593bccbe4b8b43c5b6181d9 100644
+--- a/net/minecraft/network/protocol/game/ClientboundSetPassengersPacket.java
++++ b/net/minecraft/network/protocol/game/ClientboundSetPassengersPacket.java
+@@ -17,7 +17,7 @@ public class ClientboundSetPassengersPacket implements Packet<ClientGamePacketLi
+     public ClientboundSetPassengersPacket(final Entity vehicle) {
+         this.vehicle = vehicle.getId();
+         List<Entity> entities = vehicle.getPassengers();
+-        this.passengers = new int[entities.size()];
++        this.passengers = gg.hcfr.revival.nameplate.Nameplates.passengerIds(vehicle, entities.size()); // Revival - Nameplates
+ 
+         for (int i = 0; i < entities.size(); i++) {
+             this.passengers[i] = entities.get(i).getId();
+diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
+index 4bf4d91194309ff024a52125d48ca611c747b08f..cf805f0cc0d009198a3f6436bf73391319ad3cc7 100644
+--- a/net/minecraft/server/level/ChunkMap.java
++++ b/net/minecraft/server/level/ChunkMap.java
+@@ -1098,6 +1098,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+     protected void tick() {
+         gg.hcfr.revival.obfuscator.GatedEntities.tick(this.level, this.revivalGated); // Revival - Gated entities
+         gg.hcfr.revival.obfuscator.FrozenView.tick(this.level); // Revival - Frozen view
++        gg.hcfr.revival.nameplate.Nameplates.tick(this.level); // Revival - Nameplates
+         // Paper start - optimise entity tracker
+         if (true) {
+             this.newTrackerTick();
+diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
+index 1a11eed4e574ed32ff48de77380e27d5386ea894..391894383f4ec6984a677bdfc85d46b741d86f92 100644
+--- a/net/minecraft/server/level/ServerEntity.java
++++ b/net/minecraft/server/level/ServerEntity.java
+@@ -360,7 +360,7 @@ public class ServerEntity {
+         }
+         // Paper end - Rework map holder tracking
+         this.entity.stopSeenByPlayer(player);
+-        player.connection.send(new ClientboundRemoveEntitiesPacket(this.entity.getId()));
++        player.connection.send(gg.hcfr.revival.nameplate.Nameplates.unpair(this.entity, player)); // Revival - Nameplates
+     }
+ 
+     public void addPairing(final ServerPlayer player) {
+@@ -477,6 +477,7 @@ public class ServerEntity {
+         if (this.entity instanceof Leashable leashable && leashable.isLeashed()) {
+             broadcast.accept(new ClientboundSetEntityLinkPacket(this.entity, leashable.getLeashHolder()));
+         }
++        gg.hcfr.revival.nameplate.Nameplates.pair(this.entity, player, broadcast); // Revival - Nameplates
+     }
+ 
+     public Vec3 getPositionBase() {
+diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
+index ea045f810024082948df98ef2a159faf7c0b2c9d..30d8030b0e98145d6d87fa7ae79fd2ef1ff44b64 100644
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -223,6 +223,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+     public final gg.hcfr.revival.combat.LegacyHitRegistration revivalHitRegistration = new gg.hcfr.revival.combat.LegacyHitRegistration(); // Revival - Hit registration
+     public @org.jspecify.annotations.Nullable String revivalKnockbackProfile; // Revival - Live profiles
+     public final gg.hcfr.revival.obfuscator.ObfuscatorState revivalObfuscator = new gg.hcfr.revival.obfuscator.ObfuscatorState(); // Revival - Player obfuscator
++    public final gg.hcfr.revival.nameplate.NameplateState revivalNameplate = new gg.hcfr.revival.nameplate.NameplateState(); // Revival - Nameplates
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_XZ = 32;
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_Y = 10;
+     private static final int FLY_STAT_RECORDING_SPEED = 25;
+diff --git a/net/minecraft/world/entity/Display.java b/net/minecraft/world/entity/Display.java
+index 2e31948b066053638fe1269550557d43bf53535f..88e50ae957ceaabb5b612bcfdf4c95969ea164e6 100644
+--- a/net/minecraft/world/entity/Display.java
++++ b/net/minecraft/world/entity/Display.java
+@@ -684,6 +684,17 @@ public abstract class Display extends Entity {
+         );
+         private static final EntityDataAccessor<Byte> DATA_TEXT_OPACITY_ID = SynchedEntityData.defineId(Display.TextDisplay.class, EntityDataSerializers.BYTE);
+         private static final EntityDataAccessor<Byte> DATA_STYLE_FLAGS_ID = SynchedEntityData.defineId(Display.TextDisplay.class, EntityDataSerializers.BYTE);
++        // Revival start - Nameplates
++        public static final EntityDataAccessor<Component> REVIVAL_TEXT = DATA_TEXT_ID;
++        public static final EntityDataAccessor<Byte> REVIVAL_TEXT_OPACITY = DATA_TEXT_OPACITY_ID;
++        public static final EntityDataAccessor<Byte> REVIVAL_STYLE_FLAGS = DATA_STYLE_FLAGS_ID;
++        public static final EntityDataAccessor<Vector3fc> REVIVAL_TRANSLATION = Display.DATA_TRANSLATION_ID;
++        public static final EntityDataAccessor<Vector3fc> REVIVAL_SCALE = Display.DATA_SCALE_ID;
++        public static final EntityDataAccessor<Byte> REVIVAL_BILLBOARD = Display.DATA_BILLBOARD_RENDER_CONSTRAINTS_ID;
++        public static final byte REVIVAL_BILLBOARD_CENTER = Display.BillboardConstraints.CENTER.getId();
++        public static final EntityDataAccessor<Integer> REVIVAL_BRIGHTNESS = Display.DATA_BRIGHTNESS_OVERRIDE_ID;
++        public static final EntityDataAccessor<Float> REVIVAL_VIEW_RANGE = Display.DATA_VIEW_RANGE_ID;
++        // Revival end - Nameplates
+         private static final IntSet TEXT_RENDER_STATE_IDS = IntSet.of(
+             DATA_TEXT_ID.id(), DATA_LINE_WIDTH_ID.id(), DATA_BACKGROUND_COLOR_ID.id(), DATA_TEXT_OPACITY_ID.id(), DATA_STYLE_FLAGS_ID.id()
+         );

@@ -37,7 +37,7 @@ final class StatusReport {
 
     /** The parts of the page, in the order they are shown; {@code /revival status <section>} shows one. */
     enum Section {
-        SERVER, COMBAT, OBFUSCATOR, GATE, PERFORMANCE;
+        SERVER, COMBAT, OBFUSCATOR, GATE, NAMEPLATES, PERFORMANCE;
 
         String key() {
             return this.name().toLowerCase(Locale.ROOT);
@@ -65,10 +65,11 @@ final class StatusReport {
      * @param equipmentSkipped equipment updates left out since start
      * @param obfuscator the player obfuscator's load
      * @param gate the perception gate's load
+     * @param nameplates what the nameplates and the name mask are showing
      */
     record Runtime(String build, long uptimeMillis, long nowMillis, RevivalConfig.LoadInfo load, int ownKnockbackPlayers, int knockbackDebugPlayers,
                    Set<String> loadedWorlds, String itemObfuscation, long equipmentCompared, long equipmentSkipped,
-                   PlayerObfuscator.Stats obfuscator, PerceptionGate.Stats gate) {
+                   PlayerObfuscator.Stats obfuscator, PerceptionGate.Stats gate, gg.hcfr.revival.nameplate.Nameplates.Stats nameplates) {
     }
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.ROOT).withZone(ZoneOffset.UTC);
@@ -86,6 +87,7 @@ final class StatusReport {
                     case COMBAT -> combat(lines, settings, runtime);
                     case OBFUSCATOR -> obfuscator(lines, settings, runtime);
                     case GATE -> gate(lines, settings.perceptionGate(), runtime.gate());
+                    case NAMEPLATES -> nameplates(lines, settings.nameplates(), runtime.nameplates());
                     case PERFORMANCE -> performance(lines, gg.hcfr.revival.perf.Perf.applied().switches(), gg.hcfr.revival.perf.Perf.applied().intervals().changed(), !settings.performance().equals(gg.hcfr.revival.perf.Perf.applied()));
                 }
             }
@@ -185,6 +187,21 @@ final class StatusReport {
             + ", up to " + num(view.maxDistance()) + " blocks, cap " + budget(view.blockChecksPerTick())
             + SEP + plural(stats.frozenPairs(), "frozen pair") + ", last tick " + plural(stats.frozenTests(), "retest") + ", " + plural(stats.frozenLookups(), "lookup")
             + SEP + "cap ran out " + plural(stats.frozenRunouts(), "time"))));
+    }
+
+    private static void nameplates(final List<Line> lines, final gg.hcfr.revival.config.NameplateSettings settings, final gg.hcfr.revival.nameplate.Nameplates.Stats stats) {
+        lines.add(heading("Nameplates"));
+        if (!stats.provider()) {
+            lines.add(line("Off: no plugin has set a nameplate provider, so names are vanilla"
+                + (settings.maskNames() ? " and the name mask, which is on in revival.yml, is idle" : "")));
+            return;
+        }
+        lines.add(line("On" + SEP + plural(stats.plates(), "plate") + " shown across " + plural(stats.pairs(), "viewer and player pair")
+            + SEP + "first line " + num(settings.height()) + " blocks above the head"));
+        lines.add(line("Name mask: " + (stats.masking()
+            ? "on, other players are sent as \"" + settings.maskName() + "\"" + SEP + plural(stats.revealed(), "invisible ally", "invisible allies") + " sent under their own name"
+            : "off, players are sent under their own names")
+            + SEP + plural(stats.anonymous(), "pair") + " sent with no name or skin"));
     }
 
     // Pieces ------------------------------------------------------------------------------------------------------

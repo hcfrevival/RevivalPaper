@@ -14,6 +14,10 @@ unpacks are cached in purpur-server/build/revival-live/ so later runs start offl
 
 runs the performance smoke test instead: one player among mobs at night, once with the stock revival.yml and
 once with revival-perf-on.yml (every performance switch on). Those runs also fail on any ERROR line.
+
+    live-tests.py --suite nameplates
+
+runs only the nameplate and name mask scenarios, which the default run ends with.
 """
 
 import argparse
@@ -108,7 +112,7 @@ def run(server_jar: pathlib.Path, plugin: pathlib.Path, suite: str = "combat", p
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--suite", choices=("combat", "perf"), default="combat")
+    parser.add_argument("--suite", choices=("combat", "perf", "nameplates"), default="combat")
     parser.add_argument("--keep-going", action="store_true",
                         help="count failed checks and run the rest, instead of stopping at the first")
     args = parser.parse_args()
@@ -120,7 +124,7 @@ def main() -> int:
         return 1
     if suite == "perf":
         return 0 if run(jars[-1], plugin, suite) and run(jars[-1], plugin, suite, perf_on=True) else 1
-    return 0 if run(jars[-1], plugin, keep_going=args.keep_going) else 1
+    return 0 if run(jars[-1], plugin, suite, keep_going=args.keep_going) else 1
 
 
 if __name__ == "__main__":

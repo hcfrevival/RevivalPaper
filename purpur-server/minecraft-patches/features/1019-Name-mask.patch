@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Fri, 11 Dec 2026 23:53:22 -0800
+Subject: [PATCH] Name mask
+
+With nameplates.mask-names.enabled on and a nameplate provider set, other players reach
+each client under one shared profile name. ServerCommonPacketListenerImpl.send passes
+every packet through NameMask.outgoing, which rewrites player-info updates for that
+viewer (mask name, tab display name from the viewer's own scoreboard) and takes a
+removed entry's real name back out of chat completion. ServerEntity.sendPairingData
+starts with NameMask.pairing, which puts another list entry ahead of the spawn for a
+pair that is anonymous or a friendly invisible. Scoreboard and ServerScoreboard report
+team changes for the tab names. ClientboundCommandsPacket marks entity, profile and
+score holder arguments as asked from the server while the mask is on. With the mask
+off, every hook is a type check or a field read.
+
+diff --git a/net/minecraft/network/protocol/game/ClientboundCommandsPacket.java b/net/minecraft/network/protocol/game/ClientboundCommandsPacket.java
+index 193c99d5f509da1b1190e6d804398cc2776a642a..14c7fc2e6fbf0430cc97f5f7200cbcd5fc77f376 100644
+--- a/net/minecraft/network/protocol/game/ClientboundCommandsPacket.java
++++ b/net/minecraft/network/protocol/game/ClientboundCommandsPacket.java
+@@ -176,6 +176,11 @@ public class ClientboundCommandsPacket implements Packet<ClientCommonPacketListe
+                         id, type, CustomSuggestion.unwrapOrThrow(customSuggestions).serializable()
+                     );
+                     flags |= FLAG_CUSTOM_SUGGESTIONS;
++                // Revival start - Name mask
++                } else if (gg.hcfr.revival.nameplate.NameMask.asksServer(type)) {
++                    nodeStub = new ClientboundCommandsPacket.ArgumentNodeStubWithSuggestion(id, type, net.minecraft.commands.suggestions.AskServer.INSTANCE);
++                    flags |= FLAG_CUSTOM_SUGGESTIONS;
++                // Revival end - Name mask
+                 } else {
+                     nodeStub = new ClientboundCommandsPacket.ArgumentNodeStubWithoutSuggestion(id, type);
+                 }
+diff --git a/net/minecraft/server/ServerScoreboard.java b/net/minecraft/server/ServerScoreboard.java
+index 6b78bea980a152e75d8d599a9ba32c347a094a7c..59b0a1f4fad93f4fe1a46ea25f003e633746430d 100644
+--- a/net/minecraft/server/ServerScoreboard.java
++++ b/net/minecraft/server/ServerScoreboard.java
+@@ -200,6 +200,7 @@ public class ServerScoreboard extends Scoreboard {
+     @Override
+     public void onTeamChanged(final PlayerTeam team) {
+         super.onTeamChanged(team);
++        gg.hcfr.revival.nameplate.NameMask.teamChanged(this, team); // Revival - Name mask
+         this.broadcastAll(ClientboundSetPlayerTeamPacket.createAddOrModifyPacket(team, false)); // CraftBukkit
+         this.updateTeamWaypoints(team);
+         this.setDirty();
+@@ -208,6 +209,7 @@ public class ServerScoreboard extends Scoreboard {
+     @Override
+     public void onTeamRemoved(final PlayerTeam team) {
+         super.onTeamRemoved(team);
++        gg.hcfr.revival.nameplate.NameMask.teamChanged(this, team); // Revival - Name mask
+         this.broadcastAll(ClientboundSetPlayerTeamPacket.createRemovePacket(team)); // CraftBukkit
+         this.updateTeamWaypoints(team);
+         this.setDirty();
+diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
+index 391894383f4ec6984a677bdfc85d46b741d86f92..bdb9fd9cb0a98e0e28c6cc3dac7b8328ece82309 100644
+--- a/net/minecraft/server/level/ServerEntity.java
++++ b/net/minecraft/server/level/ServerEntity.java
+@@ -428,6 +428,7 @@ public class ServerEntity {
+             // CraftBukkit end
+         }
+ 
++        gg.hcfr.revival.nameplate.NameMask.pairing(this.entity, player, broadcast); // Revival - Name mask
+         Packet<ClientGamePacketListener> packet = gg.hcfr.revival.obfuscator.GatedEntities.addPacket(this.entity, this.entity.getAddEntityPacket(this), player); // Revival - Gated entities
+         broadcast.accept(packet);
+         // Revival start - Frozen view
+diff --git a/net/minecraft/server/network/ServerCommonPacketListenerImpl.java b/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
+index bf28f631a4e3fe0f2eaa12d7434fe4322b5e7d8a..b2a4c9cb29676a6968c7f004cb8029fded41bb93 100644
+--- a/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
+@@ -380,7 +380,7 @@ public abstract class ServerCommonPacketListenerImpl implements ServerCommonPack
+         boolean flush = !this.suspendFlushingOnServerThread || !this.server.isSameThread();
+ 
+         try {
+-            this.connection.send(packet, listener, flush);
++            this.connection.send(gg.hcfr.revival.nameplate.NameMask.outgoing(this, packet), listener, flush); // Revival - Name mask
+         } catch (Throwable t) {
+             CrashReport report = CrashReport.forThrowable(t, "Sending packet");
+             CrashReportCategory category = report.addCategory("Packet being sent");
+diff --git a/net/minecraft/world/scores/Scoreboard.java b/net/minecraft/world/scores/Scoreboard.java
+index e05b67283d58d2c07e2e1887b2d33b969f27cd14..3deefcb080a2117bfa0af320ff31454343dfe1d7 100644
+--- a/net/minecraft/world/scores/Scoreboard.java
++++ b/net/minecraft/world/scores/Scoreboard.java
+@@ -275,6 +275,7 @@ public class Scoreboard {
+         }
+ 
+         this.teamsByPlayer.put(player, team);
++        gg.hcfr.revival.nameplate.NameMask.entryChanged(this, player); // Revival - Name mask
+         return team.getPlayers().add(player);
+     }
+ 
+@@ -294,6 +295,7 @@ public class Scoreboard {
+         }
+ 
+         this.teamsByPlayer.remove(player);
++        gg.hcfr.revival.nameplate.NameMask.entryChanged(this, player); // Revival - Name mask
+         team.getPlayers().remove(player);
+     }
+ 

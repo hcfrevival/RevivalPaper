@@ -48,6 +48,9 @@ public final class RevivalConfig {
         "previous settings stay live; the console says what is wrong. It is also refused while /revival kb",
         "edits are unsaved: save them with /revival kb save, or drop them with /revival reload force.",
         "",
+        "The nameplates section places the server-side nameplates a plugin supplies and holds the name mask, which",
+        "sends other players to each client under one shared name. Neither does anything until a plugin asks for plates.",
+        "",
         "The performance section holds optimisations ported from Leaf. Every switch is off by default, and the",
         "section is only read at startup: restart the server to change it.",
         "",
@@ -246,6 +249,7 @@ public final class RevivalConfig {
             PlayerObfuscatorSettings.read(reader),
             EquipmentSettings.read(reader),
             PerceptionGateSettings.read(reader),
+            NameplateSettings.read(reader),
             PerformanceSettings.read(reader)
         );
     }
