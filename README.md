@@ -342,7 +342,8 @@ plate stays on screen with the HUD hidden (F1).
 #### `nameplates.mask-names`
 
 With `enabled: true` and a provider set, every other real player is sent to each client under `name` instead of their
-own name, with their skin. Nothing on the client then says which entity is which player, which is what name-tag,
+own name, with their skin. Changing `enabled` or `name` with `/revival reload` re-sends every player to every client,
+a few clients a tick, so a full server takes up to five seconds to switch and never a long tick. Nothing on the client then says which entity is which player, which is what name-tag,
 team and target-list cheats read. What keeps real names:
 
 - **Above heads**: the provider's plates. A fork-sent scoreboard team hides the vanilla name tag of anyone under the

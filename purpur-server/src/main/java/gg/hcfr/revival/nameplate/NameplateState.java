@@ -86,6 +86,8 @@ public final class NameplateState {
         /** Which of {@link NameMask}'s identities the viewer's player-list entry for this player was sent with. */
         byte identity = NameMask.DEFAULT;
         int swapTick = Integer.MIN_VALUE / 2;
+        /** The tick the provider was last asked about this pair by a refresh, so one tick asks once. */
+        int askedTick;
         /** A plate already asked for during this pairing, so the provider is asked once. */
         boolean pulled;
         @Nullable Nameplate next;

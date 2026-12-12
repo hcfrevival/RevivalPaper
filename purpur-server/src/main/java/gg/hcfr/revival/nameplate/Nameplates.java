@@ -214,6 +214,10 @@ public final class Nameplates {
 
     /** Asks the provider what the viewer sees of the target now, and sends whatever differs from what it has. */
     private static void apply(final ServerPlayer viewer, final ServerPlayer target, final NameplateState state, final NameplateState.Pair pair) {
+        if (pair.askedTick == MinecraftServer.currentTick) {
+            return; // refreshed as its viewer's and as its target's: the provider reads live state, so once is enough
+        }
+        pair.askedTick = MinecraftServer.currentTick;
         final Nameplate pulled = pull(viewer, target);
         final Nameplate shown = shown(pulled);
         final byte identity = NameMask.identity(viewer, target, pulled);

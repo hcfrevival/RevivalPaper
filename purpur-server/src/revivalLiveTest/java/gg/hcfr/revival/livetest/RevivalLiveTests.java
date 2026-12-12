@@ -2932,10 +2932,12 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
     private final java.util.Map<String, Nameplate> plates = new java.util.HashMap<>();
     private int plateId;
     private int secondLineId;
+    private final java.util.Map<String, Integer> asked = new java.util.HashMap<>();
     private org.bukkit.scoreboard.Team allies;
 
     // What the test provider shows: a plate set for the pair, else the player's name
     private Nameplate plateFor(final org.bukkit.entity.Player viewer, final org.bukkit.entity.Player target) {
+        this.asked.merge(viewer.getName() + ">" + target.getName(), 1, Integer::sum);
         final Nameplate plate = this.plates.get(viewer.getName() + ">" + target.getName());
         return plate != null ? plate : Nameplate.of(net.kyori.adventure.text.Component.text(target.getName()));
     }
@@ -3018,6 +3020,15 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.check(this.aboutVictim(this.attackerConnection).size() == 1 && this.aboutVictim(this.bystanderConnection).isEmpty(),
                 "nothing else to the attacker, nothing at all to the bystander whose plate is the same: " + this.aboutVictim(this.attackerConnection) + " " + this.aboutVictim(this.bystanderConnection));
         });
+        this.after(1, "nameplates: a pair refreshed from both sides is asked once", () -> {
+            this.asked.clear();
+            RevivalNameplates.refresh(this.victim.getBukkitEntity());
+            RevivalNameplates.refreshViewer(this.attacker.getBukkitEntity());
+        });
+        this.after(2, "nameplates: a pair refreshed from both sides is asked once (check)", () ->
+            this.check(Integer.valueOf(1).equals(this.asked.get(toAttacker)) && Integer.valueOf(1).equals(this.asked.get(toBystander))
+                && Integer.valueOf(1).equals(this.asked.get("RevivalAttacker>RevivalBystander")),
+                "the victim's viewers and the attacker's view of everyone were each asked once: " + this.asked));
         this.after(1, "nameplates: a style change sends the style and not the text", () -> {
             this.plates.put(toAttacker, this.plates.get(toAttacker).style(NameplateStyle.VANILLA.seeThrough(false).scale(1.5F)));
             this.refreshVictim();
@@ -3072,7 +3083,16 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.clearConnections();
             this.revivalYml("nameplates.mask-names.enabled", true);
         });
-        this.after(2, "name mask: on, other players are sent under the mask name (check)", () -> {
+        this.after(1, "name mask: the switch reaches one viewer a tick, not all at once", () -> {
+            int reached = 0;
+            for (final RecordingConnection viewer : List.of(this.attackerConnection, this.victimConnection, this.bystanderConnection)) {
+                if (flat(viewer).stream().anyMatch(packet -> packet instanceof ClientboundPlayerInfoRemovePacket)) {
+                    reached++;
+                }
+            }
+            this.check(NameMask.active() && reached == 1, "one tick on, the mask is on and one of the three viewers has been sent the others again: " + reached);
+        });
+        this.after(3, "name mask: on, other players are sent under the mask name (check)", () -> {
             this.check(NameMask.active() && NameMask.asksServer(new net.minecraft.commands.arguments.EntityArgument(true, true)), "the mask is on, and entity arguments ask the server for names");
             final List<Packet<?>> sent = flat(this.attackerConnection);
             final List<ClientboundPlayerInfoUpdatePacket.Entry> entries = added(this.attackerConnection, this.victim);
@@ -3167,7 +3187,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             this.clearConnections();
             this.revivalYml("nameplates.mask-names.enabled", false);
         });
-        this.after(2, "name mask: off, and an anonymous pair stays anonymous", () -> {
+        this.after(4, "name mask: off, and an anonymous pair stays anonymous", () -> {
             this.check(!NameMask.active() && !NameMask.asksServer(new net.minecraft.commands.arguments.EntityArgument(true, true)), "the mask is off");
             this.check("RevivalVictim".equals(added(this.attackerConnection, this.victim).getLast().profile().name()), "the attacker has the victim under the real name again");
             final ClientboundPlayerInfoUpdatePacket.Entry entry = added(this.bystanderConnection, this.victim).getLast();

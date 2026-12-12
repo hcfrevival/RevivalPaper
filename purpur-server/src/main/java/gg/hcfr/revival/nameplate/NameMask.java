@@ -6,6 +6,7 @@ import gg.hcfr.revival.Revival;
 import gg.hcfr.revival.api.Nameplate;
 import gg.hcfr.revival.api.RevivalNameplates;
 import gg.hcfr.revival.config.NameplateSettings;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -63,11 +64,16 @@ public final class NameMask {
 
     private static final String TEAM = "revival_mask";
     private static final int NAME_SWEEP_INTERVAL_TICKS = 1200;
+    /** A change of the switch or the mask name reaches every client within this many ticks. */
+    private static final int RESYNC_TICKS = 100;
 
     private static volatile boolean active;
     private static volatile String maskName = Revival.settings().nameplates().maskName();
     private static @Nullable ClientboundSetPlayerTeamPacket teamPacket;
     private static @Nullable String teamPacketName;
+    // Viewers still to be sent every other player again after the switch or the mask name changed
+    private static final ArrayDeque<UUID> RESYNC = new ArrayDeque<>();
+    private static int resyncPerTick;
     // Team changes since the last tick, as the names they touched on each scoreboard. Plugins change teams off the
     // main thread often enough that this is locked rather than trusted
     private static final Map<Scoreboard, Set<String>> CHANGED = new IdentityHashMap<>();
@@ -147,7 +153,7 @@ public final class NameMask {
 
     // Per tick ----------------------------------------------------------------------------------------------------
 
-    /** Once a tick, from {@link Nameplates#tick}: applies a changed switch or mask name, and sends changed tab names. */
+    /** Once a tick, from {@link Nameplates#tick}: applies a changed switch or mask name, a few viewers a tick, and sends changed tab names. */
     static void tick(final MinecraftServer server) {
         final NameplateSettings settings = Revival.settings().nameplates();
         final boolean on = settings.maskNames() && RevivalNameplates.provider() != null;
@@ -155,7 +161,17 @@ public final class NameMask {
         maskName = settings.maskName();
         if (on != active || (on && renamed)) {
             active = on;
-            resyncAll(server);
+            RESYNC.clear();
+            for (final ServerPlayer player : server.getPlayerList().getPlayers()) {
+                RESYNC.add(player.getUUID());
+            }
+            resyncPerTick = Math.max(1, (RESYNC.size() + RESYNC_TICKS - 1) / RESYNC_TICKS);
+        }
+        for (int i = 0; i < resyncPerTick && !RESYNC.isEmpty(); i++) {
+            final ServerPlayer viewer = server.getPlayerList().getPlayer(RESYNC.poll());
+            if (viewer != null) {
+                resyncViewer(server, viewer);
+            }
         }
         flushTabNames(server);
         if (server.getTickCount() % NAME_SWEEP_INTERVAL_TICKS == 0 && !COMPLETIONS.isEmpty()) {
@@ -163,25 +179,26 @@ public final class NameMask {
         }
     }
 
-    /** The mask went on or off, or its name changed: every client is sent every other player again. */
-    private static void resyncAll(final MinecraftServer server) {
-        final List<ServerPlayer> players = List.copyOf(server.getPlayerList().getPlayers());
-        for (final ServerPlayer viewer : players) {
-            for (final ServerPlayer target : players) {
-                if (target == viewer || !viewer.getBukkitEntity().canSee(target.getBukkitEntity())) {
-                    continue;
-                }
-                final NameplateState.Pair pair = target.revivalNameplate.pairs.get(viewer);
-                if (pair != null) {
-                    final Nameplate pulled = Nameplates.pull(viewer, target);
-                    pair.identity = identity(viewer, target, pulled);
-                    pair.next = Nameplates.shown(pulled);
-                    pair.pulled = true;
-                }
-                resync(viewer, target, pair);
+    /**
+     * The mask went on or off, or its name changed: this client is sent every other player again. Viewers take
+     * turns over {@link #RESYNC_TICKS}, because all of them in one tick is a long tick and a burst of every skin to
+     * every client. Until its turn a client keeps the names it had; everything new already follows the switch.
+     */
+    private static void resyncViewer(final MinecraftServer server, final ServerPlayer viewer) {
+        for (final ServerPlayer target : List.copyOf(server.getPlayerList().getPlayers())) {
+            if (target == viewer || !viewer.getBukkitEntity().canSee(target.getBukkitEntity())) {
+                continue;
             }
-            viewer.getBukkitEntity().updateCommands(); // entity arguments start or stop asking the server
+            final NameplateState.Pair pair = target.revivalNameplate.pairs.get(viewer);
+            if (pair != null) {
+                final Nameplate pulled = Nameplates.pull(viewer, target);
+                pair.identity = identity(viewer, target, pulled);
+                pair.next = Nameplates.shown(pulled);
+                pair.pulled = true;
+            }
+            resync(viewer, target, pair);
         }
+        viewer.getBukkitEntity().updateCommands(); // entity arguments start or stop asking the server
     }
 
     private static void flushTabNames(final MinecraftServer server) {
