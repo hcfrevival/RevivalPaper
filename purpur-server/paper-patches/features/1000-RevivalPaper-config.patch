@@ -43,10 +43,10 @@ index c26baeab66e5fbb7fb0fe9d7c56d915ec2b0adea..5a49acccff21a4f18bce70dc41ff5d2d
          this.ignoreVanillaPermissions = this.commandsConfiguration.getBoolean("ignore-vanilla-permissions");
  
 diff --git a/src/main/java/org/bukkit/craftbukkit/Main.java b/src/main/java/org/bukkit/craftbukkit/Main.java
-index a22a03b1bf34eb6958eb1875d96def7e35155e52..330079125afbfc0d48b22e85eabbdccc2ccae9e0 100644
+index cc14759d600f14869cfec8f650f79ba69199f12b..74dabf543344ea209cc82401990798c868671da8 100644
 --- a/src/main/java/org/bukkit/craftbukkit/Main.java
 +++ b/src/main/java/org/bukkit/craftbukkit/Main.java
-@@ -153,6 +153,14 @@ public class Main {
+@@ -159,6 +159,14 @@ public class Main {
                      .describedAs("Yml file");
                  // Purpur end - Purpur config files
  

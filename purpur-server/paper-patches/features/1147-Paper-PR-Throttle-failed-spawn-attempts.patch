@@ -31,10 +31,10 @@ vain. Throttling spawn attempts in suspected spawnproof chunks improves
 performance without noticeably advantaging or disadvantaging the mob farm.
 
 diff --git a/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java b/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java
-index 2bbf17f0bb5d2dfc3fe524c0d477b44e8753ebb2..0c7f739e9e19cb5e2edcd83fe77dad733d8c275b 100644
+index 7ccd99800c2655f0c235c663e0938524fde9c0d6..7bebab5927eae7700984601c4c9f4656b87b3fff 100644
 --- a/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java
 +++ b/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java
-@@ -333,6 +333,17 @@ public class WorldConfiguration extends ConfigurationPart {
+@@ -377,6 +377,17 @@ public class WorldConfiguration extends ConfigurationPart {
                  map.put(MobCategory.AMBIENT, 1);
              });
  
