@@ -29,8 +29,9 @@ public final class Revival {
         return settings().legacyCombat(world.getName()).enabled();
     }
 
-    /** Connects {@link gg.hcfr.revival.api.RevivalCombat} to this server; called once at startup. */
+    /** Connects the plugin API in {@code gg.hcfr.revival.api} to this server; called once at startup. */
     public static void startApi() {
         gg.hcfr.revival.api.RevivalCombat.setProvider(new RevivalApi());
+        gg.hcfr.revival.nameplate.Nameplates.start();
     }
 }

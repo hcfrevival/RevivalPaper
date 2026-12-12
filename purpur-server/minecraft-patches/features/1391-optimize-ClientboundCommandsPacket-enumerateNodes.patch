@@ -5,7 +5,7 @@ Subject: [PATCH] optimize ClientboundCommandsPacket#enumerateNodes
 
 
 diff --git a/net/minecraft/network/protocol/game/ClientboundCommandsPacket.java b/net/minecraft/network/protocol/game/ClientboundCommandsPacket.java
-index 193c99d5f509da1b1190e6d804398cc2776a642a..7dddf154e85893e63cfbd24715fa6d54481a7418 100644
+index 14c7fc2e6fbf0430cc97f5f7200cbcd5fc77f376..b2f2d44b95bda5bcaed7de8d6d85d1ee13f7f8a8 100644
 --- a/net/minecraft/network/protocol/game/ClientboundCommandsPacket.java
 +++ b/net/minecraft/network/protocol/game/ClientboundCommandsPacket.java
 @@ -94,14 +94,17 @@ public class ClientboundCommandsPacket implements Packet<ClientCommonPacketListe

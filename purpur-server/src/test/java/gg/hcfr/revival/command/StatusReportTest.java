@@ -25,6 +25,7 @@ class StatusReportTest {
 
     private static final long NOW = 1_796_000_000_000L;
     private static final PlayerObfuscator.Stats NO_OBFUSCATOR = new PlayerObfuscator.Stats(0, 0, 0, 0, 0, 0L);
+    private static final gg.hcfr.revival.nameplate.Nameplates.Stats NO_PLATES = new gg.hcfr.revival.nameplate.Nameplates.Stats(false, false, 0, 0, 0, 0);
     private static final PerceptionGate.Stats NO_GATE = new PerceptionGate.Stats(0, 0, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0, 0, 0, 0L, 0, 0, 0, 0L);
 
     @TempDir
@@ -42,7 +43,7 @@ class StatusReportTest {
 
     private static StatusReport.Runtime runtime(final PlayerObfuscator.Stats obfuscator, final PerceptionGate.Stats gate) {
         return new StatusReport.Runtime("RevivalPaper 26.2-test", 3_720_000L, NOW, new RevivalConfig.LoadInfo("revival.yml", NOW - 60_000L, true, 0, 0L, 0L),
-            2, 1, Set.of("world", "arena"), "ALL", 10L, 7L, obfuscator, gate);
+            2, 1, Set.of("world", "arena"), "ALL", 10L, 7L, obfuscator, gate, NO_PLATES);
     }
 
     private static List<String> texts(final RevivalSettings settings, final StatusReport.Runtime runtime, final Set<StatusReport.Section> sections) {
@@ -61,7 +62,7 @@ class StatusReportTest {
     void everySectionInOrder() {
         final List<String> headings = StatusReport.lines(RevivalSettings.DEFAULTS, runtime(NO_OBFUSCATOR, NO_GATE), EnumSet.allOf(StatusReport.Section.class)).stream()
             .filter(StatusReport.Line::heading).map(StatusReport.Line::text).toList();
-        assertEquals(List.of("Server", "Legacy combat (world-settings.default)", "Player obfuscator", "Perception gate", "Performance"), headings);
+        assertEquals(List.of("Server", "Legacy combat (world-settings.default)", "Player obfuscator", "Perception gate", "Nameplates", "Performance"), headings);
     }
 
     @Test
@@ -69,7 +70,7 @@ class StatusReportTest {
         final List<StatusReport.Line> lines = StatusReport.lines(RevivalSettings.DEFAULTS, runtime(NO_OBFUSCATOR, NO_GATE), EnumSet.of(StatusReport.Section.GATE));
         assertEquals("Perception gate", lines.getFirst().text());
         assertEquals(1, lines.stream().filter(StatusReport.Line::heading).count());
-        assertEquals(List.of("server", "combat", "obfuscator", "gate", "performance"), StatusReport.SECTION_KEYS);
+        assertEquals(List.of("server", "combat", "obfuscator", "gate", "nameplates", "performance"), StatusReport.SECTION_KEYS);
     }
 
     @Test
@@ -119,7 +120,7 @@ class StatusReportTest {
         assertEquals("saved (autosave on)", StatusReport.knockbackEdits(true, 0L, NOW));
 
         final StatusReport.Runtime refused = new StatusReport.Runtime("b", 0L, NOW, new RevivalConfig.LoadInfo(null, NOW - 60_000L, false, 2, NOW - 1_000L, 0L),
-            0, 0, Set.of(), "ALL", 0L, 0L, NO_OBFUSCATOR, NO_GATE);
+            0, 0, Set.of(), "ALL", 0L, 0L, NO_OBFUSCATOR, NO_GATE, NO_PLATES);
         final String config = texts(RevivalSettings.DEFAULTS, refused, EnumSet.of(StatusReport.Section.SERVER)).get(2);
         assertTrue(config.contains("loaded at startup 1m 0s ago"), config);
         assertTrue(config.contains("2 values fell back to defaults"), config);
@@ -207,9 +208,22 @@ class StatusReportTest {
     }
 
     @Test
+    void nameplatesSayWhoDrawsNamesAndWhatTheMaskHides() {
+        final StatusReport.Runtime idle = new StatusReport.Runtime("b", 0L, NOW, new RevivalConfig.LoadInfo(null, NOW, false, 0, 0L, 0L),
+            0, 0, Set.of(), "ALL", 0L, 0L, NO_OBFUSCATOR, NO_GATE, NO_PLATES);
+        assertEquals(List.of("Nameplates", "Off: no plugin has set a nameplate provider, so names are vanilla"),
+            texts(RevivalSettings.DEFAULTS, idle, EnumSet.of(StatusReport.Section.NAMEPLATES)));
+        final StatusReport.Runtime masking = new StatusReport.Runtime("b", 0L, NOW, new RevivalConfig.LoadInfo(null, NOW, false, 0, 0L, 0L),
+            0, 0, Set.of(), "ALL", 0L, 0L, NO_OBFUSCATOR, NO_GATE, new gg.hcfr.revival.nameplate.Nameplates.Stats(true, true, 12, 9, 1, 2));
+        final List<String> lines = texts(RevivalSettings.DEFAULTS, masking, EnumSet.of(StatusReport.Section.NAMEPLATES));
+        assertEquals("On · 9 plates shown across 12 viewer and player pairs · first line 0.275 blocks above the head, 0.05 between lines", lines.get(1));
+        assertTrue(lines.get(2).endsWith("1 invisible ally sent under their own name · 2 pairs sent with no name or skin"), lines.get(2));
+    }
+
+    @Test
     void quietEquipmentSaysWhenPaperObfuscationKeepsItIdle() {
         final StatusReport.Runtime runtime = new StatusReport.Runtime("b", 0L, NOW, new RevivalConfig.LoadInfo(null, NOW, false, 0, 0L, 0L),
-            0, 0, Set.of(), "NONE", 0L, 0L, NO_OBFUSCATOR, NO_GATE);
+            0, 0, Set.of(), "NONE", 0L, 0L, NO_OBFUSCATOR, NO_GATE, NO_PLATES);
         assertTrue(find(texts(RevivalSettings.DEFAULTS, runtime, EnumSet.of(StatusReport.Section.OBFUSCATOR)), "Quiet equipment updates:")
             .contains("idle: it needs Paper's item obfuscation level ALL, and it is NONE"));
     }

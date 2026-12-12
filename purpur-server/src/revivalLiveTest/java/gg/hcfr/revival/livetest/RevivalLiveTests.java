@@ -1,8 +1,13 @@
 package gg.hcfr.revival.livetest;
 
 import com.mojang.authlib.GameProfile;
+import gg.hcfr.revival.api.Nameplate;
+import gg.hcfr.revival.api.NameplateStyle;
+import gg.hcfr.revival.api.RevivalNameplates;
 import gg.hcfr.revival.api.event.RevivalKnockbackEvent;
 import gg.hcfr.revival.combat.LegacyHitRegistration;
+import gg.hcfr.revival.nameplate.NameMask;
+import gg.hcfr.revival.nameplate.Nameplates;
 import io.netty.buffer.Unpooled;
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import java.util.ArrayDeque;
@@ -30,6 +35,12 @@ import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundCustomChatCompletionsPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
+import net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket;
+import net.minecraft.world.entity.Display.TextDisplay;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
@@ -94,7 +105,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class RevivalLiveTests extends JavaPlugin implements Listener {
 
     static final String NONCE_PROPERTY = "revival.livetest.nonce";
-    /** {@code perf} runs the performance smoke test instead of the combat scenarios. */
+    /** {@code perf} runs the performance smoke test instead of the combat scenarios; {@code nameplates} runs only the nameplate and name mask ones. */
     static final String SUITE_PROPERTY = "revival.livetest.suite";
     /** Whether the run's revival.yml has every performance switch on; the smoke test checks the server agrees. */
     static final String PERF_ON_PROPERTY = "revival.livetest.perf-on";
@@ -221,6 +232,11 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             return;
         }
 
+        if ("nameplates".equals(System.getProperty(SUITE_PROPERTY))) {
+            this.nameplateScenarios();
+            this.next();
+            return;
+        }
         // Spawn protection and the join grace period have to run out first
         this.after(80, "one knock and one velocity packet per legacy hit", this::oneKnockPerHit);
         this.after(1, "non-legacy hits stay 26.x", this::axeStaysModern);
@@ -259,6 +275,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.frozenViewScenarios();
         this.facingScenarios();
         this.forgottenViewerScenario();
+        this.nameplateScenarios();
         this.next();
     }
 
@@ -2909,8 +2926,401 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
 
     // Helpers ------------------------------------------------------------------------------------------------------
 
+    // Nameplates and the name mask ---------------------------------------------------------------------------------
+
+    private static final String MASK_NAME = "§kHCFR";
+    private final java.util.Map<String, Nameplate> plates = new java.util.HashMap<>();
+    private int plateId;
+    private int secondLineId;
+    private final java.util.Map<String, Integer> asked = new java.util.HashMap<>();
+    private org.bukkit.scoreboard.Team allies;
+
+    // What the test provider shows: a plate set for the pair, else the player's name
+    private Nameplate plateFor(final org.bukkit.entity.Player viewer, final org.bukkit.entity.Player target) {
+        this.asked.merge(viewer.getName() + ">" + target.getName(), 1, Integer::sum);
+        final Nameplate plate = this.plates.get(viewer.getName() + ">" + target.getName());
+        return plate != null ? plate : Nameplate.of(net.kyori.adventure.text.Component.text(target.getName()));
+    }
+
+    private void refreshVictim() {
+        this.clearConnections();
+        RevivalNameplates.refresh(this.victim.getBukkitEntity());
+    }
+
+    private void nameplateScenarios() {
+        final String toAttacker = "RevivalAttacker>RevivalVictim";
+        final String toBystander = "RevivalBystander>RevivalVictim";
+        this.after(80, "nameplates: setup", () -> {
+            this.revivalYml("player-obfuscator.enabled", false);
+            this.revivalYml("perception-gate.enabled", false);
+            this.wall(false);
+            this.reset(Items.DIAMOND_SWORD, 20);
+            this.sneak(false);
+            if (this.bystander == null) {
+                this.bystanderConnection = new RecordingConnection();
+                this.bystander = this.fakePlayer("RevivalBystander", this.bystanderConnection);
+            }
+            this.bystander.snapTo(this.spawn.getX() + 2.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+        });
+        // Long enough for a new viewer's chunks to be sent, which the tracker waits for
+        this.after(60, "nameplates: a provider gives every player in view a plate", () -> {
+            final Nameplates.Stats before = Nameplates.stats(this.server);
+            this.check(before.pairs() == 6 && before.plates() == 0 && !before.provider(), "with no provider the three players see each other and nobody has a plate: " + before);
+            this.clearConnections();
+            RevivalNameplates.provider(this::plateFor);
+        });
+        this.after(2, "nameplates: a provider gives every player in view a plate (check)", () -> {
+            for (final Packet<?> packet : flat(this.attackerConnection)) {
+                if (packet instanceof final ClientboundSetPassengersPacket passengers && passengers.getVehicle() == this.victim.getId()) {
+                    this.plateId = passengers.getPassengers()[passengers.getPassengers().length - 1];
+                }
+            }
+            final List<Packet<?>> bundle = bundleAdding(this.attackerConnection, this.plateId);
+            this.check(this.plateId != 0 && bundle.size() == 3, "the attacker got the victim's plate as one bundle of add, values and passengers: " + bundle);
+            this.check(bundle.get(0) instanceof final ClientboundAddEntityPacket add && add.getType() == net.minecraft.world.entity.EntityTypes.TEXT_DISPLAY
+                && Math.abs(add.getY() - (this.victim.getY() + this.victim.getBbHeight())) < EPSILON, "the plate is a text display spawned at the top of the victim's hitbox");
+            final ClientboundSetEntityDataPacket values = (ClientboundSetEntityDataPacket) bundle.get(1);
+            this.check("RevivalVictim".equals(plateValue(values, TextDisplay.REVIVAL_TEXT).getString()), "the plate says what the provider returned");
+            this.check(plateValue(values, TextDisplay.REVIVAL_STYLE_FLAGS) == (byte) (TextDisplay.FLAG_SEE_THROUGH | TextDisplay.FLAG_USE_DEFAULT_BACKGROUND)
+                && Math.abs(plateValue(values, TextDisplay.REVIVAL_TRANSLATION).y() - 0.275F) < EPSILON, "it is drawn like a vanilla name tag, 0.275 above the hitbox");
+            this.check(bundle.get(2) instanceof final ClientboundSetPassengersPacket passengers && passengers.getVehicle() == this.victim.getId(), "the plate rides the victim");
+            this.check(!bundleAdding(this.bystanderConnection, this.plateId).isEmpty(), "the bystander got the same plate id");
+            this.check(flat(this.victimConnection).stream().noneMatch(packet -> packet instanceof final ClientboundAddEntityPacket add && add.getId() == this.plateId), "the victim is not sent their own plate");
+            final Nameplates.Stats stats = Nameplates.stats(this.server);
+            this.check(stats.provider() && stats.plates() == 6, "every pair in view has a plate: " + stats);
+        });
+        this.after(1, "nameplates: a second line is a display of its own above the first", () -> {
+            this.plates.put(toAttacker, Nameplate.of(net.kyori.adventure.text.Component.text("RevivalVictim"), net.kyori.adventure.text.Component.text("[Wardens]")));
+            this.refreshVictim();
+        });
+        this.after(2, "nameplates: a second line is a display of its own above the first (check)", () -> {
+            for (final Packet<?> packet : flat(this.attackerConnection)) {
+                if (packet instanceof final ClientboundSetPassengersPacket passengers && passengers.getVehicle() == this.victim.getId()) {
+                    this.secondLineId = passengers.getPassengers()[passengers.getPassengers().length - 1];
+                }
+            }
+            final List<Packet<?>> bundle = bundleAdding(this.attackerConnection, this.secondLineId);
+            this.check(this.secondLineId != 0 && this.secondLineId != this.plateId && bundle.size() == 3, "the attacker got the new line as one bundle of add, values and passengers: " + bundle);
+            final ClientboundSetEntityDataPacket values = (ClientboundSetEntityDataPacket) bundle.get(1);
+            this.check("[Wardens]".equals(plateValue(values, TextDisplay.REVIVAL_TEXT).getString())
+                && Math.abs(plateValue(values, TextDisplay.REVIVAL_TRANSLATION).y() - 0.575F) < EPSILON, "it holds the second line alone, a line's height and the gap above the first");
+            this.check(bundle.get(2) instanceof final ClientboundSetPassengersPacket passengers
+                && passengers.getPassengers()[passengers.getPassengers().length - 2] == this.plateId, "both lines ride the victim");
+            this.check(this.aboutVictim(this.attackerConnection).size() == 3 && this.aboutVictim(this.bystanderConnection).isEmpty(),
+                "the first line is not sent again, and nothing at all goes to the bystander whose plate is the same: " + this.aboutVictim(this.attackerConnection) + " " + this.aboutVictim(this.bystanderConnection));
+        });
+        this.after(1, "nameplates: a refresh sends only the text that changed", () -> {
+            this.plates.put(toAttacker, Nameplate.of(net.kyori.adventure.text.Component.text("RevivalVictim"), net.kyori.adventure.text.Component.text("[Rangers]")));
+            this.refreshVictim();
+        });
+        this.after(2, "nameplates: a refresh sends only the text that changed (check)", () -> {
+            final List<ClientboundSetEntityDataPacket> sent = plateData(this.attackerConnection, this.secondLineId);
+            this.check(sent.size() == 1 && sent.getFirst().packedItems().size() == 1 && "[Rangers]".equals(plateValue(sent.getFirst(), TextDisplay.REVIVAL_TEXT).getString()),
+                "one packet with one value, for the line that changed: " + sent);
+            this.check(this.aboutVictim(this.attackerConnection).size() == 1 && this.aboutVictim(this.bystanderConnection).isEmpty(),
+                "nothing else to the attacker, nothing at all to the bystander whose plate is the same: " + this.aboutVictim(this.attackerConnection) + " " + this.aboutVictim(this.bystanderConnection));
+        });
+        this.after(1, "nameplates: a pair refreshed from both sides is asked once", () -> {
+            this.asked.clear();
+            RevivalNameplates.refresh(this.victim.getBukkitEntity());
+            RevivalNameplates.refreshViewer(this.attacker.getBukkitEntity());
+        });
+        this.after(2, "nameplates: a pair refreshed from both sides is asked once (check)", () ->
+            this.check(Integer.valueOf(1).equals(this.asked.get(toAttacker)) && Integer.valueOf(1).equals(this.asked.get(toBystander))
+                && Integer.valueOf(1).equals(this.asked.get("RevivalAttacker>RevivalBystander")),
+                "the victim's viewers and the attacker's view of everyone were each asked once: " + this.asked));
+        this.after(1, "nameplates: a style change sends the style and not the text", () -> {
+            this.plates.put(toAttacker, this.plates.get(toAttacker).style(NameplateStyle.VANILLA.seeThrough(false).scale(1.5F)));
+            this.refreshVictim();
+        });
+        this.after(2, "nameplates: a style change sends the style and not the text (check)", () -> {
+            final List<ClientboundSetEntityDataPacket> sent = plateData(this.attackerConnection, this.plateId);
+            this.check(sent.size() == 1 && plateValue(sent.getFirst(), TextDisplay.REVIVAL_TEXT) == null && plateValue(sent.getFirst(), TextDisplay.REVIVAL_TRANSLATION) == null,
+                "the first line gets one packet without the text, and stays where it is: " + sent);
+            this.check(plateValue(sent.getFirst(), TextDisplay.REVIVAL_STYLE_FLAGS) == TextDisplay.FLAG_USE_DEFAULT_BACKGROUND
+                && plateValue(sent.getFirst(), TextDisplay.REVIVAL_SCALE).y() == 1.5F, "no see-through, scaled 1.5");
+            final List<ClientboundSetEntityDataPacket> above = plateData(this.attackerConnection, this.secondLineId);
+            this.check(above.size() == 1 && plateValue(above.getFirst(), TextDisplay.REVIVAL_TEXT) == null && plateValue(above.getFirst(), TextDisplay.REVIVAL_SCALE).y() == 1.5F
+                && Math.abs(plateValue(above.getFirst(), TextDisplay.REVIVAL_TRANSLATION).y() - 0.725F) < EPSILON, "the second line is scaled too, and moves up to keep its distance: " + above);
+        });
+        this.after(2, "nameplates: sneaking dims the plate for every viewer", () -> {
+            this.clearConnections();
+            this.sneak(true);
+        });
+        this.after(3, "nameplates: sneaking dims the plate for every viewer (check)", () -> {
+            for (final RecordingConnection viewer : List.of(this.attackerConnection, this.bystanderConnection)) {
+                final List<ClientboundSetEntityDataPacket> sent = plateData(viewer, this.plateId);
+                this.check(sent.size() == 1 && plateValue(sent.getFirst(), TextDisplay.REVIVAL_TEXT_OPACITY) == (byte) 32
+                    && plateValue(sent.getFirst(), TextDisplay.REVIVAL_STYLE_FLAGS) == TextDisplay.FLAG_USE_DEFAULT_BACKGROUND
+                    && plateValue(sent.getFirst(), TextDisplay.REVIVAL_VIEW_RANGE) == 0.5F, "one packet: opacity 32, no see-through, half the view range: " + sent);
+            }
+            final List<ClientboundSetEntityDataPacket> above = plateData(this.attackerConnection, this.secondLineId);
+            this.check(above.size() == 1 && plateValue(above.getFirst(), TextDisplay.REVIVAL_TEXT_OPACITY) == (byte) 32, "the attacker's second line is dimmed with the first: " + above);
+            this.check(plateData(this.bystanderConnection, this.secondLineId).isEmpty(), "the bystander, whose plate has one line, is sent nothing for a second");
+            this.clearConnections();
+            this.sneak(false);
+        });
+        this.after(3, "nameplates: standing up restores the plate", () -> {
+            final List<ClientboundSetEntityDataPacket> sent = plateData(this.bystanderConnection, this.plateId);
+            this.check(sent.size() == 1 && plateValue(sent.getFirst(), TextDisplay.REVIVAL_TEXT_OPACITY) == (byte) -1
+                && (plateValue(sent.getFirst(), TextDisplay.REVIVAL_STYLE_FLAGS) & TextDisplay.FLAG_SEE_THROUGH) != 0, "opaque and see-through again: " + sent);
+        });
+        this.after(1, "nameplates: a plate with no lines is removed", () -> {
+            this.plates.put(toAttacker, Nameplate.of());
+            this.refreshVictim();
+        });
+        this.after(2, "nameplates: a plate with no lines is removed (check)", () -> {
+            this.check(removedId(this.attackerConnection, this.plateId) && removedId(this.attackerConnection, this.secondLineId) && !removed(this.attackerConnection, this.victim),
+                "the attacker lost both lines of the plate and kept the player");
+            this.check(this.aboutVictim(this.bystanderConnection).isEmpty(), "the bystander's plate is untouched: " + this.aboutVictim(this.bystanderConnection));
+            this.plates.remove(toAttacker);
+            this.refreshVictim();
+        });
+        this.after(2, "nameplates: a plate that gets lines again is spawned again", () ->
+            this.check(bundleAdding(this.attackerConnection, this.plateId).size() == 3, "add, values and passengers in one bundle"));
+
+        this.after(1, "name mask: on, other players are sent under the mask name", () -> {
+            this.clearConnections();
+            this.revivalYml("nameplates.mask-names.enabled", true);
+        });
+        this.after(1, "name mask: the switch reaches one viewer a tick, not all at once", () -> {
+            int reached = 0;
+            for (final RecordingConnection viewer : List.of(this.attackerConnection, this.victimConnection, this.bystanderConnection)) {
+                if (flat(viewer).stream().anyMatch(packet -> packet instanceof ClientboundPlayerInfoRemovePacket)) {
+                    reached++;
+                }
+            }
+            this.check(NameMask.active() && reached == 1, "one tick on, the mask is on and one of the three viewers has been sent the others again: " + reached);
+        });
+        this.after(3, "name mask: on, other players are sent under the mask name (check)", () -> {
+            this.check(NameMask.active() && NameMask.asksServer(new net.minecraft.commands.arguments.EntityArgument(true, true)), "the mask is on, and entity arguments ask the server for names");
+            final List<Packet<?>> sent = flat(this.attackerConnection);
+            final List<ClientboundPlayerInfoUpdatePacket.Entry> entries = added(this.attackerConnection, this.victim);
+            this.check(entries.size() == 1 && MASK_NAME.equals(entries.getFirst().profile().name()), "the attacker's entry for the victim carries the mask name: " + entries);
+            this.check(entries.getFirst().profile().properties().containsKey("textures"), "and keeps the skin");
+            this.check(entries.getFirst().displayName() != null && "RevivalVictim".equals(entries.getFirst().displayName().getString()), "the tab list keeps the real name");
+            this.check(added(this.attackerConnection, this.attacker).isEmpty(), "the attacker's own entry is left alone");
+            final int remove = index(sent, packet -> packet instanceof final ClientboundPlayerInfoRemovePacket gone && gone.profileIds().contains(this.victim.getUUID()));
+            final int despawn = index(sent, packet -> packet instanceof final ClientboundRemoveEntitiesPacket gone && gone.entityIds().contains(this.victim.getId()) && gone.entityIds().contains(this.plateId));
+            final int info = index(sent, packet -> packet instanceof final ClientboundPlayerInfoUpdatePacket update && update.entries().stream().anyMatch(entry -> entry.profileId().equals(this.victim.getUUID())));
+            final int spawn = index(sent, packet -> packet instanceof final ClientboundAddEntityPacket add && add.getId() == this.victim.getId());
+            final int plate = index(sent, packet -> packet instanceof final ClientboundAddEntityPacket add && add.getId() == this.plateId);
+            this.check(remove >= 0 && remove < despawn && despawn < info && info < spawn && spawn < plate,
+                "old entry, old entity and plate, new entry, new entity, new plate, in that order: " + remove + " " + despawn + " " + info + " " + spawn + " " + plate);
+            this.check(!bundleAdding(this.attackerConnection, this.victim.getId()).isEmpty() && bundleAdding(this.attackerConnection, this.victim.getId()).contains(sent.get(remove)),
+                "all in one bundle, so the client never draws a frame without the player");
+            this.check(sent.stream().anyMatch(packet -> packet instanceof final ClientboundSetPlayerTeamPacket team && team.getName().equals("revival_mask") && team.getPlayers().contains(MASK_NAME)),
+                "a team hides the name tag of anyone under the mask name");
+            this.check(sent.stream().anyMatch(packet -> packet instanceof final ClientboundCustomChatCompletionsPacket completions
+                && completions.action() == ClientboundCustomChatCompletionsPacket.Action.ADD && completions.entries().contains("RevivalVictim")), "chat completion is given the real name");
+            this.clearConnections();
+            this.attacker.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(this.attacker, this.victim)));
+            this.check(added(this.attackerConnection, this.attacker).getFirst().profile().name().equals("RevivalAttacker")
+                && added(this.attackerConnection, this.victim).getFirst().profile().name().equals(MASK_NAME), "any later entry is masked the same way, the viewer's own never");
+        });
+        this.after(1, "name mask: a player hidden from a viewer takes the plate and the completion along", () -> {
+            this.clearConnections();
+            this.attacker.getBukkitEntity().hidePlayer(this, this.victim.getBukkitEntity());
+            final List<Packet<?>> sent = flat(this.attackerConnection);
+            this.check(sent.stream().anyMatch(packet -> packet instanceof final ClientboundRemoveEntitiesPacket gone && gone.entityIds().contains(this.victim.getId()) && gone.entityIds().contains(this.plateId)),
+                "one remove packet names the player and the plate");
+            this.check(sent.stream().anyMatch(packet -> packet instanceof final ClientboundCustomChatCompletionsPacket completions
+                && completions.action() == ClientboundCustomChatCompletionsPacket.Action.REMOVE && completions.entries().contains("RevivalVictim")), "the real name leaves chat completion with the entry");
+            this.clearConnections();
+            this.attacker.getBukkitEntity().showPlayer(this, this.victim.getBukkitEntity());
+        });
+        this.after(3, "name mask: a player shown again comes back masked, with a plate", () -> {
+            final List<Packet<?>> bundle = bundleAdding(this.attackerConnection, this.victim.getId());
+            final int spawn = index(bundle, packet -> packet instanceof final ClientboundAddEntityPacket add && add.getId() == this.victim.getId());
+            final int plate = index(bundle, packet -> packet instanceof final ClientboundAddEntityPacket add && add.getId() == this.plateId);
+            this.check(spawn >= 0 && spawn < plate, "the plate is in the bundle that spawns the player, after the player: " + spawn + " " + plate);
+            final List<ClientboundPlayerInfoUpdatePacket.Entry> entries = added(this.attackerConnection, this.victim);
+            this.check(entries.size() == 1 && MASK_NAME.equals(entries.getFirst().profile().name()), "the entry Bukkit sent was masked: " + entries);
+        });
+        this.after(1, "name mask: tab names follow the viewer's teams", () -> {
+            this.clearConnections();
+            this.allies = this.getServer().getScoreboardManager().getMainScoreboard().registerNewTeam("revival_live_allies");
+            this.allies.prefix(net.kyori.adventure.text.Component.text("[A] "));
+            this.allies.addEntry("RevivalAttacker");
+            this.allies.addEntry("RevivalVictim");
+        });
+        this.after(2, "name mask: tab names follow the viewer's teams (check)", () -> {
+            final List<ClientboundPlayerInfoUpdatePacket> names = flat(this.attackerConnection).stream()
+                .filter(packet -> packet instanceof final ClientboundPlayerInfoUpdatePacket info && info.actions().equals(java.util.EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME)))
+                .map(packet -> (ClientboundPlayerInfoUpdatePacket) packet).toList();
+            this.check(names.size() == 1 && names.getFirst().entries().size() == 1 && names.getFirst().entries().getFirst().profileId().equals(this.victim.getUUID())
+                && "[A] RevivalVictim".equals(names.getFirst().entries().getFirst().displayName().getString()), "one display-name packet with the victim's team prefix: " + names);
+        });
+        this.after(12, "name mask: an invisible teammate is sent under their own name", () -> {
+            this.clearConnections();
+            this.victim.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 600, 0));
+        });
+        this.after(3, "name mask: an invisible teammate is sent under their own name (check)", () -> {
+            final List<ClientboundPlayerInfoUpdatePacket.Entry> entries = added(this.attackerConnection, this.victim);
+            this.check(this.victim.isInvisible() && entries.size() == 1 && "RevivalVictim".equals(entries.getFirst().profile().name()),
+                "the teammate got the victim again under the real name, so their client draws a ghost: " + entries);
+            this.check(!bundleAdding(this.attackerConnection, this.victim.getId()).isEmpty() && !bundleAdding(this.attackerConnection, this.plateId).isEmpty(), "entity and plate re-sent in a bundle");
+            this.check(added(this.bystanderConnection, this.victim).isEmpty() && !removed(this.bystanderConnection, this.victim), "a viewer outside the team keeps the masked player");
+            this.check(Nameplates.stats(this.server).revealed() == 1, "one revealed pair: " + Nameplates.stats(this.server));
+            this.clearConnections();
+            this.victim.removeEffect(MobEffects.INVISIBILITY);
+        });
+        this.after(4, "name mask: a flickering effect cannot re-send the player every tick", () ->
+            this.check(!this.victim.isInvisible() && added(this.attackerConnection, this.victim).isEmpty(), "visible again, and inside the swap cooldown nothing was re-sent"));
+        this.after(12, "name mask: masked again once the cooldown is over", () -> {
+            final List<ClientboundPlayerInfoUpdatePacket.Entry> entries = added(this.attackerConnection, this.victim);
+            this.check(entries.size() == 1 && MASK_NAME.equals(entries.getFirst().profile().name()), "re-sent once under the mask name: " + entries);
+            this.check(Nameplates.stats(this.server).revealed() == 0, "no revealed pair left");
+        });
+        this.after(1, "name mask: an anonymous plate sends the player with no name and no skin", () -> {
+            this.plates.put(toBystander, Nameplate.of(net.kyori.adventure.text.Component.text("Enemy")).anonymous(true));
+            this.refreshVictim();
+        });
+        this.after(2, "name mask: an anonymous plate sends the player with no name and no skin (check)", () -> {
+            final List<ClientboundPlayerInfoUpdatePacket.Entry> entries = added(this.bystanderConnection, this.victim);
+            this.check(entries.size() == 1 && MASK_NAME.equals(entries.getFirst().profile().name()) && entries.getFirst().profile().properties().isEmpty(), "mask name, no skin: " + entries);
+            this.check("[A] RevivalVictim".equals(entries.getFirst().displayName().getString()), "the tab list still has the real name, with the prefix the viewer's scoreboard gives it");
+            final List<Packet<?>> bundle = bundleAdding(this.bystanderConnection, this.plateId);
+            this.check(bundle.stream().anyMatch(packet -> packet instanceof final ClientboundSetEntityDataPacket data && data.id() == this.plateId
+                && "Enemy".equals(plateValue(data, TextDisplay.REVIVAL_TEXT).getString())), "the plate says Enemy");
+            this.check(this.aboutVictim(this.attackerConnection).isEmpty(), "nothing changes for the other viewer: " + this.aboutVictim(this.attackerConnection));
+            this.clearConnections();
+            this.revivalYml("nameplates.mask-names.enabled", false);
+        });
+        this.after(4, "name mask: off, and an anonymous pair stays anonymous", () -> {
+            this.check(!NameMask.active() && !NameMask.asksServer(new net.minecraft.commands.arguments.EntityArgument(true, true)), "the mask is off");
+            this.check("RevivalVictim".equals(added(this.attackerConnection, this.victim).getLast().profile().name()), "the attacker has the victim under the real name again");
+            final ClientboundPlayerInfoUpdatePacket.Entry entry = added(this.bystanderConnection, this.victim).getLast();
+            this.check(MASK_NAME.equals(entry.profile().name()) && entry.profile().properties().isEmpty(), "the bystander still has no name and no skin");
+            this.bystander.getBukkitEntity().hidePlayer(this, this.victim.getBukkitEntity());
+            this.clearConnections();
+            this.bystander.getBukkitEntity().showPlayer(this, this.victim.getBukkitEntity());
+        });
+        this.after(3, "name mask: a pair that forms anonymous gets the blank entry ahead of the spawn", () -> {
+            final List<Packet<?>> bundle = bundleAdding(this.bystanderConnection, this.victim.getId());
+            final int blank = index(bundle, packet -> packet instanceof final ClientboundPlayerInfoUpdatePacket info && info.entries().getFirst().profile() != null
+                && MASK_NAME.equals(info.entries().getFirst().profile().name()) && info.entries().getFirst().profile().properties().isEmpty());
+            final int spawn = index(bundle, packet -> packet instanceof final ClientboundAddEntityPacket add && add.getId() == this.victim.getId());
+            this.check(blank >= 0 && blank < spawn, "the blank entry is in the spawn bundle, before the player: " + blank + " " + spawn);
+            this.clearConnections();
+            this.victim.snapTo(this.spawn.getX() + 150.0, this.spawn.getY(), this.spawn.getZ(), 0.0F, 0.0F);
+        });
+        this.after(10, "name mask: a pair that leaves view goes back to the default entry", () -> {
+            this.check(removed(this.bystanderConnection, this.victim), "150 blocks away the bystander no longer has the victim");
+            final List<ClientboundPlayerInfoUpdatePacket.Entry> entries = added(this.bystanderConnection, this.victim);
+            this.check(entries.size() == 1 && "RevivalVictim".equals(entries.getFirst().profile().name()) && !entries.getFirst().profile().properties().isEmpty(), "real name and skin back in the list: " + entries);
+            this.check(Nameplates.stats(this.server).anonymous() == 0, "no anonymous pair left");
+            this.victim.snapTo(this.spawn.getX(), this.spawn.getY(), this.spawn.getZ() + 2.5, 180.0F, 0.0F);
+        });
+        this.after(20, "nameplates: removing the provider removes every plate", () -> {
+            this.check(Nameplates.stats(this.server).anonymous() == 1 && Nameplates.stats(this.server).plates() == 6, "back in view, anonymous to the bystander again: " + Nameplates.stats(this.server));
+            this.clearConnections();
+            RevivalNameplates.provider(null);
+        });
+        this.after(2, "nameplates: removing the provider removes every plate (check)", () -> {
+            this.check(removedId(this.attackerConnection, this.plateId) && !removed(this.attackerConnection, this.victim), "the attacker lost the plate and kept the player");
+            final List<ClientboundPlayerInfoUpdatePacket.Entry> entries = added(this.bystanderConnection, this.victim);
+            this.check(entries.size() == 1 && "RevivalVictim".equals(entries.getFirst().profile().name()), "the anonymous pair got its name back: " + entries);
+            final Nameplates.Stats stats = Nameplates.stats(this.server);
+            this.check(!stats.provider() && stats.plates() == 0 && stats.anonymous() == 0 && stats.pairs() == 6, "no provider, no plates, every pair still in view: " + stats);
+            this.allies.unregister();
+            this.plates.clear();
+        });
+    }
+
+    /** The packets a connection was sent about the victim's plate, or that add, remove or re-list the victim. Other traffic (health, latency, time) is left out. */
+    private List<Packet<?>> aboutVictim(final RecordingConnection connection) {
+        final List<Packet<?>> about = new java.util.ArrayList<>();
+        for (final Packet<?> packet : flat(connection)) {
+            if (packet instanceof final ClientboundSetEntityDataPacket data && (data.id() == this.plateId || data.id() == this.secondLineId)
+                || packet instanceof final ClientboundAddEntityPacket add && (add.getId() == this.plateId || add.getId() == this.secondLineId || add.getId() == this.victim.getId())
+                || packet instanceof final ClientboundRemoveEntitiesPacket gone
+                    && (gone.entityIds().contains(this.plateId) || gone.entityIds().contains(this.secondLineId) || gone.entityIds().contains(this.victim.getId()))
+                || packet instanceof final ClientboundSetPassengersPacket passengers && passengers.getVehicle() == this.victim.getId()
+                || packet instanceof final ClientboundPlayerInfoRemovePacket unlisted && unlisted.profileIds().contains(this.victim.getUUID())
+                || packet instanceof final ClientboundPlayerInfoUpdatePacket info && info.actions().contains(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER)
+                    && info.entries().stream().anyMatch(entry -> entry.profileId().equals(this.victim.getUUID()))) {
+                about.add(packet);
+            }
+        }
+        return about;
+    }
+
+    /** Every packet a connection was sent, with bundles opened. */
+    private static List<Packet<?>> flat(final RecordingConnection connection) {
+        final List<Packet<?>> packets = new java.util.ArrayList<>();
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundBundlePacket bundle) {
+                bundle.subPackets().forEach(packets::add);
+            } else {
+                packets.add(packet);
+            }
+        }
+        return packets;
+    }
+
+    /** The contents of the bundle that adds this entity id, or nothing. */
+    private static List<Packet<?>> bundleAdding(final RecordingConnection connection, final int id) {
+        for (final Packet<?> packet : connection.sent) {
+            if (packet instanceof final ClientboundBundlePacket bundle) {
+                final List<Packet<?>> subs = new java.util.ArrayList<>();
+                bundle.subPackets().forEach(subs::add);
+                if (index(subs, sub -> sub instanceof final ClientboundAddEntityPacket add && add.getId() == id) >= 0) {
+                    return subs;
+                }
+            }
+        }
+        return List.of();
+    }
+
+    private static int index(final List<Packet<?>> packets, final java.util.function.Predicate<Packet<?>> test) {
+        for (int i = 0; i < packets.size(); i++) {
+            if (test.test(packets.get(i))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static List<ClientboundSetEntityDataPacket> plateData(final RecordingConnection connection, final int plateId) {
+        final List<ClientboundSetEntityDataPacket> packets = new java.util.ArrayList<>();
+        for (final Packet<?> packet : flat(connection)) {
+            if (packet instanceof final ClientboundSetEntityDataPacket data && data.id() == plateId) {
+                packets.add(data);
+            }
+        }
+        return packets;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T plateValue(final ClientboundSetEntityDataPacket packet, final net.minecraft.network.syncher.EntityDataAccessor<T> accessor) {
+        for (final net.minecraft.network.syncher.SynchedEntityData.DataValue<?> value : packet.packedItems()) {
+            if (value.id() == accessor.id()) {
+                return (T) value.value();
+            }
+        }
+        return null;
+    }
+
+    /** The player-list entries a connection was sent for this player with their profile, in order. */
+    private static List<ClientboundPlayerInfoUpdatePacket.Entry> added(final RecordingConnection connection, final ServerPlayer player) {
+        final List<ClientboundPlayerInfoUpdatePacket.Entry> entries = new java.util.ArrayList<>();
+        for (final Packet<?> packet : flat(connection)) {
+            if (packet instanceof final ClientboundPlayerInfoUpdatePacket info && info.actions().contains(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER)) {
+                for (final ClientboundPlayerInfoUpdatePacket.Entry entry : info.entries()) {
+                    if (entry.profileId().equals(player.getUUID())) {
+                        entries.add(entry);
+                    }
+                }
+            }
+        }
+        return entries;
+    }
+
     private ServerPlayer fakePlayer(final String name, final RecordingConnection connection) {
-        final GameProfile profile = new GameProfile(UUID.nameUUIDFromBytes(("revival-live-" + name).getBytes()), name);
+        // A skin, so the name mask's scenarios can tell a kept skin from a blanked one
+        final GameProfile profile = new GameProfile(UUID.nameUUIDFromBytes(("revival-live-" + name).getBytes()), name,
+            new com.mojang.authlib.properties.PropertyMap(com.google.common.collect.ImmutableMultimap.of("textures", new com.mojang.authlib.properties.Property("textures", "revival-live"))));
         final ServerPlayer player = new ServerPlayer(this.server, this.level, profile, ClientInformation.createDefault());
         this.server.getPlayerList().placeNewPlayer(connection, player, CommonListenerCookie.createInitial(profile, false));
         player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());

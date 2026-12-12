@@ -190,7 +190,8 @@ public final class RevivalCommand extends Command {
             gg.hcfr.revival.obfuscator.EquipmentUpdates.compared(),
             gg.hcfr.revival.obfuscator.EquipmentUpdates.skipped(),
             gg.hcfr.revival.obfuscator.PlayerObfuscator.stats(players),
-            gg.hcfr.revival.obfuscator.PerceptionGate.stats()
+            gg.hcfr.revival.obfuscator.PerceptionGate.stats(),
+            gg.hcfr.revival.nameplate.Nameplates.stats(net.minecraft.server.MinecraftServer.getServer())
         );
         final List<Component> lines = new ArrayList<>();
         lines.add(Component.text("RevivalPaper status", NamedTextColor.GOLD));

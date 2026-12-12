@@ -67,6 +67,8 @@ call into plain Java under `gg.hcfr.revival`, where the logic is unit tested.
 | Gated entities | With the perception gate on, a thrown potion and a dropped potion are sent only to players who could see them (a thrown potion as soon as it would come into view), and a thrown potion names its thrower only to players who could see the thrower. Anyone who can see them gets them as before. | `1015-Gated-entities` |
 | Frozen view | Optional, off by default, with the perception gate on: for a player who can't see another player, that player's potions, golden apples and totem losses in hand, its eating or drinking pose and its effect particles stop updating, and are brought up to date just before the player comes into view, or just after the viewer turns toward it. Anyone who can see the player gets exactly what they got before. | `1016-Frozen-view` |
 | Ender pearl momentum | Optional, off by default: an ender pearl's owner keeps their velocity through the teleport, as before Minecraft 26.3, instead of stopping dead. The teleport packet tells the client, so no client mod is needed. | `1017-Ender-pearl-momentum` |
+| Nameplates | A plugin chooses the text above each player's head for each viewer, in as many lines as it likes. The text rides the player on the client, so it never lags behind and costs no packets while nothing changes, and it is sent and removed together with the player. Nothing changes until a plugin sets a provider. | `1018-Nameplates` |
+| Name mask | Optional, off by default, with a nameplate provider set: every other player reaches a client under one shared name, so a cheat cannot match a player to a name or a team. The tab list, tab completion and the nameplates keep real names; skins stay. | `1019-Name-mask` |
 
 Paper-side hooks are in `purpur-server/paper-patches/features/1000-RevivalPaper-config.patch` (the
 `--revival-settings` startup option, `/reload` support, branding that still passes Purpur brand checks) and
@@ -312,6 +314,72 @@ the real values and nobody stays held back on an old answer. `/revival status` s
 how often the cap ran out; raise the cap if it runs out often. With the facing rule on, every viewer with its back to a
 player can be frozen for it, so thousands of frozen pairs in a large fight is normal.
 
+### `nameplates`
+
+Server-side nameplates, for the plugin that sets a provider (see [Plugin API](#plugin-api)). A plate is one text
+display per line, so each line has a background as wide as its own text. The displays exist only in packets and ride
+the player on each client that is shown the plate. The entity tracker owns them: they are added in the bundle that
+spawns the player for a viewer, removed by the packet that removes the player, and named in every passenger packet
+for that player, so they cannot be left behind, go missing or be dismounted. The provider is asked when a viewer
+starts seeing a player and after a refresh, and only what changed is sent: a new text on one line is one value in one
+packet. A sneaking player's plate is dimmed and stops showing through walls, as a vanilla name tag does.
+With no provider set, none of this runs.
+
+What a plate says and how it is drawn (shadow, see-through, background, opacity, scale, view range, brightness) is the
+plugin's choice per viewer. These keys are what the server fixes for every plate, and are applied by `/revival reload`:
+
+| Key | Default | What it does |
+|---|---|---|
+| `height` | `0.275` | How far above the top of the player's hitbox the first line's lower edge sits, in blocks. `0.275` is where a vanilla name tag is. |
+| `line-gap` | `0.05` | The space between one line and the line above it, in blocks, for a plate at scale 1. `0` stacks the backgrounds edge to edge. |
+| `line-width` | `1000` | The width in pixels past which the client would wrap a line. Wide enough that it never does. |
+| `sneak-opacity` | `32` | Text opacity (4 to 255) of a sneaking player's plate; `32` matches a vanilla sneaking name tag. A style that is already fainter stays as it is. |
+| `sneak-view-range` | `0.5` | What a sneaking player's plate multiplies its view range by; `0.5` is vanilla's 32 blocks. |
+
+Not the same as vanilla: a plate that shows through walls is drawn at full brightness there (vanilla dims it), and a
+plate stays on screen with the HUD hidden (F1).
+
+#### `nameplates.mask-names`
+
+With `enabled: true` and a provider set, every other real player is sent to each client under `name` instead of their
+own name, with their skin. Changing `enabled` or `name` with `/revival reload` re-sends every player to every client,
+a few clients a tick, so a full server takes up to five seconds to switch and never a long tick. Nothing on the client then says which entity is which player, which is what name-tag,
+team and target-list cheats read. What keeps real names:
+
+- **Above heads**: the provider's plates. A fork-sent scoreboard team hides the vanilla name tag of anyone under the
+  mask name, so a masked player with no plate shows nothing.
+- **The tab list**: every masked entry carries a display name, the player's own list name if a plugin set one and
+  otherwise their real name with the prefix, colour and suffix of their team on the viewer's own scoreboard. Team
+  changes are sent on, once a tick.
+- **Tab completion**: entity, profile and score holder arguments (`/tp`, `/msg`, selectors) ask the server instead of
+  the client's player list, and chat-box name completion is given the real names.
+
+The client decides two things from a player's name, so the server decides them instead:
+
+- **Invisible teammates.** With `reveal-invisible-allies` on, an invisible player is sent under their own name to
+  viewers whose scoreboard has both in one team that sees friendly invisibles, so those clients draw them translucent
+  as vanilla does. They are masked again when the effect ends or either leaves the team.
+- **Anonymous plates.** A plate with `anonymous` set sends its player to that viewer under the mask name with the
+  default skin, whether or not `enabled` is on, and the real entry comes back when the pair leaves view.
+
+A client cannot rename a list entry it holds, so each of those changes re-sends that one player to that one viewer,
+list entry, entity and plate in one bundle. The player's walk animation restarts on that client and nothing else
+shows. `swap-cooldown-ticks` keeps an effect that flickers from doing it every tick.
+
+| Key | Default | What it does |
+|---|---|---|
+| `enabled` | `false` | Send other players under the mask name. Idle without a nameplate provider, so a server with no plugin for it never loses names. Applied by `/revival reload`, which re-sends every player to every client once. |
+| `name` | `§kHCFR` | The shared profile name, at most 16 characters. The default is drawn as scrambled characters wherever a client shows it. |
+| `reveal-invisible-allies` | `true` | Send an invisible player under their own name to viewers whose team sees them as a friendly invisible. |
+| `swap-cooldown-ticks` | `10` | Ticks one viewer's copy of a player keeps its identity before it may be re-sent under another. |
+
+What the mask does not hide: UUIDs, the tab list itself, and names inside skin data. Under the mask, team-coloured
+glow outlines on other players are lost (the client colours them by name), the social and spectator menus show the
+mask name, chat-box completion also offers the mask name, and the client no longer suggests the entity it is looking
+at for an entity argument. Entries sent off the main thread, which the server never does, go out unmasked.
+
+`/revival status nameplates` shows whether a provider is set, the plates shown, and the pairs sent under another identity.
+
 ### `performance`
 
 Optimisations ported from [Leaf](https://github.com/Winds-Studio/Leaf), under Leaf's key names. **Every switch is off
@@ -428,7 +496,7 @@ Everything is under `/revival`, op-only by default.
 |---|---|---|
 | `/revival reload [force]` | `revival.command.reload` | Re-read `revival.yml`. Refused while `/revival kb` edits are unsaved, unless `force`, which drops them. |
 | `/revival version` | `revival.command.version` | Show the build and `revival.yml` config version. |
-| `/revival status [server \| combat \| obfuscator \| gate \| performance]` | `revival.command.version` | Everything RevivalPaper is running with, and what it has been doing. See below. |
+| `/revival status [server \| combat \| obfuscator \| gate \| nameplates \| performance]` | `revival.command.version` | Everything RevivalPaper is running with, and what it has been doing. See below. |
 | `/revival kb list` | `revival.command.knockback` | List profiles, whether presets were edited, and which worlds use them. |
 | `/revival kb show <profile>` | | Every value of a profile. |
 | `/revival kb set <profile> <key> <value>` | | Change one value, live. |
@@ -452,6 +520,8 @@ Everything is under `/revival`, op-only by default.
   withholds now and how often its budget ran out; quiet equipment updates and how many updates it left out.
 - `gate`: the perception gate's settings, the events it handled and how many viewers got the hidden version, its
   tests and block lookups last tick and how often its budget ran out; the same for gated entities and frozen view.
+- `nameplates`: whether a plugin has set a nameplate provider, how many plates are shown across the pairs in view,
+  whether the name mask is on, and how many pairs are sent under their own name or with no name.
 - `performance`: which switches under `performance` this server started with, any interval that isn't at vanilla's
   value, and whether `revival.yml` now asks for something else (a restart applies it).
 
@@ -472,6 +542,27 @@ The API ships in `purpur-api` under `gg.hcfr.revival.api`. Check for the fork wi
 - `RevivalKnockbackEvent`: after a legacy hit knocked its victim, with the motion they were given. Paper's
   `EntityKnockbackEvent` fires first and can still change or cancel the knock.
 - `SprintArmEvent` / `SprintConsumeEvent`: a sprint start armed the next sprint knock / a hit used it up.
+- `RevivalNameplates`: the text above each player's head, per viewer. See [`nameplates`](#nameplates).
+
+```java
+RevivalNameplates.provider((viewer, target) -> Nameplate.of(
+    Component.text(target.getName(), NamedTextColor.RED),    // the first line sits where a vanilla name tag sits
+    Component.text("[Wardens]", NamedTextColor.GRAY)));       // each further line is its own tag above it
+RevivalNameplates.refresh(target);                            // when something the provider reads has changed
+```
+
+  - The provider is asked on the main thread when a viewer starts seeing a player and after `refresh(target)`,
+    `refreshViewer(viewer)` or `refreshAll()`. A refresh is a flag: call it as often as you like, the provider runs
+    once on the next tick, only for pairs in view. Keep it cheap, it runs for every such pair.
+  - `Nameplate.of(lines...)` looks like a vanilla name tag. `.style(NameplateStyle.VANILLA.seeThrough(false)...)`
+    changes `shadow`, `seeThrough`, `backgroundArgb`, `textOpacity`, `scale`, `viewRange` and `brightness`; a scaled
+    plate keeps its first line at head height. `.anonymous(true)` hides the player's name and skin from that viewer.
+  - A plate with no lines shows nothing: return one for a player the viewer should not see a name for, such as an
+    invisible enemy. `null` is the same with nothing hidden. `provider(null)` turns nameplates off.
+  - Hide the vanilla name tag yourself with a scoreboard team (`NAME_TAG_VISIBILITY` `NEVER`), or both are drawn. A
+    player sent under the mask name already has it hidden.
+  - An anticheat that exempts a target with any passenger must not count a text display: every player carries one
+    for each line.
 
 The API isn't in a Maven repository. Each [release](#releases) carries it as
 `revivalpaper-api-26.4-<short commit>.jar`, the jar `./gradlew :purpur-api:jar` builds. Add that jar to your
