@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class RevivalConfig {
 
-    public static final int CURRENT_VERSION = 2;
+    public static final int CURRENT_VERSION = 3;
 
     static final List<String> HEADER = List.of(
         "This is the main configuration file for RevivalPaper.",
@@ -225,6 +225,24 @@ public final class RevivalConfig {
                 final String profile = ConfigReader.worldPath(ConfigReader.DEFAULT_WORLD, LegacyCombatSettings.PATH + "knockback-profile");
                 if (!yaml.isSet(profile)) {
                     reader.set(profile, "legacy-1.7");
+                }
+            }
+            if (version < 3) {
+                // 3: weapons defaults to [] (marked stacks are legacy) and legacy-combat.enabled is new. A file that never
+                // wrote weapons keeps swords, and a world whose weapons: [] turned legacy combat off keeps it off. A world
+                // that lists its own weapons says it is on, so it doesn't inherit a default turned off that way
+                final String weapons = ConfigReader.worldPath(ConfigReader.DEFAULT_WORLD, LegacyCombatSettings.PATH + "weapons");
+                if (!yaml.isSet(weapons)) {
+                    reader.set(weapons, LegacyCombatSettings.OLD_DEFAULT_WEAPONS);
+                }
+                final ConfigurationSection worlds = yaml.getConfigurationSection(ConfigReader.WORLD_SETTINGS);
+                if (worlds != null) {
+                    for (final String world : worlds.getKeys(false)) {
+                        final String path = ConfigReader.worldPath(world, LegacyCombatSettings.PATH);
+                        if (yaml.isList(path + "weapons") && !yaml.isSet(path + "enabled")) {
+                            reader.set(path + "enabled", !yaml.getList(path + "weapons").isEmpty());
+                        }
+                    }
                 }
             }
             reader.set("config-version", CURRENT_VERSION);

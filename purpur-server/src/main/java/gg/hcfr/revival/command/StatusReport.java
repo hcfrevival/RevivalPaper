@@ -112,7 +112,7 @@ final class StatusReport {
     private static void combat(final List<Line> lines, final RevivalSettings settings, final Runtime runtime) {
         final LegacyCombatSettings combat = settings.legacyCombat();
         lines.add(heading("Legacy combat (world-settings.default)"));
-        lines.add(line("Legacy weapons: " + (combat.enabled() ? weapons(combat) : "none, so every hit is 26.x")));
+        lines.add(line("Legacy weapons: " + (combat.enabled() ? weapons(combat) : "off, so every hit is 26.x")));
         lines.add(line("Weapon damage: " + weaponDamage(combat.weaponDamage())));
         lines.add(line("Knockback: " + profile(settings, combat.knockbackProfileName())
             + SEP + plural(runtime.ownKnockbackPlayers(), "online player") + " on their own profile"
@@ -228,7 +228,10 @@ final class StatusReport {
             all.add("#" + tag.location());
         }
         combat.weaponItems().stream().map(Identifier::toString).sorted().forEach(all::add);
-        return String.join(", ", all);
+        if (!combat.weaponMarker().isEmpty()) {
+            all.add("stacks marked custom_data " + combat.weaponMarker());
+        }
+        return all.isEmpty() ? "none, so every hit is 26.x" : String.join(", ", all);
     }
 
     /** Every weapon's damage, weakest first; a value that differs from 1.7.10 shows the 1.7.10 one after it. */
@@ -298,8 +301,9 @@ final class StatusReport {
     /** What a world's {@code legacy-combat} changes from the default section, by key. */
     static List<String> differences(final LegacyCombatSettings base, final LegacyCombatSettings world) {
         final List<String> out = new ArrayList<>();
-        if (base.enabled() != world.enabled() || !base.weaponItems().equals(world.weaponItems()) || !base.weaponTags().equals(world.weaponTags())) {
-            out.add("weapons " + (world.enabled() ? weapons(world) : "none"));
+        if (base.enabled() != world.enabled() || !base.weaponMarker().equals(world.weaponMarker())
+            || !base.weaponItems().equals(world.weaponItems()) || !base.weaponTags().equals(world.weaponTags())) {
+            out.add("weapons " + (world.enabled() ? weapons(world) : "off"));
         }
         if (!base.weaponDamage().equals(world.weaponDamage())) {
             final Map<Identifier, Float> changed = new java.util.HashMap<>();
