@@ -117,6 +117,7 @@ every value it has and is stamped `2`: it gains the new keys with their defaults
 | `sharpness-per-level` | `1.25` | Extra damage per Sharpness level. |
 | `critical-multiplier` | `1.5` | Damage multiplier for a falling hit. |
 | `sweep-attack` | `false` | Whether a legacy hit may sweep. |
+| `attack-sounds` | `false` | Whether a legacy hit plays 26.x's strong, weak, knockback and no-damage attack sounds. The crit sound always plays. |
 | `knockback-profile` | `hcfr` | The knockback profile this world uses (see below). |
 | `legacy-armor` | `true` | 4% reduction per armor point, ignoring toughness. |
 | `legacy-enchant-protection` | `true` | 1.7.10 Protection instead of 26.x's. |

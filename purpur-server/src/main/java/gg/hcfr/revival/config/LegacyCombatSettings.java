@@ -30,6 +30,7 @@ import org.jspecify.annotations.Nullable;
  * @param sharpnessPerLevel extra damage per Sharpness level
  * @param criticalMultiplier damage multiplier for a falling hit
  * @param sweepAttack whether a legacy hit may sweep
+ * @param attackSounds whether a legacy hit plays 26.x's strong, weak, knockback and no-damage sounds; 1.7.10 had none
  * @param knockbackProfileName the {@code knockback-profile} this world uses
  * @param knockback that profile
  * @param legacyArmor a legacy hit is reduced 4% per armor point, ignoring toughness, as in 1.7.10
@@ -52,6 +53,7 @@ public record LegacyCombatSettings(
     double sharpnessPerLevel,
     double criticalMultiplier,
     boolean sweepAttack,
+    boolean attackSounds,
     String knockbackProfileName,
     KnockbackProfile knockback,
     boolean legacyArmor,
@@ -91,7 +93,7 @@ public record LegacyCombatSettings(
     /** A copy using another knockback profile, for {@code /revival kb} edits. */
     LegacyCombatSettings withKnockback(final String name, final KnockbackProfile profile) {
         return new LegacyCombatSettings(this.enabled, this.weaponMarker, this.weaponItems, this.weaponTags, this.weaponDamage, this.strengthPerLevel, this.weaknessPerLevel,
-            this.sharpnessPerLevel, this.criticalMultiplier, this.sweepAttack, name, profile, this.legacyArmor, this.legacyEnchantProtection,
+            this.sharpnessPerLevel, this.criticalMultiplier, this.sweepAttack, this.attackSounds, name, profile, this.legacyArmor, this.legacyEnchantProtection,
             this.randomizeProtection, this.hideCooldownIndicator, this.maxAttacksPerTick, this.projectiles, this.damageWindows, this.keepPearlMomentum);
     }
 
@@ -139,6 +141,7 @@ public record LegacyCombatSettings(
             reader.getWorldDouble(world, PATH + "sharpness-per-level", 1.25),
             reader.getWorldDouble(world, PATH + "critical-multiplier", 1.5),
             reader.getWorldBoolean(world, PATH + "sweep-attack", false),
+            reader.getWorldBoolean(world, PATH + "attack-sounds", false),
             profileName,
             profile,
             reader.getWorldBoolean(world, PATH + "legacy-armor", true),

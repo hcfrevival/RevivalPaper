@@ -161,6 +161,18 @@ class StatusReportTest {
     }
 
     @Test
+    void attackSounds() throws Exception {
+        final List<String> lines = page(read("""
+            world-settings:
+              arena:
+                legacy-combat:
+                  attack-sounds: true
+            """), runtime(NO_OBFUSCATOR, NO_GATE));
+        assertTrue(find(lines, "Damage:").contains("attack sounds off"));
+        assertEquals("World arena: attack sounds on", find(lines, "World arena"));
+    }
+
+    @Test
     void pearlMomentum() throws Exception {
         final List<String> lines = page(read("""
             world-settings:
