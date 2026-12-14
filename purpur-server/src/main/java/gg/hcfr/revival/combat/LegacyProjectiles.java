@@ -27,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 1.7.10 rod, bow, snowball and egg hits (patch 1008); 26.x's ice ball knocks like them. Every hit still goes through the real damage path, so damage
+ * 1.7.10 rod, bow, snowball and egg hits (patch 1008) and pearl and potion throws (patch 1021); 26.x's ice ball knocks like them. Every hit still goes through the real damage path, so damage
  * events, PvP and team checks and the damage window keep working; this only changes what happens inside it.
  */
 public final class LegacyProjectiles {
@@ -194,15 +194,34 @@ public final class LegacyProjectiles {
         if (!settings.enabled() || !settings.rods()) {
             return;
         }
-        hook.setDeltaMovement(castMotion(player.getYRot(), player.getXRot(), settings.rodCastSpeed(), hook.getRandom().nextGaussian(), hook.getRandom().nextGaussian(), hook.getRandom().nextGaussian()));
+        hook.setDeltaMovement(castMotion(player.getYRot(), player.getXRot(), 0.0F, settings.rodCastSpeed(), hook.getRandom().nextGaussian(), hook.getRandom().nextGaussian(), hook.getRandom().nextGaussian()));
         hook.revivalGravity = settings.rodGravity();
     }
 
-    /** EntityFishHook's constructor and setThrowableHeading(motion, 1.5F, 1.0F). */
-    static Vec3 castMotion(final float yaw, final float pitch, final double speed, final double spreadX, final double spreadY, final double spreadZ) {
+    /**
+     * A legacy throw (patch 1021): a player's ender pearl or thrown potion leaves like 1.7.10's EntityThrowable, along the
+     * look (the potion {@code pitch-offset}, -20, higher) at {@code speed} with a little Gaussian spread and none of the
+     * thrower's own movement, which 26.x adds. Runs before the projectile spawns, so the launch events see this velocity.
+     */
+    public static void thrown(final Projectile projectile, final Player player, final boolean potion) {
+        final LegacyProjectileSettings settings = Revival.settings().legacyCombat(player.level().getWorld().getName()).projectiles();
+        if (!settings.enabled() || !(potion ? settings.potions() : settings.enderPearls())) {
+            return;
+        }
+        projectile.setDeltaMovement(castMotion(player.getYRot(), player.getXRot(), potion ? (float) settings.potionPitchOffset() : 0.0F,
+            potion ? settings.potionSpeed() : settings.enderPearlSpeed(),
+            projectile.getRandom().nextGaussian(), projectile.getRandom().nextGaussian(), projectile.getRandom().nextGaussian()));
+    }
+
+    /**
+     * EntityFishHook's and EntityThrowable's constructors, then setThrowableHeading(motion, speed, 1.0F). EntityThrowable adds
+     * func_70183_g (EntityPotion: -20F) to the pitch of the climb only.
+     */
+    static Vec3 castMotion(final float yaw, final float pitch, final float pitchOffset, final double speed, final double spreadX, final double spreadY, final double spreadZ) {
         final double yawRad = yaw / 180.0F * (float) Math.PI;
         final double pitchRad = pitch / 180.0F * (float) Math.PI;
-        final Vec3 look = new Vec3(-Mth.sin((float) yawRad) * Mth.cos((float) pitchRad), -Mth.sin((float) pitchRad), Mth.cos((float) yawRad) * Mth.cos((float) pitchRad)).normalize();
+        final double climbRad = (pitch + pitchOffset) / 180.0F * (float) Math.PI;
+        final Vec3 look = new Vec3(-Mth.sin((float) yawRad) * Mth.cos((float) pitchRad), -Mth.sin((float) climbRad), Mth.cos((float) yawRad) * Mth.cos((float) pitchRad)).normalize();
         return new Vec3(look.x + spreadX * 0.0075, look.y + spreadY * 0.0075, look.z + spreadZ * 0.0075).scale(speed);
     }
 }

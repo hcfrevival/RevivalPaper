@@ -149,6 +149,11 @@ class LegacyCombatSettingsTest {
         assertEquals(3, defaults.rodReelDurability());
         assertEquals(1.5, defaults.rodCastSpeed());
         assertEquals(0.04, defaults.rodGravity());
+        assertTrue(defaults.enderPearls());
+        assertEquals(1.5, defaults.enderPearlSpeed());
+        assertTrue(defaults.potions());
+        assertEquals(0.5, defaults.potionSpeed());
+        assertEquals(-20.0, defaults.potionPitchOffset());
 
         final LegacyProjectileSettings arena = settings.legacyCombat("arena").projectiles();
         assertEquals("hcfr-projectile", arena.knockbackProfile());

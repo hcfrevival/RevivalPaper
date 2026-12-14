@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Mon, 14 Dec 2026 00:14:05 -0800
+Subject: [PATCH] Legacy throws
+
+A player's ender pearl and thrown potion leave like 1.7.10's: along the
+look (the potion 20 degrees higher) at 1.5 and 0.5 with 1.7's Gaussian
+spread, and without the thrower's own movement, which 26.x adds. One
+line after each item spawns its projectile calls
+LegacyProjectiles.thrown, before PlayerLaunchProjectileEvent, so the
+launch events and the spawn packet carry the legacy velocity.
+
+diff --git a/net/minecraft/world/item/EnderpearlItem.java b/net/minecraft/world/item/EnderpearlItem.java
+index a1a3bb9a765ed289d15a93d68bb30b793db2d63c..31a58f06cc3a79e1c62b0182d6fa5ebd57caabb8 100644
+--- a/net/minecraft/world/item/EnderpearlItem.java
++++ b/net/minecraft/world/item/EnderpearlItem.java
+@@ -25,6 +25,7 @@ public class EnderpearlItem extends Item {
+             // CraftBukkit start
+             // Paper start - PlayerLaunchProjectileEvent
+             final Projectile.Delayed<ThrownEnderpearl> thrownEnderpearl = Projectile.spawnProjectileFromRotationDelayed(ThrownEnderpearl::new, serverLevel, itemStack, player, 0.0F, EnderpearlItem.PROJECTILE_SHOOT_POWER, (float) serverLevel.purpurConfig.enderPearlProjectileOffset); // Purpur - Projectile offset config
++            gg.hcfr.revival.combat.LegacyProjectiles.thrown(thrownEnderpearl.projectile(), player, false); // Revival - Legacy throws
+             com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent event = new com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent((org.bukkit.entity.Player) player.getBukkitEntity(), org.bukkit.craftbukkit.inventory.CraftItemStack.asBukkitMirror(itemStack), (org.bukkit.entity.Projectile) thrownEnderpearl.projectile().getBukkitEntity());
+             if (event.callEvent() && thrownEnderpearl.attemptSpawn()) {
+                 if (event.shouldConsume()) {
+diff --git a/net/minecraft/world/item/ThrowablePotionItem.java b/net/minecraft/world/item/ThrowablePotionItem.java
+index 9ed7046bda2a27c8e37d02e70b523fa23dbe782e..786a7db3a6d956b8fa21f47a2b3ca8584ae77abe 100644
+--- a/net/minecraft/world/item/ThrowablePotionItem.java
++++ b/net/minecraft/world/item/ThrowablePotionItem.java
+@@ -25,6 +25,7 @@ public abstract class ThrowablePotionItem extends PotionItem implements Projecti
+         if (level instanceof ServerLevel serverLevel) {
+             // Paper start - PlayerLaunchProjectileEvent
+             final Projectile.Delayed<AbstractThrownPotion> thrownPotion = Projectile.spawnProjectileFromRotationDelayed(this::createPotion, serverLevel, itemStack, player, -20.0F, 0.5F, (float) serverLevel.purpurConfig.throwablePotionProjectileOffset); // Purpur - Projectile offset config
++            gg.hcfr.revival.combat.LegacyProjectiles.thrown(thrownPotion.projectile(), player, true); // Revival - Legacy throws
+             com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent event = new com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent((org.bukkit.entity.Player) player.getBukkitEntity(), org.bukkit.craftbukkit.inventory.CraftItemStack.asBukkitMirror(itemStack), (org.bukkit.entity.Projectile) thrownPotion.projectile().getBukkitEntity());
+             if (event.callEvent() && thrownPotion.attemptSpawn()) {
+                 if (event.shouldConsume()) {
