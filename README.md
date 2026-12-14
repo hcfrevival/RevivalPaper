@@ -145,6 +145,8 @@ every value it has and is stamped `2`: it gains the new keys with their defaults
 | `fishing-rod.reel-pull-other` | `legacy` | 1.7.10 (`legacy`) or 26.x (`vanilla`) pull on hooked mobs. |
 | `fishing-rod.reel-durability` | `3` | Rod durability used by reeling in a hooked entity. |
 | `fishing-rod.cast-speed`, `fishing-rod.gravity` | `1.5`, `0.04` | 1.7 cast speed and bobber gravity. |
+| `ender-pearl.enabled`, `ender-pearl.speed` | `true`, `1.5` | A player's ender pearl leaves like 1.7.10's: along the look at `speed`, with 1.7's spread and without the thrower's own movement, which 26.x adds. |
+| `splash-potion.enabled`, `splash-potion.speed`, `splash-potion.pitch-offset` | `true`, `0.5`, `-20` | The same for a thrown potion (splash or lingering), aimed `pitch-offset` degrees (negative is up) above the look, as 1.7.10's. |
 
 ### `world-settings.<world>.legacy-combat.damage-windows`
 

@@ -30,6 +30,11 @@ import net.minecraft.resources.Identifier;
  * @param rodReelDurability rod durability used by reeling in a hooked entity
  * @param rodCastSpeed the hook's launch speed
  * @param rodGravity the hook's gravity per tick
+ * @param enderPearls a player's ender pearl is thrown like 1.7.10's: no thrower momentum, Gaussian spread
+ * @param enderPearlSpeed the pearl's launch speed
+ * @param potions a player's thrown potion is thrown like 1.7.10's
+ * @param potionSpeed the potion's launch speed
+ * @param potionPitchOffset degrees added to the thrower's pitch for the potion's climb; negative aims higher
  */
 public record LegacyProjectileSettings(
     boolean enabled,
@@ -52,7 +57,12 @@ public record LegacyProjectileSettings(
     boolean rodReelLegacyOther,
     int rodReelDurability,
     double rodCastSpeed,
-    double rodGravity
+    double rodGravity,
+    boolean enderPearls,
+    double enderPearlSpeed,
+    boolean potions,
+    double potionSpeed,
+    double potionPitchOffset
 ) {
 
     public static final String INHERIT = "inherit";
@@ -90,7 +100,12 @@ public record LegacyProjectileSettings(
             choice(reader, world, "fishing-rod.reel-pull-other", "legacy", "vanilla"),
             reader.getWorldInt(world, PATH + "fishing-rod.reel-durability", 3),
             reader.getWorldDouble(world, PATH + "fishing-rod.cast-speed", 1.5),
-            reader.getWorldDouble(world, PATH + "fishing-rod.gravity", 0.04)
+            reader.getWorldDouble(world, PATH + "fishing-rod.gravity", 0.04),
+            reader.getWorldBoolean(world, PATH + "ender-pearl.enabled", true),
+            reader.getWorldDouble(world, PATH + "ender-pearl.speed", 1.5),
+            reader.getWorldBoolean(world, PATH + "splash-potion.enabled", true),
+            reader.getWorldDouble(world, PATH + "splash-potion.speed", 0.5),
+            reader.getWorldDouble(world, PATH + "splash-potion.pitch-offset", -20.0)
         );
     }
 

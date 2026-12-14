@@ -32,7 +32,7 @@ class LegacyProjectilesTest {
     void zeroDamageHitsHaveOneDecision() {
         final LegacyProjectileSettings on = RevivalSettings.DEFAULTS.legacyCombat().projectiles();
         final LegacyProjectileSettings off = new LegacyProjectileSettings(true, "inherit", true, false, false, false, true, Set.of(), 0.6, 0.1,
-            true, true, true, true, true, true, true, true, 3, 1.5, 0.04);
+            true, true, true, true, true, true, true, true, 3, 1.5, 0.04, true, 1.5, true, 0.5, -20.0);
         assertTrue(on.zeroDamageHits());
         assertFalse(off.zeroDamageHits());
         for (final boolean vanillaSkips : new boolean[] {true, false}) {
@@ -53,15 +53,32 @@ class LegacyProjectilesTest {
 
     @Test
     void castFollowsTheLookAt15() {
-        final Vec3 forward = LegacyProjectiles.castMotion(0.0F, 0.0F, 1.5, 0.0, 0.0, 0.0);
+        final Vec3 forward = LegacyProjectiles.castMotion(0.0F, 0.0F, 0.0F, 1.5, 0.0, 0.0, 0.0);
         assertEquals(0.0, forward.x, 1.0E-4);
         assertEquals(0.0, forward.y, 1.0E-4);
         assertEquals(1.5, forward.z, 1.0E-4);
-        final Vec3 up = LegacyProjectiles.castMotion(0.0F, -90.0F, 1.5, 0.0, 0.0, 0.0);
+        final Vec3 up = LegacyProjectiles.castMotion(0.0F, -90.0F, 0.0F, 1.5, 0.0, 0.0, 0.0);
         assertEquals(1.5, up.y, 1.0E-4);
-        final Vec3 east = LegacyProjectiles.castMotion(-90.0F, 0.0F, 1.5, 0.0, 0.0, 0.0);
+        final Vec3 east = LegacyProjectiles.castMotion(-90.0F, 0.0F, 0.0F, 1.5, 0.0, 0.0, 0.0);
         assertEquals(1.5, east.x, 1.0E-4);
-        assertEquals(1.5 * (1.0 + 0.0075), LegacyProjectiles.castMotion(0.0F, 0.0F, 1.5, 0.0, 0.0, 1.0).z, 1.0E-4);
+        assertEquals(1.5 * (1.0 + 0.0075), LegacyProjectiles.castMotion(0.0F, 0.0F, 0.0F, 1.5, 0.0, 0.0, 1.0).z, 1.0E-4);
+    }
+
+    /**
+     * 1.7.10 EntityThrowable(World, EntityLivingBase): motionY = -sin((rotationPitch + func_70183_g()) / 180 * PI) * 0.4F,
+     * then setThrowableHeading(..., func_70182_d(), 1.0F). EntityPotion: func_70182_d = 0.5F, func_70183_g = -20F.
+     */
+    @Test
+    void potionClimbs20DegreesAt05() {
+        final Vec3 level = LegacyProjectiles.castMotion(0.0F, 0.0F, -20.0F, 0.5, 0.0, 0.0, 0.0);
+        final double sin = Math.sin(Math.toRadians(20.0));
+        final double length = Math.sqrt(1.0 + sin * sin); // x/z keep cos(pitch) = 1, the climb adds sin 20°
+        assertEquals(0.0, level.x, 1.0E-4);
+        assertEquals(0.5 * sin / length, level.y, 1.0E-4);
+        assertEquals(0.5 / length, level.z, 1.0E-4);
+        assertEquals(0.5, level.length(), 1.0E-4);
+        final Vec3 pearl = LegacyProjectiles.castMotion(0.0F, 0.0F, 0.0F, 1.5, 0.0, 0.0, 0.0); // EntityEnderPearl: func_70182_d = 1.5F
+        assertEquals(1.5, pearl.z, 1.0E-4);
     }
 
     @Test
