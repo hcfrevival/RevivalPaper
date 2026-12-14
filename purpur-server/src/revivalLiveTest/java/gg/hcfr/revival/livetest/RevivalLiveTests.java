@@ -195,6 +195,9 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         if (this.gatedPotion != null && event.getEntity().getEntityId() == this.gatedPotion.getId()) {
             this.launchShooter = event.getEntity().getShooter();
         }
+        if (this.attacker != null && event.getEntity().getShooter() instanceof org.bukkit.entity.Player shooter && shooter.getUniqueId().equals(this.attacker.getUUID())) {
+            this.thrown = event.getEntity();
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -261,6 +264,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.after(25, "one decision for a 0-damage snowball: zero-damage-hits when it is legacy, 26.x's item tag when not", this::snowballDecision);
         this.after(25, "an ice ball knocks like a legacy snowball and keeps its damage", this::iceBallHit);
         this.after(25, "an ender pearl resets its owner's velocity, or keeps it with ender-pearl.keep-momentum on", this::pearlMomentum);
+        this.after(25, "a thrown pearl or potion leaves like 1.7.10's, without the thrower's movement", this::legacyThrows);
         this.after(25, "a hit on a player who jumped has its push scaled by jump-horizontal", this::jumperHit);
         this.after(25, "a player knocked off the ground is not a jumper", this::knockedUpHit);
         this.after(1, "/revival reload asks before it drops unsaved /revival kb edits", this::reloadGuard);
@@ -600,6 +604,49 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
             zombie.discard();
         }
         this.victim.setKnownMovement(Vec3.ZERO);
+    }
+
+    // Legacy throws (projectiles.ender-pearl / splash-potion): 1.7.10's speed and aim, none of the thrower's movement.
+    // The thrower strafes sideways (x) while facing +z; 26.x adds that strafe to the throw
+    private void legacyThrows() {
+        final double strafe = 0.28;
+        final String projectiles = "world-settings.default.legacy-combat.projectiles.";
+        final double climb = Math.sin(Math.toRadians(20.0)) / Math.sqrt(1.0 + Math.sin(Math.toRadians(20.0)) * Math.sin(Math.toRadians(20.0)));
+        for (final boolean legacy : new boolean[] {true, false}) {
+            this.revivalYml(projectiles + "ender-pearl.enabled", legacy);
+            this.revivalYml(projectiles + "splash-potion.enabled", legacy);
+            final Vec3 pearl = this.throwItem(new ItemStack(Items.ENDER_PEARL), strafe);
+            final Vec3 potion = this.throwItem(PotionContents.createItemStack(Items.SPLASH_POTION, Potions.HEALING), strafe);
+            if (legacy) {
+                this.check(Math.abs(pearl.x) < 0.06 && Math.abs(pearl.length() - 1.5) < 0.06,
+                    "a legacy pearl leaves along the look at 1.5, without the thrower's strafe: " + pearl);
+                this.check(Math.abs(potion.x) < 0.06 && Math.abs(potion.length() - 0.5) < 0.03 && Math.abs(potion.y - 0.5 * climb) < 0.03,
+                    "a legacy potion leaves at 0.5, 20 degrees above the look, without the thrower's strafe: " + potion);
+            } else {
+                this.check(Math.abs(pearl.x - strafe) < 0.06 && Math.abs(potion.x - strafe) < 0.06,
+                    "with the throws off, 26.x adds the thrower's strafe to both: " + pearl + ", " + potion);
+            }
+        }
+        this.revivalYml(projectiles + "ender-pearl.enabled", true);
+        this.revivalYml(projectiles + "splash-potion.enabled", true);
+        this.attacker.setKnownMovement(Vec3.ZERO);
+    }
+
+    // The attacker throws this item through the item's own use, moving at strafe along x; returns the velocity
+    // ProjectileLaunchEvent saw, and removes the projectile before it lands
+    private Vec3 throwItem(final ItemStack item, final double strafe) {
+        this.reset(Items.DIAMOND_SWORD, 20);
+        this.attacker.setItemInHand(InteractionHand.MAIN_HAND, item);
+        this.attacker.setKnownMovement(new Vec3(strafe, 0.0, 0.0)); // what the player's movement packets last told the server
+        this.thrown = null;
+        item.use(this.level, this.attacker, InteractionHand.MAIN_HAND);
+        if (this.thrown == null) {
+            this.check(false, "throwing " + item + " launched a projectile");
+            return Vec3.ZERO;
+        }
+        final org.bukkit.util.Vector velocity = this.thrown.getVelocity();
+        this.thrown.remove();
+        return new Vec3(velocity.getX(), velocity.getY(), velocity.getZ());
     }
 
     // A pearl of this owner's lands in this call, six blocks from them; returns the spot it fell from
@@ -1124,6 +1171,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
 
     private ThrownSplashPotion gatedPotion;
     private org.bukkit.projectiles.ProjectileSource launchShooter;
+    private org.bukkit.entity.Projectile thrown; // the attacker's last launched projectile, as ProjectileLaunchEvent saw it
     private org.bukkit.projectiles.ProjectileSource splashShooter;
     private ItemEntity gatedItem;
     // Tick (from the spawn, 0 = the same tick) each viewer first got the spawn packet, and its owner field; -1 = not yet
