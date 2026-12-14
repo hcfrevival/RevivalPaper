@@ -241,6 +241,7 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.after(80, "one knock and one velocity packet per legacy hit", this::oneKnockPerHit);
         this.after(1, "non-legacy hits stay 26.x", this::axeStaysModern);
         this.after(30, "non-legacy hits stay 26.x (hit)", this::axeHit);
+        this.after(25, "an axe marked with RevivalCombat.markLegacy is a legacy hit", this::markedAxeHit);
         this.after(1, "a cancelled hit has no side effects", this::cancelledHit);
         this.after(25, "sprint knock once per sprint start", this::sprintFirstHit);
         this.after(25, "held sprint gets no second sprint knock", this::sprintHeldHit);
@@ -302,6 +303,17 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
         this.check(this.revivalKnocks == 0, "an axe hit isn't a legacy hit");
         this.check(this.victim.getHealth() == 11.0F, "a charged iron axe deals 26.x's 9 (health " + this.victim.getHealth() + ")");
         this.check(!this.attacker.getAttribute(Attributes.ATTACK_SPEED).hasModifier(LegacyHitRegistration.NO_COOLDOWN), "no no-cooldown modifier with an axe");
+    }
+
+    private void markedAxeHit() {
+        this.reset(Items.IRON_AXE, 20);
+        final org.bukkit.inventory.ItemStack axe = new org.bukkit.inventory.ItemStack(org.bukkit.Material.IRON_AXE);
+        gg.hcfr.revival.api.RevivalCombat.markLegacy(axe, 6.0F);
+        this.attacker.setItemInHand(InteractionHand.MAIN_HAND, org.bukkit.craftbukkit.inventory.CraftItemStack.asNMSCopy(axe));
+        this.hit();
+        this.check(this.revivalKnocks == 1, "a marked axe hit is a legacy hit (knocks " + this.revivalKnocks + ")");
+        this.check(this.victim.getHealth() == 14.0F, "a marked axe deals its own 6 (health " + this.victim.getHealth() + ")");
+        this.check(this.attacker.getAttribute(Attributes.ATTACK_SPEED).hasModifier(LegacyHitRegistration.NO_COOLDOWN), "no-cooldown modifier while a marked axe is held");
     }
 
     private void cancelledHit() {
@@ -386,8 +398,9 @@ public final class RevivalLiveTests extends JavaPlugin implements Listener {
 
     private void overflowSecond() {
         this.attacker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+        final float before = this.victim.getHealth(); // natural regen may have healed since the first hit
         this.hit();
-        this.check(this.victim.getHealth() == 12.0F, "diamond sword inside the window deals only the excess 3 (health " + this.victim.getHealth() + ")");
+        this.check(this.victim.getHealth() == before - 3.0F, "diamond sword inside the window deals only the excess 3 (health " + before + " -> " + this.victim.getHealth() + ")");
         this.check(this.knockbacks == 1, "the overflow hit doesn't knock (knock events " + this.knockbacks + ")");
     }
 

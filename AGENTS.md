@@ -13,7 +13,8 @@ in, and #5 is the test pass and first release. Releases are cut by hand from a g
 Its job is 1.7.10 PvP on a modern server:
 
 - 1.7.10 attack math, knockback, sprint, damage immunity and hit cadence, applied **per hit**
-  when the attacker holds a legacy weapon (every sword by default, configurable);
+  when the attacker holds a legacy weapon: a stack marked in its `custom_data`, or an item listed in `weapons`
+  (HCF Revival lists every sword);
 - SportBukkit's 1.7.10 velocity fixes, so knockback doesn't depend on packet order;
 - knockback profiles editable in game;
 - everything else, including axes, maces, spears, fists and modern validation, stays 26.x.

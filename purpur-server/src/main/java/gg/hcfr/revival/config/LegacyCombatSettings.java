@@ -15,10 +15,13 @@ import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The {@code legacy-combat} section of one world. A hit is a legacy hit when the attacker's weapon is in
- * {@link #weaponItems} or one of {@link #weaponTags} and has a {@link #weaponDamage} entry; every other hit
+ * The {@code legacy-combat} section of one world. A hit is a legacy hit when legacy combat is {@link #enabled} and the
+ * attacker's stack carries the {@link #weaponMarker} in its {@code custom_data}, or its item is in {@link #weaponItems}
+ * or one of {@link #weaponTags}; and the stack has a damage of its own or a {@link #weaponDamage} entry. Every other hit
  * stays 26.x.
  *
+ * @param enabled false skips every legacy check in this world
+ * @param weaponMarker the {@code custom_data} key that marks a stack as a legacy weapon; empty turns markers off
  * @param weaponItems items listed in {@code weapons}
  * @param weaponTags item tags listed in {@code weapons} as {@code #namespace:path}
  * @param weaponDamage total 1.7.10 damage per weapon, the player's base 1 included
@@ -39,6 +42,8 @@ import org.jspecify.annotations.Nullable;
  * @param keepPearlMomentum an ender pearl's owner keeps their velocity through the teleport, as before Minecraft 26.3
  */
 public record LegacyCombatSettings(
+    boolean enabled,
+    String weaponMarker,
     Set<Identifier> weaponItems,
     List<TagKey<Item>> weaponTags,
     Map<Identifier, Float> weaponDamage,
@@ -61,7 +66,12 @@ public record LegacyCombatSettings(
 
     static final String PATH = "legacy-combat.";
 
-    static final List<String> DEFAULT_WEAPONS = List.of("#minecraft:swords");
+    static final List<String> DEFAULT_WEAPONS = List.of();
+
+    /** The {@code weapons} default before config-version 3, which older files keep. */
+    static final List<String> OLD_DEFAULT_WEAPONS = List.of("#minecraft:swords");
+
+    public static final String DEFAULT_WEAPON_MARKER = "revival_legacy";
 
     /** 1.7.10 ItemSword: 4 + ToolMaterial damage (0/1/2/3/0), plus the player's base 1. Copper and netherite follow their tier. */
     public static final Map<String, Double> DEFAULT_WEAPON_DAMAGE;
@@ -80,14 +90,9 @@ public record LegacyCombatSettings(
 
     /** A copy using another knockback profile, for {@code /revival kb} edits. */
     LegacyCombatSettings withKnockback(final String name, final KnockbackProfile profile) {
-        return new LegacyCombatSettings(this.weaponItems, this.weaponTags, this.weaponDamage, this.strengthPerLevel, this.weaknessPerLevel,
+        return new LegacyCombatSettings(this.enabled, this.weaponMarker, this.weaponItems, this.weaponTags, this.weaponDamage, this.strengthPerLevel, this.weaknessPerLevel,
             this.sharpnessPerLevel, this.criticalMultiplier, this.sweepAttack, name, profile, this.legacyArmor, this.legacyEnchantProtection,
             this.randomizeProtection, this.hideCooldownIndicator, this.maxAttacksPerTick, this.projectiles, this.damageWindows, this.keepPearlMomentum);
-    }
-
-    /** Whether any weapon is a legacy weapon in this world; {@code weapons: []} turns legacy combat off. */
-    public boolean enabled() {
-        return !this.weaponItems.isEmpty() || !this.weaponTags.isEmpty();
     }
 
     static LegacyCombatSettings read(final ConfigReader reader, final String world, final Map<String, KnockbackProfile> profiles) {
@@ -124,6 +129,8 @@ public record LegacyCombatSettings(
         }
 
         return new LegacyCombatSettings(
+            reader.getWorldBoolean(world, PATH + "enabled", true),
+            reader.getWorldString(world, PATH + "weapon-marker", DEFAULT_WEAPON_MARKER),
             Set.copyOf(items),
             List.copyOf(tags),
             Map.copyOf(damage),

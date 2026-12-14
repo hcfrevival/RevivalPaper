@@ -94,7 +94,7 @@ class StatusReportTest {
     void defaultsReadAs1710() {
         final List<String> lines = page(RevivalSettings.DEFAULTS, runtime(NO_OBFUSCATOR, NO_GATE));
         assertEquals("Weapon damage: golden_sword 5, wooden_sword 5, copper_sword 6, stone_sword 6, iron_sword 7, diamond_sword 8, netherite_sword 9", find(lines, "Weapon damage:"));
-        assertEquals("Legacy weapons: #minecraft:swords", find(lines, "Legacy weapons:"));
+        assertEquals("Legacy weapons: stacks marked custom_data revival_legacy", find(lines, "Legacy weapons:"));
         assertTrue(find(lines, "Knockback: ").startsWith("Knockback: hcfr (preset, none motion) · 2 online players on their own profile · 1 player with kb debug on"));
         assertEquals("Damage windows: off, one shared window as in 26.x", find(lines, "Damage windows:"));
         assertTrue(find(lines, "Sword blocking:").startsWith("Sword blocking: on"));

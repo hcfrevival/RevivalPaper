@@ -25,16 +25,22 @@ class LegacyCombatSettingsTest {
     }
 
     @Test
-    void defaultsCoverEverySwordAndAreWrittenBack() throws InvalidConfigurationException {
+    void defaultsMarkStacksAndAreWrittenBack() throws InvalidConfigurationException {
         final ConfigReader reader = reader("");
         final RevivalSettings settings = RevivalConfig.read(reader);
 
-        assertEquals(List.of(TagKey.create(Registries.ITEM, Identifier.withDefaultNamespace("swords"))), settings.legacyCombat().weaponTags());
+        assertTrue(settings.legacyCombat().enabled());
+        assertEquals(LegacyCombatSettings.DEFAULT_WEAPON_MARKER, settings.legacyCombat().weaponMarker());
+        assertTrue(settings.legacyCombat().weaponTags().isEmpty());
+        assertTrue(settings.legacyCombat().weaponItems().isEmpty());
         assertEquals(8.0F, settings.legacyCombat().weaponDamage().get(Identifier.withDefaultNamespace("diamond_sword")));
         reader.config().options().copyDefaults(true);
         final YamlConfiguration saved = new YamlConfiguration();
         saved.loadFromString(reader.config().saveToString());
-        assertEquals(List.of("#minecraft:swords"), saved.getStringList("world-settings.default.legacy-combat.weapons"));
+        assertEquals(List.of(), saved.getStringList("world-settings.default.legacy-combat.weapons"));
+        assertTrue(saved.isList("world-settings.default.legacy-combat.weapons"));
+        assertTrue(saved.getBoolean("world-settings.default.legacy-combat.enabled"));
+        assertEquals("revival_legacy", saved.getString("world-settings.default.legacy-combat.weapon-marker"));
         assertEquals(9.0, saved.getDouble("world-settings.default.legacy-combat.weapon-damage.netherite_sword"));
         assertEquals(1.25, saved.getDouble("world-settings.default.legacy-combat.sharpness-per-level"));
         assertTrue(reader.problems().isEmpty());
@@ -179,16 +185,60 @@ class LegacyCombatSettingsTest {
     }
 
     @Test
-    void emptyWeaponListTurnsLegacyCombatOff() throws InvalidConfigurationException {
+    void enabledFalseTurnsLegacyCombatOffPerWorld() throws InvalidConfigurationException {
         final RevivalSettings settings = RevivalConfig.read(reader("""
+            world-settings:
+              default:
+                legacy-combat:
+                  weapons: ['#minecraft:swords']
+              hub:
+                legacy-combat:
+                  enabled: false
+              arena:
+                legacy-combat:
+                  weapon-marker: arena_kit
+            """));
+
+        assertTrue(settings.legacyCombat().enabled());
+        assertFalse(settings.legacyCombat("hub").enabled());
+        assertEquals("arena_kit", settings.legacyCombat("arena").weaponMarker());
+        assertEquals(settings.legacyCombat().weaponTags(), settings.legacyCombat("arena").weaponTags());
+    }
+
+    @Test
+    void versionTwoKeepsSwordsAndEmptyListsStayOff() throws InvalidConfigurationException {
+        // Before version 3, weapons defaulted to swords and weapons: [] turned legacy combat off
+        final ConfigReader reader = reader("""
+            config-version: 2
             world-settings:
               hub:
                 legacy-combat:
                   weapons: []
-            """));
+              arena:
+                legacy-combat:
+                  weapons: []
+                  enabled: true
+            """);
+        final RevivalSettings settings = RevivalConfig.read(reader);
 
-        assertTrue(settings.legacyCombat("hub").weaponItems().isEmpty());
-        assertTrue(settings.legacyCombat("hub").weaponTags().isEmpty());
+        assertEquals(List.of(TagKey.create(Registries.ITEM, Identifier.withDefaultNamespace("swords"))), settings.legacyCombat().weaponTags());
+        assertTrue(settings.legacyCombat().enabled());
+        assertFalse(settings.legacyCombat("hub").enabled());
+        assertTrue(settings.legacyCombat("arena").enabled(), "an enabled key already set stands");
+
+        final RevivalSettings offByDefault = RevivalConfig.read(reader("""
+            config-version: 2
+            world-settings:
+              default:
+                legacy-combat:
+                  weapons: []
+              arena:
+                legacy-combat:
+                  weapons: ['minecraft:diamond_sword']
+            """));
+        assertFalse(offByDefault.legacyCombat().enabled());
+        assertTrue(offByDefault.legacyCombat("arena").enabled(), "a world with its own weapons stays on");
+        assertEquals(RevivalConfig.CURRENT_VERSION, reader.config().getInt("config-version"));
     }
 
     @Test

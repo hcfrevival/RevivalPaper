@@ -3,6 +3,7 @@ package gg.hcfr.revival.api;
 import java.util.Set;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -44,6 +45,21 @@ public final class RevivalCombat {
         provider().setKnockbackProfile(player, profile);
     }
 
+    /**
+     * Marks the stack, in place, as a legacy weapon: hits with it use 1.7.10 combat wherever legacy combat is on, and
+     * with sword blocking on it blocks. The mark is the default world's {@code legacy-combat.weapon-marker} key in the
+     * stack's {@code custom_data}, so it is part of the item and saved kits keep it. Staff can give one with
+     * {@code /give @s diamond_sword[custom_data={revival_legacy:{damage:10f}}]}.
+     *
+     * @param damage the stack's total 1.7.10 damage, or null for its item's {@code weapon-damage} entry (an item without
+     *     one stays 26.x). An item in {@code weapons} always uses its entry.
+     * @throws IllegalArgumentException if the stack is empty, or the damage is not a positive number
+     * @throws IllegalStateException if revival.yml turns markers off with {@code weapon-marker: ""}
+     */
+    public static void markLegacy(final ItemStack stack, final @Nullable Float damage) {
+        provider().markLegacy(stack, damage);
+    }
+
     private static Provider provider() {
         final Provider current = provider;
         if (current == null) {
@@ -67,5 +83,7 @@ public final class RevivalCombat {
         String getKnockbackProfile(Player player);
 
         void setKnockbackProfile(Player player, @Nullable String profile);
+
+        void markLegacy(ItemStack stack, @Nullable Float damage);
     }
 }

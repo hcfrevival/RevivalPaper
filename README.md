@@ -99,13 +99,19 @@ every value it has and is stamped `2`: it gains the new keys with their defaults
   `world-settings.<world name>` with only the keys that differ.
 - Defaults reproduce 1.7.10, except the knockback profile: a world that names none uses `hcfr`, the numbers
   HCF Revival's live server runs. Set `knockback-profile: legacy-1.7` for 1.7.10's.
+- No item is legacy by default. Mark the stacks that should fight like 1.7 (for example an arena's kit items), or list
+  items in `weapons` (`["#minecraft:swords"]` makes every sword legacy, as on HCF Revival). The mark lives in the
+  item's `custom_data`, so kits saved by a plugin keep it. Staff can give a marked item with
+  `/give @s diamond_sword[custom_data={revival_legacy:{}}]`; plugins call `RevivalCombat.markLegacy`.
 
 ### `world-settings.<world>.legacy-combat`
 
 | Key | Default | What it does |
 |---|---|---|
-| `weapons` | `["#minecraft:swords"]` | Items (`minecraft:stick`) and item tags (`#minecraft:swords`) that make a hit legacy. `[]` turns legacy combat off in that world. |
-| `weapon-damage` | wood 5, gold 5, stone 6, copper 6, iron 7, diamond 8, netherite 9 | Total 1.7 damage per weapon, the player's base 1 included. A weapon needs an entry here to be legacy. |
+| `enabled` | `true` | `false` turns legacy combat off in that world: every hit, block and projectile is 26.x. |
+| `weapon-marker` | `revival_legacy` | A stack whose `custom_data` holds this key is a legacy weapon, whatever its item: `{revival_legacy:{}}`, or `{revival_legacy:{damage:10f}}` for its own total damage. `""` turns markers off. |
+| `weapons` | `[]` | Items (`minecraft:stick`) and item tags (`#minecraft:swords`) that are always legacy, marked or not. HCF Revival lists `#minecraft:swords`. A listed item is decided without reading its components, so it costs nothing extra and uses its `weapon-damage` entry even when marked. |
+| `weapon-damage` | wood 5, gold 5, stone 6, copper 6, iron 7, diamond 8, netherite 9 | Total 1.7 damage per weapon, the player's base 1 included. A listed weapon, or a marked one without its own `damage`, needs an entry here to be legacy. |
 | `strength-multiplier-per-level` | `1.3` | Strength multiplies damage by `1 + this × level`. |
 | `weakness-per-level` | `0.5` | Weakness subtracts `this × level` before Strength. |
 | `sharpness-per-level` | `1.25` | Extra damage per Sharpness level. |
@@ -536,6 +542,8 @@ The API ships in `purpur-api` under `gg.hcfr.revival.api`. Check for the fork wi
 `ServerBuildInfo.buildInfo().brandId()` (`hcfrevival:revivalpaper`) before calling it.
 
 - `RevivalCombat.legacyCombat(World)`: whether legacy combat is on in a world.
+- `RevivalCombat.markLegacy(ItemStack, Float)`: marks a stack, in place, as a legacy weapon, with its own damage or
+  `null` for its `weapon-damage` entry. The mark is part of the item, so a saved kit keeps it.
 - `RevivalCombat.knockbackProfiles()`: every profile name.
 - `RevivalCombat.getKnockbackProfile(Player)` / `setKnockbackProfile(Player, String)`: per-player profiles, for
   example per arena ladder. `null` clears it.
@@ -635,9 +643,11 @@ on Leaf) to a `26.4-*` jar from this repository.
 
 ### What carries over
 
-- **`revival.yml`, as it is.** The first boot stamps it `config-version: 2`, keeps every value and adds the new
-  keys with their defaults: [`performance`](#performance), `ender-pearl.keep-momentum` and
-  `projectiles.ice-ball.enabled`. No key was renamed or removed. A unit test loads a file that Legacy
+- **`revival.yml`, as it is.** The first boot stamps it `config-version: 3`, keeps every value and adds the new
+  keys with their defaults: [`performance`](#performance), `ender-pearl.keep-momentum`,
+  `projectiles.ice-ball.enabled`, `enabled` and `weapon-marker`. No key was renamed or removed. A file that never
+  wrote `weapons` gets the old default, `["#minecraft:swords"]`, and a world whose `weapons: []` turned legacy combat
+  off gets `enabled: false`. A unit test loads a file that Legacy
   `26.2-bc64ee3` wrote and checks this.
 - **Knockback profiles saved with `/revival kb save`.** The file holds all 17 values of a saved profile, so the
   numbers are the same. A world that named no profile keeps `legacy-1.7`: the upgrade writes it in.

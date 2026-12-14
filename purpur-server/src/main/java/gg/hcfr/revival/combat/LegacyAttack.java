@@ -5,7 +5,9 @@ import gg.hcfr.revival.config.LegacyCombatSettings;
 import java.util.List;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
@@ -18,6 +20,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -30,6 +33,9 @@ import org.jspecify.annotations.Nullable;
  * no sweep. Knockback is {@link LegacyKnockback}; sprint, hit cadence and damage immunity stay 26.x.
  */
 public final class LegacyAttack {
+
+    /** The weapon marker's optional per-stack damage: {@code custom_data={<marker>:{damage:10f}}}. */
+    public static final String DAMAGE = "damage";
 
     private LegacyAttack() {
     }
@@ -53,7 +59,7 @@ public final class LegacyAttack {
     /** The weapon's 1.7.10 damage with Strength and Weakness applied. Other attack-damage modifiers are ignored, as in 1.7.10. */
     public static float attackDamage(final Player attacker, final ItemStack weapon, final LegacyCombatSettings settings) {
         return LegacyDamage.attackDamage(
-            settings.weaponDamage().get(BuiltInRegistries.ITEM.getKey(weapon.getItem())),
+            legacyDamage(weapon, settings),
             amplifier(attacker.getEffect(MobEffects.STRENGTH)),
             amplifier(attacker.getEffect(MobEffects.WEAKNESS)),
             settings
@@ -90,13 +96,39 @@ public final class LegacyAttack {
             && target instanceof LivingEntity;
     }
 
-    /** Whether the stack is a legacy weapon with a damage entry under these settings. */
+    /** Whether the stack is a legacy weapon with a damage under these settings. */
     public static boolean isLegacyWeapon(final ItemStack weapon, final LegacyCombatSettings settings) {
-        if (weapon.isEmpty()) {
-            return false;
+        return !Float.isNaN(legacyDamage(weapon, settings));
+    }
+
+    /**
+     * The stack's total 1.7.10 damage, or NaN when it isn't a legacy weapon. An item in {@code weapons} uses its
+     * {@code weapon-damage} entry and is decided without reading the stack's components, so a server that lists its
+     * swords pays nothing for markers. Any other stack is legacy when its {@code custom_data} carries the weapon marker:
+     * its damage is the marker's {@code damage}, if positive, otherwise its {@code weapon-damage} entry, and without
+     * either it stays 26.x.
+     */
+    public static float legacyDamage(final ItemStack weapon, final LegacyCombatSettings settings) {
+        if (!settings.enabled() || weapon.isEmpty()) {
+            return Float.NaN;
         }
         final Identifier id = BuiltInRegistries.ITEM.getKey(weapon.getItem());
-        return settings.weaponDamage().containsKey(id) && isWeapon(weapon, id, settings);
+        final Float tableDamage = settings.weaponDamage().get(id);
+        if (tableDamage != null && isWeapon(weapon, id, settings)) {
+            return tableDamage;
+        }
+        final String marker = settings.weaponMarker();
+        final CustomData data = marker.isEmpty() ? null : weapon.get(DataComponents.CUSTOM_DATA);
+        if (data == null || !data.contains(marker)) {
+            return Float.NaN;
+        }
+        if (data.getUnsafe().get(marker) instanceof final CompoundTag mark) {
+            final float damage = mark.getFloatOr(DAMAGE, 0.0F);
+            if (damage > 0.0F && Float.isFinite(damage)) {
+                return damage;
+            }
+        }
+        return tableDamage != null ? tableDamage : Float.NaN;
     }
 
     private static boolean isWeapon(final ItemStack weapon, final Identifier id, final LegacyCombatSettings settings) {

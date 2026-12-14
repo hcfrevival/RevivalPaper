@@ -61,7 +61,8 @@ class RevivalConfigTest {
         RevivalConfig.init(this.file);
 
         final YamlConfiguration saved = YamlConfiguration.loadConfiguration(this.file);
-        assertEquals(2, saved.getInt("config-version"));
+        assertEquals(RevivalConfig.CURRENT_VERSION, saved.getInt("config-version"));
+        assertEquals(List.of("#minecraft:swords"), saved.getStringList("world-settings.default.legacy-combat.weapons"), "it keeps the swords it had by default");
         assertEquals("legacy-1.7", saved.getString("world-settings.default.legacy-combat.knockback-profile"));
         assertEquals("legacy-1.7", RevivalConfig.settings().legacyCombat(ConfigReader.DEFAULT_WORLD).knockbackProfileName());
         assertFalse(saved.getBoolean("world-settings.default.legacy-combat.projectiles.snowball.enabled"), "its own values stand");
