@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: j-rockwell <john@llewkcor.com>
+Date: Sun, 13 Dec 2026 23:43:07 -0800
+Subject: [PATCH] Legacy attack sounds
+
+A legacy hit plays none of 26.x's strong, weak, knockback and no-damage
+attack sounds unless legacy-combat.attack-sounds is on; 1.7.10 played
+none. The crit sound stays. The rule lives in
+gg.hcfr.revival.combat.LegacyAttack.attackSound; this patch only calls it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
+index f7b9d29496186655cb59df3b455e52f3db2d88f0..aa9a4f443a6db3916744f1289435d99025afdf07 100644
+--- a/net/minecraft/world/entity/player/Player.java
++++ b/net/minecraft/world/entity/player/Player.java
+@@ -1157,7 +1157,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+                     boolean fullStrengthAttack = attackStrengthScale > 0.9F;
+                     boolean knockbackAttack;
+                     if (legacyCombat != null ? gg.hcfr.revival.combat.LegacyKnockback.sprintLevel(this, legacyCombat.knockback()) > 0.0 : this.isSprinting() && fullStrengthAttack) { // Revival - Sprint
+-                        this.playServerSideSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK);
++                        if (gg.hcfr.revival.combat.LegacyAttack.attackSound(this)) this.playServerSideSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK); // Revival - Legacy attack sounds
+                         knockbackAttack = true;
+                     } else {
+                         knockbackAttack = false;
+@@ -1194,7 +1194,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+                         this.damageStatsAndHearts(entity, oldLivingEntityHealth);
+                         this.causeFoodExhaustion(this.level().paperConfig().hunger.combatExhaustion, org.bukkit.event.entity.EntityExhaustionEvent.ExhaustionReason.ATTACK); // CraftBukkit - EntityExhaustionEvent // Spigot - Change to use configurable value
+                     } else {
+-                        this.playServerSideSound(SoundEvents.PLAYER_ATTACK_NODAMAGE);
++                        if (gg.hcfr.revival.combat.LegacyAttack.attackSound(this)) this.playServerSideSound(SoundEvents.PLAYER_ATTACK_NODAMAGE); // Revival - Legacy attack sounds
+                     }
+                 }
+ 
+@@ -1263,7 +1263,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+             this.crit(entity);
+         }
+ 
+-        if (!criticalAttack && !sweepAttack && !stabAttack) {
++        if (!criticalAttack && !sweepAttack && !stabAttack && gg.hcfr.revival.combat.LegacyAttack.attackSound(this)) { // Revival - Legacy attack sounds
+             this.playServerSideSound(fullStrengthAttack ? SoundEvents.PLAYER_ATTACK_STRONG : SoundEvents.PLAYER_ATTACK_WEAK);
+         }
+ 

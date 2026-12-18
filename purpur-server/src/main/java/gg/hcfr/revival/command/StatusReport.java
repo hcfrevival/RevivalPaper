@@ -119,6 +119,7 @@ final class StatusReport {
             + SEP + plural(runtime.knockbackDebugPlayers(), "player") + " with kb debug on"));
         lines.add(line("Damage: strength x" + num(combat.strengthPerLevel()) + "/level, weakness -" + num(combat.weaknessPerLevel()) + "/level, sharpness +"
             + num(combat.sharpnessPerLevel()) + "/level, critical x" + num(combat.criticalMultiplier()) + ", sweep " + onOff(combat.sweepAttack())
+            + ", attack sounds " + onOff(combat.attackSounds())
             + ", attacks per tick " + (combat.maxAttacksPerTick() <= 0 ? "unlimited" : Integer.toString(combat.maxAttacksPerTick()))));
         lines.add(line("Defence: 1.7 armor " + onOff(combat.legacyArmor()) + ", 1.7 protection " + onOff(combat.legacyEnchantProtection())
             + (combat.legacyEnchantProtection() ? combat.randomizeProtection() ? " (rolled per hit)" : " (full)" : "")
@@ -323,6 +324,9 @@ final class StatusReport {
         differs(out, "critical x", base.criticalMultiplier(), world.criticalMultiplier());
         if (base.sweepAttack() != world.sweepAttack()) {
             out.add("sweep " + onOff(world.sweepAttack()));
+        }
+        if (base.attackSounds() != world.attackSounds()) {
+            out.add("attack sounds " + onOff(world.attackSounds()));
         }
         if (base.legacyArmor() != world.legacyArmor()) {
             out.add("1.7 armor " + onOff(world.legacyArmor()));

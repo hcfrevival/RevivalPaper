@@ -49,7 +49,7 @@ class LegacyMarkerTest {
     private static LegacyCombatSettings with(final boolean enabled, final String marker, final List<TagKey<Item>> tags) {
         final LegacyCombatSettings d = DEFAULTS;
         return new LegacyCombatSettings(enabled, marker, d.weaponItems(), tags, d.weaponDamage(), d.strengthPerLevel(), d.weaknessPerLevel(),
-            d.sharpnessPerLevel(), d.criticalMultiplier(), d.sweepAttack(), d.knockbackProfileName(), d.knockback(), d.legacyArmor(),
+            d.sharpnessPerLevel(), d.criticalMultiplier(), d.sweepAttack(), d.attackSounds(), d.knockbackProfileName(), d.knockback(), d.legacyArmor(),
             d.legacyEnchantProtection(), d.randomizeProtection(), d.hideCooldownIndicator(), d.maxAttacksPerTick(), d.projectiles(),
             d.damageWindows(), d.keepPearlMomentum());
     }

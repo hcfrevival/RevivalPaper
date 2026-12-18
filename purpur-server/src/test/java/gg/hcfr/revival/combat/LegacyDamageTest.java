@@ -55,8 +55,15 @@ class LegacyDamageTest {
     }
 
     @Test
+    void onlyLegacyHitsWithAttackSoundsOffAreQuiet() {
+        assertEquals(true, LegacyAttack.attackSound((LegacyCombatSettings) null));
+        assertEquals(false, LegacyAttack.attackSound(DEFAULTS));
+    }
+
+    @Test
     void defaultsMatchOneSevenTen() {
         assertEquals(1.5, DEFAULTS.criticalMultiplier()); // EntityPlayer: f *= 1.5F on a falling hit
         assertEquals(false, DEFAULTS.sweepAttack());
+        assertEquals(false, DEFAULTS.attackSounds()); // EntityPlayer.attackTargetEntityWithCurrentItem plays no sound
     }
 }

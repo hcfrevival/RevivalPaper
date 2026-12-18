@@ -111,6 +111,11 @@ purpur-server/src/minecraft/java/net/minecraft/world/scores/Scoreboard.java | gg
 purpur-server/src/minecraft/java/net/minecraft/server/ServerScoreboard.java | gg.hcfr.revival.nameplate.NameMask.teamChanged(this, team); // Revival - Name mask
 purpur-server/src/minecraft/java/net/minecraft/network/protocol/game/ClientboundCommandsPacket.java | // Revival start - Name mask
 
+# Patch 1020: Legacy attack sounds
+purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | gg.hcfr.revival.combat.LegacyAttack.attackSound(this)) this.playServerSideSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK); // Revival - Legacy attack sounds
+purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | gg.hcfr.revival.combat.LegacyAttack.attackSound(this)) this.playServerSideSound(SoundEvents.PLAYER_ATTACK_NODAMAGE); // Revival - Legacy attack sounds
+purpur-server/src/minecraft/java/net/minecraft/world/entity/player/Player.java | !stabAttack && gg.hcfr.revival.combat.LegacyAttack.attackSound(this)) { // Revival - Legacy attack sounds
+
 # Patch 1021: Legacy throws
 purpur-server/src/minecraft/java/net/minecraft/world/item/EnderpearlItem.java | gg.hcfr.revival.combat.LegacyProjectiles.thrown(thrownEnderpearl.projectile(), player, false); // Revival - Legacy throws
 purpur-server/src/minecraft/java/net/minecraft/world/item/ThrowablePotionItem.java | gg.hcfr.revival.combat.LegacyProjectiles.thrown(thrownPotion.projectile(), player, true); // Revival - Legacy throws

@@ -49,6 +49,15 @@ public final class LegacyAttack {
         return isLegacyWeapon(weapon, settings) ? settings : null;
     }
 
+    /** Whether this attacker's hit plays 26.x's strong, weak, knockback and no-damage sounds: always, unless it's a legacy hit with {@code attack-sounds} off. */
+    public static boolean attackSound(final Player attacker) {
+        return attackSound(settings(attacker, attacker.getWeaponItem()));
+    }
+
+    static boolean attackSound(final @Nullable LegacyCombatSettings settings) {
+        return settings == null || settings.attackSounds();
+    }
+
     /** The settings for this damage when it is a legacy melee hit, or null when it stays 26.x. */
     public static @Nullable LegacyCombatSettings settings(final DamageSource source) {
         return source.getEntity() instanceof final Player player && source.getDirectEntity() == player && source.is(DamageTypes.PLAYER_ATTACK)
